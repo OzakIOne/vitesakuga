@@ -63,6 +63,12 @@ jobs:
       - name: Run unit and integration tests
         run: nub exec vitest run --maxWorkers=1
 
+      - name: Install Chromium for browser tests
+        run: nub exec playwright install --with-deps chromium
+
+      - name: Run Effect UI browser tests
+        run: nub run test:browser src/features/effect-ui/home.browser.test.tsx src/features/effect-ui/home-navigation.browser.test.tsx
+
       - name: Check deployment scripts
         run: nub run test:deployment
 

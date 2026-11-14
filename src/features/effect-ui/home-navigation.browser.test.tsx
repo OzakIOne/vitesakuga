@@ -8,9 +8,9 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { Schema } from "effect";
-import { FoldkitHomeHost } from "src/features/foldkit/foldkit-home-host";
-import { navigationForHomeIntent } from "src/features/foldkit/foldkit-home-navigation";
-import type { HomeNavigationIntent } from "src/features/foldkit/foldkit-home-program";
+import type { HomeSearchRequest } from "src/features/effect-ui/home";
+import { HomeHost } from "src/features/effect-ui/home-host";
+import { navigationForHomeSearch } from "src/features/effect-ui/home-navigation";
 import { searchPostsBaseSchema } from "src/lib/posts/posts.schema";
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -20,13 +20,11 @@ const popularTags = [{ id: 1, name: "action", postCount: 8 }];
 
 const HomeRoutePage = () => {
   const navigate = useNavigate();
-  const onNavigation = (intent: HomeNavigationIntent) => {
-    void navigate(navigationForHomeIntent(intent));
+  const onSearch = (search: HomeSearchRequest) => {
+    void navigate(navigationForHomeSearch(search));
   };
 
-  return (
-    <FoldkitHomeHost onNavigation={onNavigation} popularTags={popularTags} />
-  );
+  return <HomeHost onSearch={onSearch} popularTags={popularTags} />;
 };
 
 const PostsRoutePage = () => <h1>Posts route</h1>;
@@ -69,7 +67,7 @@ const createHomeRouter = () =>
     routeTree,
   });
 
-it("sends Foldkit search and tag actions to the existing route destinations", async () => {
+it("sends Effect UI search and tag actions to the existing route destinations", async () => {
   const router = createHomeRouter();
   await render(<RouterProvider router={router} />);
 

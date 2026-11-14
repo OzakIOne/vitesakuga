@@ -5,9 +5,9 @@ import { SearchBox } from "src/components/search/SearchBox";
 import { PopularTagsSection } from "src/components/tags/PopularTagsSection";
 import { Box, Flex } from "src/components/ui/layout";
 import { Heading } from "src/components/ui/typography";
-import { FoldkitHomeHost } from "src/features/foldkit/foldkit-home-host";
-import { navigationForHomeIntent } from "src/features/foldkit/foldkit-home-navigation";
-import type { HomeNavigationIntent } from "src/features/foldkit/foldkit-home-program";
+import type { HomeSearchRequest } from "src/features/effect-ui/home";
+import { HomeHost } from "src/features/effect-ui/home-host";
+import { navigationForHomeSearch } from "src/features/effect-ui/home-navigation";
 import { tagsQueryGetPopularTags } from "src/lib/tags/tags.query-options";
 import { seo } from "src/utils/seo";
 
@@ -15,8 +15,8 @@ const Home = () => {
   const popularTags = useSuspenseQuery(tagsQueryGetPopularTags());
   const navigate = useNavigate();
 
-  const onNavigation = (intent: HomeNavigationIntent) => {
-    void navigate(navigationForHomeIntent(intent));
+  const onSearch = (search: HomeSearchRequest) => {
+    void navigate(navigationForHomeSearch(search));
   };
 
   return (
@@ -40,10 +40,7 @@ const Home = () => {
         </Flex>
       }
     >
-      <FoldkitHomeHost
-        onNavigation={onNavigation}
-        popularTags={popularTags.data}
-      />
+      <HomeHost onSearch={onSearch} popularTags={popularTags.data} />
     </ClientOnly>
   );
 };
