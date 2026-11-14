@@ -36,10 +36,6 @@ const homeNavigationIntentSchema = Schema.Union([
     query: searchQuerySchema,
     replace: Schema.Boolean,
   }),
-  Schema.Struct({
-    _tag: Schema.Literal("PopularTag"),
-    tagName: tagNameSchema,
-  }),
 ]);
 
 export type HomeNavigationIntent = typeof homeNavigationIntentSchema.Type;
@@ -76,7 +72,6 @@ const HomeMessage = Message.defineMessageUnion({
     query: searchQuerySchema,
     revision: Schema.Number,
   },
-  PopularTagSelected: { tagName: tagNameSchema },
   PopularTagsChanged: { popularTags: Schema.Array(popularTagSchema) },
   NavigationSent: {},
 });
@@ -200,19 +195,6 @@ export const update = (
         ],
       };
     },
-    PopularTagSelected: ({ tagName }) => ({
-      model: Struct.modifyFields(model, {
-        searchStatus: () => ({
-          _tag: "Idle",
-          revision: model.searchStatus.revision + 1,
-        }),
-      }),
-      commands: [
-        emitNavigation({
-          intent: { _tag: "PopularTag", tagName },
-        }),
-      ],
-    }),
     PopularTagsChanged: ({ popularTags }) => ({
       model: Struct.modifyFields(model, {
         popularTags: () => popularTags,
@@ -243,15 +225,12 @@ export const view = (model: HomeModel, h: HtmlBuilder<HomeMessage>): Html => {
             h.li(
               [h.Key(String(tag.id))],
               [
-                h.button(
+                h.a(
                   [
                     h.Class(
                       "cursor-pointer rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800",
                     ),
-                    h.OnClick(
-                      HomeMessage.PopularTagSelected({ tagName: tag.name }),
-                    ),
-                    h.Type("button"),
+                    h.Href(`/posts/tags/${encodeURIComponent(tag.name)}`),
                   ],
                   [`${tag.name} (${tag.postCount})`],
                 ),
@@ -283,22 +262,17 @@ export const view = (model: HomeModel, h: HtmlBuilder<HomeMessage>): Html => {
           h.Role("search"),
         ],
         [
-          h.label(
-            [h.Class("sr-only")],
-            [
-              "Search posts",
-              h.input([
-                h.Class(
-                  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100",
-                ),
-                h.Maxlength(MAX_SEARCH_QUERY_LENGTH),
-                h.OnInput((query) => HomeMessage.QueryChanged({ query })),
-                h.Placeholder("One piece..."),
-                h.Type("search"),
-                h.Value(model.queryDraft),
-              ]),
-            ],
-          ),
+          h.input([
+            h.AriaLabel("Search posts"),
+            h.Class(
+              "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100",
+            ),
+            h.Maxlength(MAX_SEARCH_QUERY_LENGTH),
+            h.OnInput((query) => HomeMessage.QueryChanged({ query })),
+            h.Placeholder("One piece..."),
+            h.Type("search"),
+            h.Value(model.queryDraft),
+          ]),
           h.button(
             [
               h.Class(

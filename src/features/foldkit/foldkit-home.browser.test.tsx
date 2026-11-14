@@ -1,3 +1,4 @@
+import "src/styles/app.css";
 import { StrictMode } from "react";
 import { FoldkitHomeHost } from "src/features/foldkit/foldkit-home-host";
 import type {
@@ -10,7 +11,7 @@ import { page, userEvent } from "vitest/browser";
 
 const popularTags: ReadonlyArray<PopularTag> = [
   { id: 1, name: "action", postCount: 8 },
-  { id: 2, name: "naruto", postCount: 5 },
+  { id: 2, name: "one piece", postCount: 5 },
 ];
 
 const renderHome = async (
@@ -39,6 +40,10 @@ describe("Foldkit home host", () => {
 
     const searchbox = page.getByRole("searchbox", { name: "Search posts" });
 
+    await expect.element(searchbox).toBeVisible();
+    expect(searchbox.element().getBoundingClientRect().width).toBeGreaterThan(
+      100,
+    );
     await searchbox.fill("ab");
     expect(navigationRequests).toEqual([]);
 
@@ -102,21 +107,14 @@ describe("Foldkit home host", () => {
     ]);
   });
 
-  it("requests popular-tag navigation", async () => {
-    const navigationRequests: Array<HomeNavigationIntent> = [];
-    const { unmount } = await renderHome((intent) =>
-      navigationRequests.push(intent),
-    );
-
-    await page.getByRole("button", { name: "action (8)" }).click();
+  it("renders popular tags as links", async () => {
+    await renderHome(() => {});
     await expect
-      .poll(() => navigationRequests.length, { timeout: 500 })
-      .toBe(1);
-    expect(navigationRequests).toEqual([
-      { _tag: "PopularTag", tagName: "action" },
-    ]);
-
-    unmount();
+      .element(page.getByRole("link", { name: "action (8)" }))
+      .toHaveAttribute("href", "/posts/tags/action");
+    await expect
+      .element(page.getByRole("link", { name: "one piece (5)" }))
+      .toHaveAttribute("href", "/posts/tags/one%20piece");
   });
 
   it("cancels pending search when the host unmounts", async () => {

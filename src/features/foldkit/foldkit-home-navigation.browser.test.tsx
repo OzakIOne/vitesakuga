@@ -103,12 +103,6 @@ it("sends Foldkit search and tag actions to the existing route destinations", as
     .toBe("/");
 
   await expect
-    .element(page.getByRole("button", { name: "action (8)" }))
-    .toBeVisible();
-  await page.getByRole("button", { name: "action (8)" }).click();
-
-  await expect
-    .poll(() => router.state.location.pathname, { timeout: 1_000 })
-    .toBe("/posts/tags/action");
-  expect(router.state.matches.at(-1)?.routeId).toBe("/posts/tags/$tag");
+    .element(page.getByRole("link", { name: "action (8)" }))
+    .toHaveAttribute("href", "/posts/tags/action");
 });
