@@ -27,6 +27,7 @@ src/
 ├── features/         # Route-level screens and feature-owned UI/state
 │   ├── account/      # Account settings page
 │   ├── convert/      # Converter page and XState machine
+│   ├── foldkit/      # Foldkit home program and React host
 │   └── upload/       # Post upload page
 ├── lib/              # Core feature modules, services, and infrastructure
 │   ├── activity/ # Community activity: points, notifications, and mentions for domain events
