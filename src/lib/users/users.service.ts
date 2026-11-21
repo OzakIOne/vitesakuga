@@ -8,6 +8,7 @@ import { SqlError } from "../db/effect-kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
 import { parse, parseStrict } from "../effect/schema.utils";
 import { RowParseError, UserNotFoundError } from "../errors";
+import { fetchPublicPlaylistSummaries as fetchUserPublicPlaylistSummaries } from "../playlists/playlist-summary";
 import {
   fetchPostPage,
   includedTagsPredicate,
@@ -119,62 +120,11 @@ export class UsersService extends Context.Service<
       return badges;
     };
 
-    const fetchPublicPlaylistSummaries = Effect.fn(
-      "UsersService.fetchPublicPlaylistSummaries",
-    )(function* (userId: string) {
-      const playlists = yield* db.execute(
-        db
-          .selectFrom("playlists")
-          .select(["description", "id", "title"])
-          .where("user_id", "=", userId)
-          .where("is_public", "=", true)
-          .orderBy("created_at", "desc")
-          .limit(PROFILE_PLAYLIST_LIMIT),
-      );
-
-      if (playlists.length === 0) {
-        return [];
-      }
-
-      const playlistIds = playlists.map((playlist) => playlist.id);
-      const postCounts = yield* db.execute(
-        db
-          .selectFrom("playlist_posts")
-          .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-          .select([
-            "playlist_posts.playlist_id",
-            db.fn.countAll<number>().as("count"),
-          ])
-          .where("playlist_posts.playlist_id", "in", playlistIds)
-          .groupBy("playlist_posts.playlist_id"),
-      );
-      const countByPlaylistId = new Map(
-        postCounts.map((row) => [row.playlist_id, Number(row.count)]),
-      );
-
-      const thumbnailRows = yield* db.execute(
-        db
-          .selectFrom("playlist_posts")
-          .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-          .select(["playlist_posts.playlist_id", "posts.thumbnailKey"])
-          .where("playlist_posts.playlist_id", "in", playlistIds)
-          .orderBy("playlist_posts.position", "asc"),
-      );
-      const thumbnailByPlaylistId = new Map<number, string | null>();
-      for (const row of thumbnailRows) {
-        if (!thumbnailByPlaylistId.has(row.playlist_id)) {
-          thumbnailByPlaylistId.set(row.playlist_id, row.thumbnailKey);
-        }
-      }
-
-      return playlists.map((playlist) => ({
-        description: playlist.description,
-        id: playlist.id,
-        postCount: countByPlaylistId.get(playlist.id) ?? 0,
-        thumbnailKey: thumbnailByPlaylistId.get(playlist.id) ?? null,
-        title: playlist.title,
-      }));
-    });
+    const fetchPublicPlaylistSummaries = (userId: string) =>
+      fetchUserPublicPlaylistSummaries(db, {
+        limit: PROFILE_PLAYLIST_LIMIT,
+        userId,
+      });
 
     const all = Effect.fn("UsersService.all")(function* () {
       // Skip anonymized (deleted) accounts: they are inert shells kept only

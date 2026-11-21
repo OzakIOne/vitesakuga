@@ -33,6 +33,7 @@ import {
 } from "../pagination/pagination";
 import { createEndpointHandler } from "../server-endpoint";
 import { baseLayerFactories } from "../server-fn.handler";
+import { fetchPlaylistSummaryMeta } from "./playlist-summary";
 import {
   addPostToPlaylistInputSchema,
   bulkAddPostsToPlaylistInputSchema,
@@ -425,6 +426,29 @@ export class PlaylistsService extends Context.Service<
       return { success: true };
     });
 
+    const withLockedPlaylist = <A, E, R>(
+      playlistId: number,
+      run: (trx: EffectTransaction<DB>) => Effect.Effect<A, E, R>,
+    ) =>
+      db.transaction((trx) =>
+        Effect.gen(function* () {
+          const locked = yield* trx.executeTakeFirstOption(
+            trx
+              .selectFrom("playlists")
+              .select(["id"])
+              .where("id", "=", playlistId)
+              .forUpdate(),
+          );
+          if (Option.isNone(locked)) {
+            return yield* new PlaylistNotFoundError({
+              message: `Playlist ${playlistId} not found`,
+              playlistId,
+            });
+          }
+          return yield* run(trx);
+        }),
+      );
+
     const addPost = Effect.fn("PlaylistsService.addPost")(function* (
       data: Schema.Schema.Type<typeof addPostToPlaylistInputSchema>,
     ) {
@@ -445,16 +469,8 @@ export class PlaylistsService extends Context.Service<
         onSome: () => Effect.succeed(undefined),
       });
 
-      const inserted = yield* db.transaction((trx) =>
+      const inserted = yield* withLockedPlaylist(data.playlistId, (trx) =>
         Effect.gen(function* () {
-          yield* trx.executeTakeFirstOrError(
-            trx
-              .selectFrom("playlists")
-              .select(["id"])
-              .where("id", "=", data.playlistId)
-              .forUpdate(),
-          );
-
           const existing = yield* trx.executeTakeFirstOption(
             trx
               .selectFrom("playlist_posts")
@@ -497,7 +513,7 @@ export class PlaylistsService extends Context.Service<
     ) {
       yield* requireOwnedPlaylist(data.playlistId);
 
-      yield* db.transaction((trx) =>
+      yield* withLockedPlaylist(data.playlistId, (trx) =>
         Effect.gen(function* () {
           yield* trx.execute(
             trx
@@ -520,16 +536,8 @@ export class PlaylistsService extends Context.Service<
 
       const uniqueIds = [...new Set(data.postIds)];
 
-      return yield* db.transaction((trx) =>
+      return yield* withLockedPlaylist(data.playlistId, (trx) =>
         Effect.gen(function* () {
-          yield* trx.executeTakeFirstOrError(
-            trx
-              .selectFrom("playlists")
-              .select(["id"])
-              .where("id", "=", data.playlistId)
-              .forUpdate(),
-          );
-
           const existingRows = yield* trx.execute(
             trx
               .selectFrom("playlist_posts")
@@ -591,7 +599,7 @@ export class PlaylistsService extends Context.Service<
 
         const uniqueIds = [...new Set(data.postIds)];
 
-        return yield* db.transaction((trx) =>
+        return yield* withLockedPlaylist(data.playlistId, (trx) =>
           Effect.gen(function* () {
             const toRemove = yield* trx.execute(
               trx
@@ -626,32 +634,32 @@ export class PlaylistsService extends Context.Service<
     ) {
       yield* requireOwnedPlaylist(data.playlistId);
 
-      const currentPostIds = yield* db.execute(
-        db
-          .selectFrom("playlist_posts")
-          .select(["post_id"])
-          .where("playlist_id", "=", data.playlistId),
-      );
-
-      // SAFETY: playlist_posts.post_id is a FK to posts.id, so the row values
-      // satisfy the PostId contract by construction.
-      const currentSet = new Set(
-        currentPostIds.map((row) => asPostId(row.post_id)),
-      );
-      const submittedSet = new Set(data.items.map((item) => item.postId));
-
-      if (
-        currentSet.size !== submittedSet.size ||
-        [...currentSet].some((postId) => !submittedSet.has(postId))
-      ) {
-        return yield* new ValidationError({
-          message:
-            "Reorder items must cover every post in the playlist exactly once",
-        });
-      }
-
-      yield* db.transaction((trx) =>
+      yield* withLockedPlaylist(data.playlistId, (trx) =>
         Effect.gen(function* () {
+          const currentPostIds = yield* trx.execute(
+            trx
+              .selectFrom("playlist_posts")
+              .select(["post_id"])
+              .where("playlist_id", "=", data.playlistId),
+          );
+
+          // SAFETY: playlist_posts.post_id is a FK to posts.id, so the row values
+          // satisfy the PostId contract by construction.
+          const currentSet = new Set(
+            currentPostIds.map((row) => asPostId(row.post_id)),
+          );
+          const submittedSet = new Set(data.items.map((item) => item.postId));
+
+          if (
+            currentSet.size !== submittedSet.size ||
+            [...currentSet].some((postId) => !submittedSet.has(postId))
+          ) {
+            return yield* new ValidationError({
+              message:
+                "Reorder items must cover every post in the playlist exactly once",
+            });
+          }
+
           for (const item of data.items) {
             yield* trx.execute(
               trx
@@ -667,52 +675,8 @@ export class PlaylistsService extends Context.Service<
       return { success: true };
     });
 
-    const fetchPlaylistMeta = Effect.fn("PlaylistsService.fetchPlaylistMeta")(
-      function* (playlistIds: number[]) {
-        const postCounts = yield* db.execute(
-          db
-            .selectFrom("playlist_posts")
-            .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-            .select([
-              "playlist_posts.playlist_id",
-              db.fn.countAll().as("count"),
-            ])
-            .where("playlist_posts.playlist_id", "in", playlistIds)
-            .groupBy("playlist_posts.playlist_id"),
-        );
-
-        const countMap = new Map<number, number>();
-        for (const c of postCounts) {
-          // SAFETY: postCounts rows select playlist_id as a number column; the
-          // keyof-typed index access keeps the lookup type-safe with the DB row type.
-          countMap.set(
-            c["playlist_id" as keyof typeof c] as number,
-            Number(c.count),
-          );
-        }
-
-        const thumbnailRows = yield* db.execute(
-          db
-            .selectFrom("playlist_posts")
-            .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-            .select([
-              "playlist_posts.playlist_id",
-              "posts.thumbnailKey",
-            ] as const)
-            .where("playlist_posts.playlist_id", "in", playlistIds)
-            .orderBy("playlist_posts.position", "asc"),
-        );
-
-        const thumbnailMap = new Map<number, string | null>();
-        for (const row of thumbnailRows) {
-          if (!thumbnailMap.has(row.playlist_id)) {
-            thumbnailMap.set(row.playlist_id, row.thumbnailKey);
-          }
-        }
-
-        return { countMap, thumbnailMap };
-      },
-    );
+    const fetchPlaylistMeta = (playlistIds: ReadonlyArray<number>) =>
+      fetchPlaylistSummaryMeta(db, playlistIds);
 
     const fetchUserPlaylists = Effect.fn("PlaylistsService.fetchUserPlaylists")(
       function* (userId: string) {
@@ -906,20 +870,8 @@ export class PlaylistsService extends Context.Service<
         };
       });
 
-      const thumbnail = yield* db.executeTakeFirstOption(
-        db
-          .selectFrom("playlist_posts")
-          .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-          .select("posts.thumbnailKey")
-          .where("playlist_posts.playlist_id", "=", playlistId)
-          .where("posts.thumbnailKey", "is not", null)
-          .orderBy("playlist_posts.position", "asc")
-          .limit(1),
-      );
-      const thumbnailKey = Option.match(thumbnail, {
-        onNone: () => null,
-        onSome: (row) => row.thumbnailKey,
-      });
+      const { thumbnailMap } = yield* fetchPlaylistSummaryMeta(db, [playlistId]);
+      const thumbnailKey = thumbnailMap.get(playlistId) ?? null;
 
       const playlistMeta: PlaylistWithMeta = {
         ...playlist,
