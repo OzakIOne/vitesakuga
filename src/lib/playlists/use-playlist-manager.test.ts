@@ -21,36 +21,37 @@ describe("parsePlaylistPostIds", () => {
 
 describe("projectPlaylistRows", () => {
   it("projects live posts and orphan rows across multiple pages", () => {
-    const pages: ReadonlyArray<{ readonly data: PlaylistDetailResult["data"] }> =
-      [
-        {
-          data: [
-            {
-              added_at: "2026-01-01T00:00:00.000Z",
-              created_at: "2025-12-31T00:00:00.000Z",
-              description: "desc",
-              id: 10,
-              position: 0,
-              post_id: 10,
-              thumbnail_key: "thumb.jpg",
-              title: "Clip A",
-              user_id: "u1",
-              user_name: "Alice",
-              video_key: "v.mp4",
-            },
-          ],
-        },
-        {
-          data: [
-            {
-              added_at: "2026-01-02T00:00:00.000Z",
-              orphan: true,
-              position: 1,
-              post_id: 99,
-            },
-          ],
-        },
-      ];
+    const pages: ReadonlyArray<{
+      readonly data: PlaylistDetailResult["data"];
+    }> = [
+      {
+        data: [
+          {
+            added_at: "2026-01-01T00:00:00.000Z",
+            created_at: "2025-12-31T00:00:00.000Z",
+            description: "desc",
+            id: 10,
+            position: 0,
+            post_id: 10,
+            thumbnail_key: "thumb.jpg",
+            title: "Clip A",
+            user_id: "u1",
+            user_name: "Alice",
+            video_key: "v.mp4",
+          },
+        ],
+      },
+      {
+        data: [
+          {
+            added_at: "2026-01-02T00:00:00.000Z",
+            orphan: true,
+            position: 1,
+            post_id: 99,
+          },
+        ],
+      },
+    ];
 
     expect(projectPlaylistRows(pages)).toEqual([
       {

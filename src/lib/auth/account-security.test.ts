@@ -65,9 +65,7 @@ describe("AccountService.getHasPassword", () => {
 
     await expect(
       runEffect(
-        Effect.flatMap(AccountService, (service) =>
-          service.getHasPassword(),
-        ),
+        Effect.flatMap(AccountService, (service) => service.getHasPassword()),
       ),
     ).resolves.toEqual({ hasPassword: true });
   });
@@ -78,9 +76,7 @@ describe("AccountService.getHasPassword", () => {
 
     await expect(
       runEffect(
-        Effect.flatMap(AccountService, (service) =>
-          service.getHasPassword(),
-        ),
+        Effect.flatMap(AccountService, (service) => service.getHasPassword()),
       ),
     ).resolves.toEqual({ hasPassword: false });
   });
@@ -90,9 +86,7 @@ describe("AccountService.getHasPassword", () => {
 
     await expect(
       runEffect(
-        Effect.flatMap(AccountService, (service) =>
-          service.getHasPassword(),
-        ),
+        Effect.flatMap(AccountService, (service) => service.getHasPassword()),
       ),
     ).resolves.toEqual({ hasPassword: false });
   });
@@ -101,9 +95,7 @@ describe("AccountService.getHasPassword", () => {
     mockGetSession.mockResolvedValueOnce(null);
 
     const error = await runFailure(
-      Effect.flatMap(AccountService, (service) =>
-        service.getHasPassword(),
-      ),
+      Effect.flatMap(AccountService, (service) => service.getHasPassword()),
     );
     expect(error).toMatchObject({
       _tag: "UnauthorizedError",

@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeServiceTestLayer } from "../db/test-utils";
 import { imageObjectKey, thumbnailObjectKey } from "../storage/keys";
 import { StorageModule } from "../storage/storage.module";
-import {
-  LifecycleService,
-  LifecycleServiceLive,
-} from "./lifecycle.service";
+import { LifecycleService, LifecycleServiceLive } from "./lifecycle.service";
 
 const fingerprint = "sha256:" + "a".repeat(64);
 const secondFingerprint = "sha256:" + "b".repeat(64);

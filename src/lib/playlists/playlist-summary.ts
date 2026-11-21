@@ -21,7 +21,10 @@ export const fetchPlaylistSummaryMeta = Effect.fn(
 )(function* (
   db: EffectKysely<DB>,
   playlistIds: ReadonlyArray<number>,
-): Effect.fn.Return<PlaylistSummaryMeta, import("../db/effect-kysely").SqlError> {
+): Effect.fn.Return<
+  PlaylistSummaryMeta,
+  import("../db/effect-kysely").SqlError
+> {
   if (playlistIds.length === 0) {
     return { countMap: new Map(), thumbnailMap: new Map() };
   }
@@ -80,7 +83,8 @@ export const fetchPublicPlaylistSummaries = Effect.fn(
   );
 
   if (playlists.length === 0) {
-    return [] as ReadonlyArray<PublicPlaylistSummary>;
+    const empty: ReadonlyArray<PublicPlaylistSummary> = [];
+    return empty;
   }
 
   const { countMap, thumbnailMap } = yield* fetchPlaylistSummaryMeta(
@@ -88,13 +92,11 @@ export const fetchPublicPlaylistSummaries = Effect.fn(
     playlists.map((playlist) => playlist.id),
   );
 
-  return playlists.map(
-    (playlist): PublicPlaylistSummary => ({
-      description: playlist.description,
-      id: playlist.id,
-      postCount: countMap.get(playlist.id) ?? 0,
-      thumbnailKey: thumbnailMap.get(playlist.id) ?? null,
-      title: playlist.title,
-    }),
-  );
+  return playlists.map((playlist): PublicPlaylistSummary => ({
+    description: playlist.description,
+    id: playlist.id,
+    postCount: countMap.get(playlist.id) ?? 0,
+    thumbnailKey: thumbnailMap.get(playlist.id) ?? null,
+    title: playlist.title,
+  }));
 });

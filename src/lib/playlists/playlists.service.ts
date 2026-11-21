@@ -870,7 +870,9 @@ export class PlaylistsService extends Context.Service<
         };
       });
 
-      const { thumbnailMap } = yield* fetchPlaylistSummaryMeta(db, [playlistId]);
+      const { thumbnailMap } = yield* fetchPlaylistSummaryMeta(db, [
+        playlistId,
+      ]);
       const thumbnailKey = thumbnailMap.get(playlistId) ?? null;
 
       const playlistMeta: PlaylistWithMeta = {

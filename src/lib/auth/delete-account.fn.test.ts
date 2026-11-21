@@ -58,9 +58,7 @@ describe("AccountService.deleteAccount", () => {
 
     const error = await runEffect(
       Effect.flip(
-        Effect.flatMap(AccountService, (service) =>
-          service.deleteAccount({}),
-        ),
+        Effect.flatMap(AccountService, (service) => service.deleteAccount({})),
       ),
     );
     expect(error._tag).toBe("UnauthorizedError");
@@ -80,9 +78,7 @@ describe("AccountService.deleteAccount", () => {
       .execute();
 
     const result = await runEffect(
-      Effect.flatMap(AccountService, (service) =>
-        service.deleteAccount({}),
-      ),
+      Effect.flatMap(AccountService, (service) => service.deleteAccount({})),
     );
 
     expect(result.deletedUserId).toBe("user-1");
@@ -160,9 +156,7 @@ describe("AccountService.deleteAccount", () => {
       .execute();
 
     await runEffect(
-      Effect.flatMap(AccountService, (service) =>
-        service.deleteAccount({}),
-      ),
+      Effect.flatMap(AccountService, (service) => service.deleteAccount({})),
     );
 
     expect(await db.selectFrom("session").execute()).toHaveLength(0);
@@ -196,9 +190,7 @@ describe("AccountService.deleteAccount", () => {
 
     const noPasswordError = await runEffect(
       Effect.flip(
-        Effect.flatMap(AccountService, (service) =>
-          service.deleteAccount({}),
-        ),
+        Effect.flatMap(AccountService, (service) => service.deleteAccount({})),
       ),
     );
     expect(noPasswordError._tag).toBe("ForbiddenError");
@@ -240,9 +232,7 @@ describe("AccountService.deleteAccount", () => {
 
     const error = await runEffect(
       Effect.flip(
-        Effect.flatMap(AccountService, (service) =>
-          service.deleteAccount({}),
-        ),
+        Effect.flatMap(AccountService, (service) => service.deleteAccount({})),
       ),
     );
     expect(error._tag).toBe("LastAdminError");
@@ -280,9 +270,7 @@ describe("AccountService.deleteAccount", () => {
     );
 
     const result = await runEffect(
-      Effect.flatMap(AccountService, (service) =>
-        service.deleteAccount({}),
-      ),
+      Effect.flatMap(AccountService, (service) => service.deleteAccount({})),
     );
     expect(result.deletedUserId).toBe("user-1");
   });

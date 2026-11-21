@@ -246,11 +246,7 @@ function ManagePlaylistContent() {
           </Portal>
         </Dialog.Root>
         {selectedCount > 0 && (
-          <Button
-            onClick={manager.clearSelection}
-            size="xs"
-            variant="ghost"
-          >
+          <Button onClick={manager.clearSelection} size="xs" variant="ghost">
             Clear selection
           </Button>
         )}
