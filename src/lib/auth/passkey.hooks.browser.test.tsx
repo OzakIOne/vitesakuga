@@ -49,7 +49,7 @@ vi.mock("./client", () => ({
   },
 }));
 
-vi.mock("./delete-account", () => ({
+vi.mock("./account.service", () => ({
   deleteAccount: vi.fn(),
 }));
 

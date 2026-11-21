@@ -7,15 +7,12 @@ import {
   makeServiceTestLayer,
   type ServiceTestContext,
 } from "../db/test-utils";
-import {
-  AccountSecurityService,
-  AccountSecurityServiceLive,
-} from "./account-security";
+import { AccountService, AccountServiceLive } from "./account.service";
 import { makeAuthSession } from "./session.fixture";
 
 let db: Kysely<DB>;
-let runEffect: ServiceTestContext<AccountSecurityService>["runEffect"];
-let runFailure: ServiceTestContext<AccountSecurityService>["runFailure"];
+let runEffect: ServiceTestContext<AccountService>["runEffect"];
+let runFailure: ServiceTestContext<AccountService>["runFailure"];
 let mockGetSession: ReturnType<typeof vi.fn>;
 let closeCtx: () => Promise<void>;
 
@@ -49,7 +46,7 @@ const insertAccount = (
     .execute();
 
 beforeEach(async () => {
-  const ctx = await makeServiceTestLayer(AccountSecurityServiceLive);
+  const ctx = await makeServiceTestLayer(AccountServiceLive);
   db = ctx.db;
   runEffect = ctx.runEffect;
   runFailure = ctx.runFailure;
@@ -61,14 +58,14 @@ beforeEach(async () => {
 
 afterEach(() => closeCtx());
 
-describe("AccountSecurityService.getHasPassword", () => {
+describe("AccountService.getHasPassword", () => {
   it("returns hasPassword true when a credential account has a password", async () => {
     await insertAccount({ password: "hashed-password" });
     mockGetSession.mockResolvedValueOnce(makeAuthSession(testUser));
 
     await expect(
       runEffect(
-        Effect.flatMap(AccountSecurityService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.getHasPassword(),
         ),
       ),
@@ -81,7 +78,7 @@ describe("AccountSecurityService.getHasPassword", () => {
 
     await expect(
       runEffect(
-        Effect.flatMap(AccountSecurityService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.getHasPassword(),
         ),
       ),
@@ -93,7 +90,7 @@ describe("AccountSecurityService.getHasPassword", () => {
 
     await expect(
       runEffect(
-        Effect.flatMap(AccountSecurityService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.getHasPassword(),
         ),
       ),
@@ -104,7 +101,7 @@ describe("AccountSecurityService.getHasPassword", () => {
     mockGetSession.mockResolvedValueOnce(null);
 
     const error = await runFailure(
-      Effect.flatMap(AccountSecurityService, (service) =>
+      Effect.flatMap(AccountService, (service) =>
         service.getHasPassword(),
       ),
     );

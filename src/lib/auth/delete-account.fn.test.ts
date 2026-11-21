@@ -7,14 +7,11 @@ import {
   makeServiceTestLayer,
   type ServiceTestContext,
 } from "../db/test-utils";
-import {
-  DeleteAccountService,
-  DeleteAccountServiceLive,
-} from "./delete-account";
+import { AccountService, AccountServiceLive } from "./account.service";
 import { makeAuthSession } from "./session.fixture";
 
 let db: Kysely<DB>;
-let runEffect: ServiceTestContext<DeleteAccountService>["runEffect"];
+let runEffect: ServiceTestContext<AccountService>["runEffect"];
 let mockGetSession: ReturnType<typeof vi.fn>;
 let closeCtx: () => Promise<void>;
 
@@ -29,7 +26,7 @@ const testUser = {
 let postId: number;
 
 beforeEach(async () => {
-  const ctx = await makeServiceTestLayer(DeleteAccountServiceLive);
+  const ctx = await makeServiceTestLayer(AccountServiceLive);
   db = ctx.db;
   runEffect = ctx.runEffect;
   mockGetSession = ctx.mockGetSession;
@@ -55,13 +52,13 @@ beforeEach(async () => {
 
 afterEach(() => closeCtx());
 
-describe("DeleteAccountService.deleteAccount", () => {
+describe("AccountService.deleteAccount", () => {
   it("throws unauthorized when not logged in", async () => {
     mockGetSession.mockResolvedValueOnce(null);
 
     const error = await runEffect(
       Effect.flip(
-        Effect.flatMap(DeleteAccountService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.deleteAccount({}),
         ),
       ),
@@ -83,7 +80,7 @@ describe("DeleteAccountService.deleteAccount", () => {
       .execute();
 
     const result = await runEffect(
-      Effect.flatMap(DeleteAccountService, (service) =>
+      Effect.flatMap(AccountService, (service) =>
         service.deleteAccount({}),
       ),
     );
@@ -163,7 +160,7 @@ describe("DeleteAccountService.deleteAccount", () => {
       .execute();
 
     await runEffect(
-      Effect.flatMap(DeleteAccountService, (service) =>
+      Effect.flatMap(AccountService, (service) =>
         service.deleteAccount({}),
       ),
     );
@@ -199,7 +196,7 @@ describe("DeleteAccountService.deleteAccount", () => {
 
     const noPasswordError = await runEffect(
       Effect.flip(
-        Effect.flatMap(DeleteAccountService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.deleteAccount({}),
         ),
       ),
@@ -211,7 +208,7 @@ describe("DeleteAccountService.deleteAccount", () => {
 
     const wrongPasswordError = await runEffect(
       Effect.flip(
-        Effect.flatMap(DeleteAccountService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.deleteAccount({ password: "wrong" }),
         ),
       ),
@@ -223,7 +220,7 @@ describe("DeleteAccountService.deleteAccount", () => {
     expect(await db.selectFrom("account").execute()).toHaveLength(1);
 
     const result = await runEffect(
-      Effect.flatMap(DeleteAccountService, (service) =>
+      Effect.flatMap(AccountService, (service) =>
         service.deleteAccount({ password: "correct-horse" }),
       ),
     );
@@ -243,7 +240,7 @@ describe("DeleteAccountService.deleteAccount", () => {
 
     const error = await runEffect(
       Effect.flip(
-        Effect.flatMap(DeleteAccountService, (service) =>
+        Effect.flatMap(AccountService, (service) =>
           service.deleteAccount({}),
         ),
       ),
@@ -283,7 +280,7 @@ describe("DeleteAccountService.deleteAccount", () => {
     );
 
     const result = await runEffect(
-      Effect.flatMap(DeleteAccountService, (service) =>
+      Effect.flatMap(AccountService, (service) =>
         service.deleteAccount({}),
       ),
     );

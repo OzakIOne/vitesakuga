@@ -6,7 +6,7 @@ import { usersKeys } from "src/lib/users/users.queries";
 import { useMutationWithFeedback } from "../mutations/mutation-feedback";
 import { getSafeAuthRedirectUrl } from "./auth-redirect";
 import { AuthClientContext } from "./client-context";
-import { deleteAccount } from "./delete-account";
+import { deleteAccount } from "./account.service";
 import { useSignInCompletion } from "./sign-in-completion.hooks";
 import {
   clearTwoFactorRedirectUrl,

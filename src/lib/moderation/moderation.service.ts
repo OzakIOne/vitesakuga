@@ -2,9 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import {
-  ensureAdminRemains,
-  lockActiveAdminIds,
-} from "../auth/admin-continuity";
+  changeUserRoleInTransaction,
+  suspendUserInTransaction,
+  unsuspendUserInTransaction,
+} from "../auth/account-governance";
 import {
   authorize,
   requireRecentSignIn,
@@ -17,9 +18,7 @@ import {
   type AuthorizedActor,
 } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
-import type { EffectTransaction } from "../db/effect-kysely";
 import { SqlError } from "../db/effect-kysely";
-import type { DB } from "../db/kysely";
 import type { ModerationEventKind } from "../db/schema/sakuga.schema";
 import { toIsoTimestamp } from "../db/schema/timestamp";
 import { parseStrict } from "../effect/schema.utils";
@@ -301,45 +300,11 @@ export class ModerationService extends Context.Service<
         }
 
         const previousRole = yield* db.transaction((trx) =>
-          Effect.gen(function* () {
-            const activeAdminIds = yield* lockActiveAdminIds(trx);
-            const target = yield* trx.executeTakeFirstOption(
-              trx
-                .selectFrom("user")
-                .select(["id", "role"])
-                .where("id", "=", input.userId),
-            );
-            if (Option.isNone(target) || target.value.role === targetRole) {
-              // Idempotent no-op: assigning the current rank changes nothing.
-              return Option.none<string>();
-            }
-
-            if (targetRole !== "admin") {
-              yield* ensureAdminRemains({
-                activeAdminIds,
-                departingUserId: input.userId,
-                message:
-                  "At least one active admin must remain. Promote another admin first.",
-              });
-            }
-
-            yield* trx.execute(
-              trx
-                .updateTable("user")
-                .set({ role: targetRole })
-                .where("id", "=", input.userId),
-            );
-            yield* trx.execute(
-              trx.insertInto("account_moderation_events").values({
-                actorUserId: actor.id,
-                kind: "role-changed",
-                newRole: targetRole,
-                previousRole: target.value.role,
-                reason: input.reason?.trim() || null,
-                targetUserId: input.userId,
-              }),
-            );
-            return Option.some(target.value.role);
+          changeUserRoleInTransaction(trx, {
+            actorUserId: actor.id,
+            reason: input.reason?.trim() || null,
+            targetRole,
+            targetUserId: input.userId,
           }),
         );
         if (Option.isNone(previousRole)) {
@@ -357,26 +322,6 @@ export class ModerationService extends Context.Service<
         return { userId: input.userId };
       },
     );
-
-    const lockedTarget = Effect.fn("ModerationService.lockedTarget")(function* (
-      trx: EffectTransaction<DB>,
-      userId: string,
-    ) {
-      const target = yield* trx.executeTakeFirstOption(
-        trx
-          .selectFrom("user")
-          .select(["id", "role", "suspendedAt", "suspendedReason"])
-          .where("id", "=", userId)
-          .forUpdate(),
-      );
-      if (Option.isNone(target)) {
-        return yield* new UserNotFoundError({
-          message: `User ${userId} not found`,
-          userId,
-        });
-      }
-      return target.value;
-    });
 
     const requireRightsOver = Effect.fn("ModerationService.requireRightsOver")(
       function* (input: {
@@ -419,38 +364,13 @@ export class ModerationService extends Context.Service<
         const now = yield* DateTime.now;
 
         yield* db.transaction((trx) =>
-          Effect.gen(function* () {
-            const activeAdminIds = yield* lockActiveAdminIds(trx);
-            const target = yield* lockedTarget(trx, input.userId);
-            yield* requireRightsOver({ actor, targetRole: target.role });
-            if (target.suspendedAt !== null) {
-              return;
-            }
-            yield* ensureAdminRemains({
-              activeAdminIds,
-              departingUserId: input.userId,
-              message:
-                "At least one active admin must remain. Suspend another admin first.",
-            });
-            yield* trx.execute(
-              trx
-                .updateTable("user")
-                .set({
-                  suspendedAt: DateTime.toDate(now),
-                  suspendedReason: reason,
-                })
-                .where("id", "=", input.userId),
-            );
-            yield* trx.execute(
-              trx.insertInto("account_moderation_events").values({
-                actorUserId: actor.id,
-                kind: "suspended",
-                newRole: null,
-                previousRole: null,
-                reason,
-                targetUserId: input.userId,
-              }),
-            );
+          suspendUserInTransaction(trx, {
+            actorUserId: actor.id,
+            authorizeTarget: (targetRole) =>
+              requireRightsOver({ actor, targetRole }),
+            now,
+            reason,
+            targetUserId: input.userId,
           }),
         );
 
@@ -475,28 +395,11 @@ export class ModerationService extends Context.Service<
         });
 
         yield* db.transaction((trx) =>
-          Effect.gen(function* () {
-            const target = yield* lockedTarget(trx, input.userId);
-            yield* requireRightsOver({ actor, targetRole: target.role });
-            if (target.suspendedAt === null) {
-              return;
-            }
-            yield* trx.execute(
-              trx
-                .updateTable("user")
-                .set({ suspendedAt: null, suspendedReason: null })
-                .where("id", "=", input.userId),
-            );
-            yield* trx.execute(
-              trx.insertInto("account_moderation_events").values({
-                actorUserId: actor.id,
-                kind: "unsuspended",
-                newRole: null,
-                previousRole: null,
-                reason: target.suspendedReason,
-                targetUserId: input.userId,
-              }),
-            );
+          unsuspendUserInTransaction(trx, {
+            actorUserId: actor.id,
+            authorizeTarget: (targetRole) =>
+              requireRightsOver({ actor, targetRole }),
+            targetUserId: input.userId,
           }),
         );
 

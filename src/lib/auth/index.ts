@@ -355,7 +355,7 @@ export const makeAuth = (input: MakeAuthInput) =>
       // `deleteUser` endpoint: it would hard-delete the `user` row and fail
       // on the posts/comments foreign keys, leaking nothing but errors.
       // Deletion goes through the custom anonymizing server function in
-      // `src/lib/auth/delete-account.ts` instead.
+      // `src/lib/auth/account.service.ts` instead.
       // changeEmail: {
       //   enabled: true,
       // },

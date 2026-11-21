@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AccountPage } from "src/features/account/account-page";
-import { getAccountSecurity } from "src/lib/auth/account-security";
+import { getAccountSecurity } from "src/lib/auth/account.service";
 import { usersKeys } from "src/lib/users/users.queries";
 import { seo } from "src/utils/seo";
 

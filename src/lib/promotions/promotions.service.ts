@@ -5,6 +5,7 @@ import {
   CommunityActivityService,
   CommunityActivityServiceLive,
 } from "../activity/community-activity.service";
+import { changeUserRoleInTransaction } from "../auth/account-governance";
 import { authorize, type PolicyError } from "../auth/policy";
 import { SessionService, type AuthorizedActor } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
@@ -13,6 +14,7 @@ import type { DB } from "../db/kysely";
 import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
+  LastAdminError,
   PromotionAlreadyReviewedError,
   PromotionNotEligibleError,
 } from "../errors";
@@ -123,6 +125,7 @@ export class PromotionsService extends Context.Service<
     }) => Effect.Effect<
       { userId: string },
       | AccountSuspendedError
+      | LastAdminError
       | PolicyError
       | PromotionAlreadyReviewedError
       | PromotionNotEligibleError
@@ -351,23 +354,13 @@ export class PromotionsService extends Context.Service<
             return yield* new PromotionNotEligibleError({ message: unmet });
           }
 
-          yield* trx.execute(
-            trx
-              .updateTable("user")
-              .set({ role: "uploader" })
-              .where("id", "=", targetUserId)
-              .where("role", "=", "novice"),
-          );
-          yield* trx.execute(
-            trx.insertInto("account_moderation_events").values({
-              actorUserId: reviewer.id,
-              kind: "role-changed",
-              newRole: "uploader",
-              previousRole: target.role,
-              reason: "promotion",
-              targetUserId,
-            }),
-          );
+          yield* changeUserRoleInTransaction(trx, {
+            actorUserId: reviewer.id,
+            expectedCurrentRole: "novice",
+            reason: "promotion",
+            targetRole: "uploader",
+            targetUserId,
+          });
           yield* trx.execute(
             trx.insertInto("promotion_reviews").values({
               pointsAtReview: totalPoints,

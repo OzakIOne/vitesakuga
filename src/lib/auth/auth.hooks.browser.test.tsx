@@ -42,7 +42,7 @@ const createMockAuthClient = () => ({
   signOut: vi.fn(),
 });
 
-vi.mock("./delete-account", () => ({
+vi.mock("./account.service", () => ({
   deleteAccount: vi.fn(),
 }));
 
@@ -401,7 +401,7 @@ describe(useDeleteAccount, () => {
   });
 
   it("calls deleteAccount with the password then signs out", async () => {
-    const { deleteAccount } = await import("./delete-account");
+    const { deleteAccount } = await import("./account.service");
     vi.mocked(deleteAccount).mockResolvedValueOnce({ deletedUserId: "u1" });
     mockAuth.signOut.mockResolvedValueOnce({});
     const { result } = await renderHook(() => useDeleteAccount(), {
@@ -418,7 +418,7 @@ describe(useDeleteAccount, () => {
   });
 
   it("calls deleteAccount without a password for passwordless accounts", async () => {
-    const { deleteAccount } = await import("./delete-account");
+    const { deleteAccount } = await import("./account.service");
     vi.mocked(deleteAccount).mockResolvedValueOnce({ deletedUserId: "u1" });
     mockAuth.signOut.mockResolvedValueOnce({});
     const { result } = await renderHook(() => useDeleteAccount(), {
@@ -432,7 +432,7 @@ describe(useDeleteAccount, () => {
   });
 
   it("shows error toast on failure", async () => {
-    const { deleteAccount } = await import("./delete-account");
+    const { deleteAccount } = await import("./account.service");
     vi.mocked(deleteAccount).mockRejectedValueOnce(
       new Error("Incorrect password"),
     );
@@ -450,7 +450,7 @@ describe(useDeleteAccount, () => {
   });
 
   it("shows success toast on success", async () => {
-    const { deleteAccount } = await import("./delete-account");
+    const { deleteAccount } = await import("./account.service");
     vi.mocked(deleteAccount).mockResolvedValueOnce({ deletedUserId: "u1" });
     mockAuth.signOut.mockResolvedValueOnce({});
     const { result } = await renderHook(() => useDeleteAccount(), {
