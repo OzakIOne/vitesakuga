@@ -26,6 +26,11 @@ import type {
   MediaOperationStatus,
 } from "../db/schema/sakuga.schema";
 import { ValidationError } from "../errors";
+import {
+  applyPostPatchInTransaction,
+  type PostNotFoundForVersionError,
+  type PostVersionConflictError,
+} from "../posts/post-patch";
 import type { VideoMetadata } from "../posts/posts.schema";
 import { imageContentType } from "../storage/content-type";
 import {
@@ -52,14 +57,14 @@ import {
   type StagedVideo,
 } from "./staged-video";
 
-export type ClaimOperationInput = {
+type ClaimOperationInput = {
   readonly kind: MediaOperationKind;
   readonly operationKey: string;
   readonly requestFingerprint: string;
   readonly userId: string;
 };
 
-export type OperationSnapshot = {
+type OperationSnapshot = {
   readonly completedAt: Date | null;
   readonly createdAt: Date;
   readonly failureCode: string | null;
@@ -74,7 +79,7 @@ export type OperationSnapshot = {
   readonly userId: string;
 };
 
-export type ClaimOperationResult =
+type ClaimOperationResult =
   | {
       readonly fence: number;
       readonly operation: OperationSnapshot;
@@ -88,7 +93,7 @@ export type ClaimOperationResult =
       readonly result: MediaOperationResult | null;
     };
 
-export type ReserveObjectInput = {
+type ReserveObjectInput = {
   readonly contentLength: number;
   readonly contentType: string;
   readonly fence: number;
@@ -99,7 +104,7 @@ export type ReserveObjectInput = {
   readonly userId: string;
 };
 
-export type MediaObjectSnapshot = {
+type MediaObjectSnapshot = {
   readonly contentLength: number;
   readonly contentType: string;
   readonly createdAt: Date;
@@ -114,22 +119,17 @@ export type MediaObjectSnapshot = {
   readonly userId: string;
 };
 
-export type ReserveObjectResult = {
+type ReserveObjectResult = {
   readonly object: MediaObjectSnapshot;
   readonly outcome: "reserved" | "reused";
 };
 
-export type StoreObjectInput = Omit<ReserveObjectInput, "kind"> & {
+type StoreObjectInput = Omit<ReserveObjectInput, "kind"> & {
   readonly file: File;
   readonly kind: "image" | "thumbnail";
 };
 
-export type StoreObjectResult = {
-  readonly object: MediaObjectSnapshot;
-  readonly outcome: "stored" | "reused";
-};
-
-export type CopyVideoInput = ReserveObjectInput & {
+type CopyVideoInput = ReserveObjectInput & {
   readonly kind: "video";
   readonly sourceEtag: string;
   readonly sourceKey: string;
@@ -216,72 +216,53 @@ export type VerifyStagedVideoInput = {
   readonly userId: string;
 };
 
-export type DeleteObjectResult = {
-  readonly key: string;
-  readonly outcome: "deleted" | "protected";
-};
-
-export type ObjectFenceInput = {
+type ObjectFenceInput = {
   readonly fence: number;
   readonly key: string;
   readonly operationId: string;
 };
 
-export type ObjectTransitionResult = {
+type ObjectTransitionResult = {
   readonly object: MediaObjectSnapshot;
   readonly outcome: "changed" | "already-ready" | "already-preparing";
 };
 
-export type ObservedObject = {
+type ObservedObject = {
   readonly contentLength: number;
   readonly contentType: string;
   readonly fingerprint: string;
 };
 
-export type MarkReadyInput = ObjectFenceInput & {
+type MarkReadyInput = ObjectFenceInput & {
   readonly observed?: ObservedObject;
 };
 
-export type FinishOperationInput = {
+type FinishOperationInput = {
   readonly fence: number;
   readonly operationId: string;
   readonly result: MediaOperationResult;
 };
 
-export type FinishOperationResult = {
+type FinishOperationResult = {
   readonly operation: OperationSnapshot;
   readonly outcome: "completed" | "replayed";
   readonly result: MediaOperationResult | null;
 };
 
-export type FailOperationInput = {
-  readonly failureCode: string;
-  readonly fence: number;
-  readonly operationId: string;
-  readonly result?: MediaOperationResult;
-  readonly status: "conflict" | "failed" | "unknown";
-};
+type BeginDeleteInput = ObjectFenceInput;
 
-export type FailOperationResult = {
-  readonly operation: OperationSnapshot;
-  readonly outcome: "failed" | "marked-unknown" | "replayed";
-  readonly result: MediaOperationResult | null;
-};
-
-export type BeginDeleteInput = ObjectFenceInput;
-
-export type BeginDeleteResult = {
+type BeginDeleteResult = {
   readonly fence: number;
   readonly key: string;
   readonly outcome: "deleting" | "already-deleting" | "protected";
 };
 
-export type CompleteDeleteResult = {
+type CompleteDeleteResult = {
   readonly key: string;
   readonly outcome: "deleted" | "already-deleted";
 };
 
-export type AdoptObjectInput = ObjectFenceInput & {
+type AdoptObjectInput = ObjectFenceInput & {
   readonly observed: ObservedObject;
 };
 
@@ -295,35 +276,6 @@ export type ReconcileResult = {
   readonly inspected: number;
   readonly pendingOperationIds: ReadonlyArray<string>;
   readonly quarantinedKeys: ReadonlyArray<string>;
-};
-
-export type UpdatePostWithVersionInput = {
-  readonly changes: {
-    readonly animeTitle?: string | null;
-    readonly chapterNumber?: number | null;
-    readonly description?: string;
-    readonly episodeNumber?: number | null;
-    readonly relatedPostId?: number | null;
-    readonly seasonNumber?: number | null;
-    readonly source?: string | null;
-    readonly sourceType?: "movie" | "tv_series" | null;
-    readonly title?: string;
-    readonly volumeNumber?: number | null;
-  };
-  readonly expectedVersion: number;
-  readonly ownerUserId?: string;
-  readonly postId: number;
-};
-
-export type PostVersionResult = {
-  readonly postId: number;
-  readonly version: number;
-};
-
-export type CompareAndIncrementPostVersionInput = {
-  readonly expectedVersion: number;
-  readonly ownerUserId?: string;
-  readonly postId: number;
 };
 
 export class LifecycleInputError extends Schema.TaggedError<LifecycleInputError>()(
@@ -400,22 +352,6 @@ export class OperationNotReadyError extends Schema.TaggedError<OperationNotReady
     message: Schema.String,
     operationId: Schema.String,
   },
-) {}
-
-export class PostVersionConflictError extends Schema.TaggedError<PostVersionConflictError>()(
-  "PostVersionConflictError",
-  {
-    actualVersion: Schema.Number,
-    expectedVersion: Schema.Number,
-    message: Schema.String,
-    postId: Schema.Number,
-  },
-  clientSafeAnnotations,
-) {}
-
-export class PostNotFoundForVersionError extends Schema.TaggedError<PostNotFoundForVersionError>()(
-  "PostNotFoundForVersionError",
-  { message: Schema.String, postId: Schema.Number },
 ) {}
 
 export type LifecycleError =
@@ -1202,50 +1138,7 @@ const quarantineInTransaction = (
     );
   });
 
-const postVersionUpdateInTransaction = (
-  trx: LifecycleTransaction,
-  input: UpdatePostWithVersionInput,
-): Effect.Effect<PostVersionResult, LifecycleError> =>
-  Effect.gen(function* () {
-    const updated = yield* trx.executeTakeFirstOption(
-      trx
-        .updateTable("posts")
-        .set({
-          ...input.changes,
-          version: sql<number>`"version" + 1`,
-        })
-        .where("id", "=", input.postId)
-        .$if(input.ownerUserId !== undefined, (query) =>
-          // SAFETY: Kysely's $if callback does not preserve the preceding undefined guard in its generic query type.
-          query.where("userId", "=", input.ownerUserId as string),
-        )
-        .where("version", "=", input.expectedVersion)
-        .returning(["id", "version"]),
-    );
-    if (Option.isSome(updated)) {
-      return { postId: updated.value.id, version: updated.value.version };
-    }
-    const current = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("posts")
-        .select(["id", "version"])
-        .where("id", "=", input.postId),
-    );
-    if (Option.isNone(current)) {
-      return yield* new PostNotFoundForVersionError({
-        message: `Post ${input.postId} was not found`,
-        postId: input.postId,
-      });
-    }
-    return yield* new PostVersionConflictError({
-      actualVersion: current.value.version,
-      expectedVersion: input.expectedVersion,
-      message: `Post ${input.postId} changed while it was being edited`,
-      postId: input.postId,
-    });
-  });
-
-export type SwapPostVideoInput = {
+type SwapPostVideoInput = {
   readonly expectedVersion: number;
   readonly finish: (
     trx: LifecycleTransaction,
@@ -1259,12 +1152,6 @@ export type SwapPostVideoInput = {
   readonly replacedBy: string;
 };
 
-/**
- * Archives the post's current video (when it has one), points the post at the
- * next video under an optimistic version check, and completes the operation
- * through `finish`. Callers run it in their single short transaction, after the
- * next object is durably ready.
- */
 const swapPostVideoInTransaction = (
   trx: LifecycleTransaction,
   input: SwapPostVideoInput,
@@ -1283,25 +1170,11 @@ const swapPostVideoInTransaction = (
           .returning("id"),
       );
     }
-    const updated = yield* trx.executeTakeFirstOption(
-      trx
-        .updateTable("posts")
-        .set({
-          videoKey: input.nextVideoKey,
-          version: sql<number>`"version" + 1`,
-        })
-        .where("id", "=", input.postId)
-        .where("version", "=", input.expectedVersion)
-        .returning("id"),
-    );
-    if (Option.isNone(updated)) {
-      return yield* new PostVersionConflictError({
-        actualVersion: input.expectedVersion + 1,
-        expectedVersion: input.expectedVersion,
-        message: `Post ${input.postId} changed while its video was being replaced or restored`,
-        postId: input.postId,
-      });
-    }
+    yield* applyPostPatchInTransaction(trx, {
+      changes: { videoKey: input.nextVideoKey },
+      expectedVersion: input.expectedVersion,
+      postId: input.postId,
+    });
     yield* input.finish(trx);
   });
 
@@ -1928,11 +1801,5 @@ export const LifecycleServiceLive = Layer.effect(
   LifecycleService,
   LifecycleService.make,
 );
-
-/**
- * Integration helper: use inside the caller's one short transaction alongside
- * post writes. No storage call belongs in that transaction.
- */
-export { postVersionUpdateInTransaction as updatePostWithVersionInTransaction };
 
 export type { DeterministicMediaKind, StagedVideo };

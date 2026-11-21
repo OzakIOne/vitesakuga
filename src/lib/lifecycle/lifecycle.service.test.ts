@@ -7,8 +7,6 @@ import { StorageModule } from "../storage/storage.module";
 import {
   LifecycleService,
   LifecycleServiceLive,
-  PostVersionConflictError,
-  updatePostWithVersionInTransaction,
 } from "./lifecycle.service";
 
 const fingerprint = "sha256:" + "a".repeat(64);
@@ -337,37 +335,5 @@ describe("LifecycleService (narrowed Managed Media Protocol interface)", () => {
     expect(reconciled.adoptedKeys).toEqual([presentKey]);
     expect(reconciled.quarantinedKeys).toEqual([missingKey]);
     expect(reconciled.completedDeleteKeys).toEqual([deletingKey]);
-  });
-
-  it("enforces optimistic concurrency via updatePostWithVersionInTransaction", async () => {
-    const context = await openContext();
-    const post = await context.db
-      .insertInto("posts")
-      .values({
-        description: "v1",
-        thumbnailKey: "thumb.jpg",
-        title: "Versioned",
-        userId: "user-1",
-        videoKey: null,
-        videoMetadata: {},
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
-
-    const conflict = await context.runFailure(
-      Effect.gen(function* () {
-        const db = yield* (yield* Effect.promise(() => import("../db/context")))
-          .KyselyDB;
-        return yield* db.transaction((trx) =>
-          updatePostWithVersionInTransaction(trx, {
-            changes: { title: "Stale" },
-            expectedVersion: post.version + 99,
-            postId: post.id,
-          }),
-        );
-      }),
-    );
-
-    expect(conflict).toBeInstanceOf(PostVersionConflictError);
   });
 });

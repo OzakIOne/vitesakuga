@@ -23,8 +23,8 @@ import {
   ObjectProtectedError,
   OperationConflictError,
   OperationReplayError,
-  PostVersionConflictError,
 } from "./lifecycle/lifecycle.service";
+import { PostVersionConflictError } from "./posts/post-patch";
 import { createHandler } from "./server-fn.handler";
 
 // Migration oracle: the tags that the hand-maintained client-safe list held
