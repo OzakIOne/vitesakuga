@@ -1,10 +1,8 @@
 import { Portal } from "@ark-ui/react";
-import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "src/components/EmptyState";
 import { PlaylistPostsTable } from "src/components/playlists/PlaylistPostsTable";
-import type { PlaylistPostTableRow } from "src/components/playlists/PlaylistPostsTable";
 import { Button, CloseButton } from "src/components/ui/button";
 import { Badge } from "src/components/ui/feedback";
 import { Field, Input } from "src/components/ui/field";
@@ -12,13 +10,8 @@ import { Box, HStack, VStack } from "src/components/ui/layout";
 import { Dialog } from "src/components/ui/overlay";
 import { Heading, Text } from "src/components/ui/typography";
 import { useCapabilities } from "src/lib/auth/capabilities.context";
-import {
-  useBulkAddPostsToPlaylist,
-  useBulkRemovePostsFromPlaylist,
-  useReorderPlaylistPosts,
-  useUpdatePlaylist,
-} from "src/lib/playlists/playlists.hooks";
 import { playlistsQueryDetailInfinite } from "src/lib/playlists/playlists.query-options";
+import { usePlaylistManager } from "src/lib/playlists/use-playlist-manager";
 import { rethrowRouteDataError } from "src/lib/router/not-found";
 import { parsePositiveIntegerRouteParam } from "src/lib/router/route-params";
 import { seo } from "src/utils/seo";
@@ -67,106 +60,15 @@ function NotFoundContent() {
   );
 }
 
-function parsePostIds(raw: string): number[] {
-  return [
-    ...new Set(
-      raw
-        .split(/[\s,]+/)
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .map(Number)
-        .filter((id) => Number.isInteger(id) && id > 0),
-    ),
-  ];
-}
-
 function ManagePlaylistContent() {
   const { user } = Route.useRouteContext();
   const { canOnOwned } = useCapabilities();
   const params = Route.useParams();
   const playlistId = parsePositiveIntegerRouteParam(params.playlistId);
 
-  const updatePlaylist = useUpdatePlaylist(user.id);
-  const reorderPosts = useReorderPlaylistPosts(user.id);
-  const addPostsMutation = useBulkAddPostsToPlaylist({
-    playlistId,
-    userId: user.id,
-  });
-  const removePostsMutation = useBulkRemovePostsFromPlaylist({
-    playlistId,
-    userId: user.id,
-  });
-
-  const [selectedPostIds, setSelectedPostIds] = useState<ReadonlySet<number>>(
-    new Set(),
-  );
-  const [postIdsInput, setPostIdsInput] = useState("");
-  const [addError, setAddError] = useState<string | null>(null);
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
-
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useSuspenseInfiniteQuery(playlistsQueryDetailInfinite({ playlistId }));
-
-  const playlist = data.pages[0]?.playlist;
-
-  const rows: PlaylistPostTableRow[] = useMemo(
-    () =>
-      data.pages.flatMap((page) =>
-        page.data.map((item): PlaylistPostTableRow => {
-          if ("orphan" in item) {
-            return {
-              postId: item.post_id,
-              position: item.position,
-              addedAt: item.added_at,
-              isOrphan: true,
-              id: null,
-              title: null,
-              description: null,
-              thumbnailKey: null,
-              createdAt: null,
-              userId: null,
-              userName: null,
-            };
-          }
-          return {
-            postId: item.post_id,
-            position: item.position,
-            addedAt: item.added_at,
-            isOrphan: false,
-            id: item.id,
-            title: item.title,
-            description: item.description,
-            thumbnailKey: item.thumbnail_key,
-            createdAt: item.created_at,
-            userId: item.user_id,
-            userName: item.user_name,
-          };
-        }),
-      ),
-    [data],
-  );
-
-  const handleSelectionChange = useCallback(
-    (ids: ReadonlySet<number>) => {
-      setSelectedPostIds(ids);
-    },
-    [setSelectedPostIds],
-  );
-
-  const handleAddPosts = () => {
-    const ids = parsePostIds(postIdsInput);
-    if (ids.length === 0) {
-      setAddError("Enter at least one valid post ID");
-      return;
-    }
-    setAddError(null);
-    addPostsMutation.mutate(ids, {
-      onSuccess: () => {
-        setPostIdsInput("");
-        setAddError(null);
-      },
-    });
-  };
+  const manager = usePlaylistManager({ playlistId, userId: user.id });
+  const { playlist, rows, selectedCount } = manager;
 
   if (!playlist || playlist.user_id !== user.id) {
     return (
@@ -191,8 +93,6 @@ function ManagePlaylistContent() {
       </Box>
     );
   }
-
-  const selectedCount = selectedPostIds.size;
 
   return (
     <Box
@@ -225,16 +125,8 @@ function ManagePlaylistContent() {
           <Button
             aria-pressed={playlist.is_public}
             colorPalette={playlist.is_public ? "gray" : "green"}
-            loading={
-              updatePlaylist.isPending &&
-              updatePlaylist.variables?.playlistId === playlist.id
-            }
-            onClick={() =>
-              updatePlaylist.mutate({
-                isPublic: !playlist.is_public,
-                playlistId: playlist.id,
-              })
-            }
+            loading={manager.isTogglingVisibility}
+            onClick={manager.toggleVisibility}
             size="xs"
             variant={playlist.is_public ? "outline" : "solid"}
           >
@@ -255,27 +147,24 @@ function ManagePlaylistContent() {
         mb={4}
         p={4}
       >
-        <Field.Root invalid={addError !== null}>
+        <Field.Root invalid={manager.addError !== null}>
           <Field.Label>Add posts by ID</Field.Label>
           <HStack align="start" gap={2}>
             <Input
-              onChange={(e) => {
-                setPostIdsInput(e.target.value);
-                setAddError(null);
-              }}
+              onChange={(e) => manager.setPostIdsInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) {
                   return;
                 }
-                if (e.key === "Enter") handleAddPosts();
+                if (e.key === "Enter") manager.addPosts();
               }}
               placeholder="e.g. 12, 45, 67"
-              value={postIdsInput}
+              value={manager.postIdsInput}
             />
             <Button
-              disabled={!postIdsInput.trim()}
-              loading={addPostsMutation.isPending}
-              onClick={handleAddPosts}
+              disabled={!manager.postIdsInput.trim()}
+              loading={manager.isAddingPosts}
+              onClick={manager.addPosts}
               size="sm"
             >
               Add posts
@@ -285,12 +174,14 @@ function ManagePlaylistContent() {
             Comma or space separated post IDs. Posts already in the playlist are
             skipped.
           </Field.HelperText>
-          {addError && <Field.ErrorText>{addError}</Field.ErrorText>}
-          {addPostsMutation.data && (
+          {manager.addError && (
+            <Field.ErrorText>{manager.addError}</Field.ErrorText>
+          )}
+          {manager.addResult && (
             <Text color="green.600" fontSize="xs">
-              Added {addPostsMutation.data.added}, skipped{" "}
-              {addPostsMutation.data.already_added} already in playlist,{" "}
-              {addPostsMutation.data.not_found} not found.
+              Added {manager.addResult.added}, skipped{" "}
+              {manager.addResult.already_added} already in playlist,{" "}
+              {manager.addResult.not_found} not found.
             </Text>
           )}
         </Field.Root>
@@ -337,11 +228,9 @@ function ManagePlaylistContent() {
                   </Dialog.ActionTrigger>
                   <Button
                     colorPalette="red"
-                    loading={removePostsMutation.isPending}
+                    loading={manager.isRemovingPosts}
                     onClick={() => {
-                      removePostsMutation.mutate([...selectedPostIds], {
-                        onSuccess: () => setSelectedPostIds(new Set()),
-                      });
+                      manager.removeSelected();
                       setRemoveConfirmOpen(false);
                     }}
                   >
@@ -358,7 +247,7 @@ function ManagePlaylistContent() {
         </Dialog.Root>
         {selectedCount > 0 && (
           <Button
-            onClick={() => setSelectedPostIds(new Set())}
+            onClick={manager.clearSelection}
             size="xs"
             variant="ghost"
           >
@@ -377,23 +266,13 @@ function ManagePlaylistContent() {
           </Box>
         ) : (
           <Box className="min-h-0" display="flex" direction="column" flex={1}>
-            {hasNextPage && (
+            {!manager.canReorder && (
               <Text color="gray.500" fontSize="xs" mb={2}>
                 Scroll to the end of the playlist to enable drag &amp; drop
                 reordering.
               </Text>
             )}
-            <PlaylistPostsTable
-              fetchNextPage={fetchNextPage}
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              onReorder={(postIds) =>
-                reorderPosts.mutate({ playlistId, postIds })
-              }
-              onSelectionChange={handleSelectionChange}
-              rows={rows}
-              selectedPostIds={selectedPostIds}
-            />
+            <PlaylistPostsTable manager={manager.table} />
           </Box>
         )}
       </Box>

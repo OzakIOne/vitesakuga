@@ -24,9 +24,7 @@ import {
   rowSelectionFeature,
   tableFeatures,
   useTable,
-  type OnChangeFn,
   type Row,
-  type RowSelectionState,
 } from "@tanstack/react-table";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import {
@@ -45,31 +43,14 @@ import { HStack } from "src/components/ui/layout";
 import { Image } from "src/components/ui/media";
 import { Text } from "src/components/ui/typography";
 import { assetUrl } from "src/lib/assets/url";
+import type {
+  PlaylistPostsTableHandle,
+  PlaylistPostTableRow,
+} from "src/lib/playlists/use-playlist-manager";
 import { formatDateUtc } from "src/utils/date-format";
 
-export type PlaylistPostTableRow = {
-  postId: number;
-  position: number;
-  /** ISO timestamp strings — dates arrive as strings over the server-function transport. */
-  addedAt: string;
-  isOrphan: boolean;
-  id: number | null;
-  title: string | null;
-  description: string | null;
-  thumbnailKey: string | null;
-  createdAt: string | null;
-  userId: string | null;
-  userName: string | null;
-};
-
 type PlaylistPostsTableProps = {
-  rows: readonly PlaylistPostTableRow[];
-  fetchNextPage: () => void;
-  hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  onSelectionChange: (postIds: ReadonlySet<number>) => void;
-  onReorder: (postIds: number[]) => void;
-  selectedPostIds: ReadonlySet<number>;
+  manager: PlaylistPostsTableHandle;
 };
 
 const ROW_ESTIMATE = 56;
@@ -253,6 +234,7 @@ const columns = columnHelper.columns([
 ]);
 
 type PlaylistRowProps = {
+  canReorder: boolean;
   measureElement: (node: Element | null) => void;
   row: Row<Features, PlaylistPostTableRow>;
   virtualRow: VirtualItem;
@@ -262,7 +244,13 @@ type PlaylistRowProps = {
  * One sortable virtualized row. The virtualizer positions the row with
  * translateY; the sortable delta is added on top of it while dragging.
  */
-function PlaylistRow({ measureElement, row, virtualRow }: PlaylistRowProps) {
+function PlaylistRow({
+  canReorder,
+  measureElement,
+  row,
+  virtualRow,
+}: PlaylistRowProps) {
+  const dragDisabled = !canReorder || row.original.isOrphan;
   const {
     attributes,
     isDragging,
@@ -270,7 +258,7 @@ function PlaylistRow({ measureElement, row, virtualRow }: PlaylistRowProps) {
     setActivatorNodeRef,
     setNodeRef,
     transform,
-  } = useSortable({ disabled: row.original.isOrphan, id: row.original.postId });
+  } = useSortable({ disabled: dragDisabled, id: row.original.postId });
 
   // Stable combined ref: dnd-kit droppable registration + virtualizer
   // measurement must not be torn down and re-run on every render.
@@ -285,15 +273,15 @@ function PlaylistRow({ measureElement, row, virtualRow }: PlaylistRowProps) {
   const dragContext = useMemo<RowDragContextValue>(
     () => ({
       attributes,
-      disabled: row.original.isOrphan,
+      disabled: dragDisabled,
       listeners,
       setActivatorNodeRef,
       title: row.original.title,
     }),
     [
       attributes,
+      dragDisabled,
       listeners,
-      row.original.isOrphan,
       row.original.title,
       setActivatorNodeRef,
     ],
@@ -339,15 +327,17 @@ function PlaylistRow({ measureElement, row, virtualRow }: PlaylistRowProps) {
   );
 }
 
-export function PlaylistPostsTable({
-  rows,
-  fetchNextPage,
-  hasNextPage,
-  isFetchingNextPage,
-  onSelectionChange,
-  onReorder,
-  selectedPostIds,
-}: PlaylistPostsTableProps) {
+export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
+  const {
+    canReorder,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    onReorder,
+    onRowSelectionChange,
+    rowSelection,
+    rows,
+  } = manager;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const sortableIds = useMemo(() => rows.map((row) => row.postId), [rows]);
@@ -364,6 +354,9 @@ export function PlaylistPostsTable({
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
+      if (!canReorder) {
+        return;
+      }
       const { active, over } = event;
       if (!over || active.id === over.id) {
         return;
@@ -377,31 +370,7 @@ export function PlaylistPostsTable({
         arrayMove(rows.slice(), oldIndex, newIndex).map((row) => row.postId),
       );
     },
-    [onReorder, rows],
-  );
-
-  // SAFETY: each entry pairs a stringified post id with the literal `true`,
-  // so every value in the produced record is exactly `true` — the
-  // RowSelectionState (Record<string, true>) shape.
-  const rowSelection = useMemo<RowSelectionState>(
-    () =>
-      Object.fromEntries(
-        [...selectedPostIds].map((id) => [String(id), true]),
-      ) as RowSelectionState,
-    [selectedPostIds],
-  );
-  const rowSelectionRef = useRef(rowSelection);
-  rowSelectionRef.current = rowSelection;
-
-  const handleRowSelectionChange: OnChangeFn<RowSelectionState> = useCallback(
-    (updater) => {
-      const next =
-        updater instanceof Function
-          ? updater(rowSelectionRef.current)
-          : updater;
-      onSelectionChange(new Set(Object.keys(next).map(Number)));
-    },
-    [onSelectionChange],
+    [canReorder, onReorder, rows],
   );
 
   const table = useTable({
@@ -409,7 +378,7 @@ export function PlaylistPostsTable({
     data: rows,
     features,
     getRowId: (row) => String(row.postId),
-    onRowSelectionChange: handleRowSelectionChange,
+    onRowSelectionChange,
     state: { rowSelection },
   });
   const { FlexRender } = table;
@@ -501,6 +470,7 @@ export function PlaylistPostsTable({
                 if (!row) return null;
                 return (
                   <PlaylistRow
+                    canReorder={canReorder}
                     key={row.id}
                     measureElement={virtualizer.measureElement}
                     row={row}
