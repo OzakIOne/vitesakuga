@@ -67,6 +67,8 @@ export function PostImageGallery({ images, title }: PostImageGalleryProps) {
             <Image
               alt={activeSlide.alt}
               className="block max-h-[min(75vh,900px)] w-full object-contain"
+              fetchPriority="high"
+              loading="eager"
               src={activeSlide.src}
             />
           )}
