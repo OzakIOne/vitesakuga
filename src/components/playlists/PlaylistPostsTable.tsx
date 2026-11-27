@@ -338,7 +338,7 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
     rowSelection,
     rows,
   } = manager;
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
 
   const sortableIds = useMemo(() => rows.map((row) => row.postId), [rows]);
 
@@ -416,9 +416,12 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
   ]);
 
   return (
-    <div
+    <section
+      aria-label="Playlist posts"
+      className="border-tone-200 dark:border-tone-700 focus-visible:ring-accent-500/50 h-full overflow-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
       ref={scrollRef}
-      className="border-tone-200 dark:border-tone-700 h-full overflow-auto rounded-lg border"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable data table must be keyboard focusable
+      tabIndex={0}
     >
       <DndContext
         collisionDetection={closestCenter}
@@ -494,6 +497,6 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
           </Text>
         </div>
       )}
-    </div>
+    </section>
   );
 }

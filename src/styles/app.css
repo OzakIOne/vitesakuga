@@ -151,7 +151,7 @@ body {
     @apply h-auto max-w-full rounded-lg;
   }
   & table {
-    @apply block w-full overflow-x-auto text-left text-sm leading-6;
+    @apply w-full border-collapse text-left text-sm leading-6;
   }
   & th {
     @apply border-tone-300 text-tone-900 dark:border-tone-700 dark:text-tone-100 border-b px-3 py-2 font-semibold;

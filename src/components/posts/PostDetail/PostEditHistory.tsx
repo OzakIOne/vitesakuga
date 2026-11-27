@@ -44,7 +44,12 @@ const displayValue = (
 
 function EditFields({ entry }: { entry: PostEditHistoryEntry }) {
   return (
-    <div className="border-tone-200 dark:border-tone-700 overflow-x-auto rounded-md border">
+    <section
+      aria-label="Changed fields"
+      className="border-tone-200 dark:border-tone-700 focus-visible:ring-accent-500/50 overflow-x-auto rounded-md border focus-visible:ring-2 focus-visible:outline-none"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a horizontally scrollable data table must be keyboard focusable
+      tabIndex={0}
+    >
       <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
         <thead className="bg-tone-50 dark:bg-tone-800">
           <tr>
@@ -80,7 +85,7 @@ function EditFields({ entry }: { entry: PostEditHistoryEntry }) {
           )}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 
