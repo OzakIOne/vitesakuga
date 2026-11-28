@@ -1,5 +1,6 @@
+import { DevTools } from "@effect/ui-devtools";
 import { BrowserHost } from "@effect/ui/html";
-import { Effect, Fiber } from "effect";
+import { Effect, Fiber, Layer } from "effect";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import {
   HomePage,
@@ -11,6 +12,11 @@ type HomeHostProps = {
   readonly popularTags: ReadonlyArray<PopularTag>;
   readonly onSearch: (search: HomeSearchRequest) => void;
 };
+
+const devToolsLayer =
+  import.meta.env.DEV && import.meta.env.MODE === "development"
+    ? DevTools.layer({ position: "BottomRight" })
+    : Layer.empty;
 
 type HomeRoot = {
   readonly setProps: (props: {
@@ -53,7 +59,7 @@ export const HomeHost = ({ popularTags, onSearch }: HomeHostProps) => {
           rootRef.current = root;
           yield* Effect.never;
         }),
-      ),
+      ).pipe(Effect.provide(devToolsLayer)),
     );
 
     return () => {

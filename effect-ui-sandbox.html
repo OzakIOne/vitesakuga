@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Effect UI home sandbox</title>
+    <meta
+      name="effect-ui-devtools"
+      content='{"url":"http://127.0.0.1:4775","size":1000}'
+    />
+    <script type="module">
+      import RefreshRuntime from "/@react-refresh";
+
+      RefreshRuntime.injectIntoGlobalHook(window);
+      window.$RefreshReg$ = () => {};
+      window.$RefreshSig$ = () => (type) => type;
+      window.__vite_plugin_react_preamble_installed__ = true;
+    </script>
+    <script src="/@vite/client" type="module"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script
+      src="/src/features/effect-ui/home-sandbox.tsx"
+      type="module"
+    ></script>
+  </body>
+</html>

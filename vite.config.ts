@@ -1,12 +1,13 @@
 import fs from "fs";
 import path from "node:path";
 
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const wasmPath = path.resolve(
   import.meta.dirname,
@@ -35,9 +36,34 @@ function copyFilePlugin() {
   };
 }
 
+const effectUiSandboxPlugin = (): Plugin => ({
+  name: "effect-ui-sandbox",
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      const pathname = new URL(request.url ?? "", "http://vite.local").pathname;
+
+      if (pathname !== "/effect-ui-sandbox.html") {
+        next();
+        return;
+      }
+
+      response.statusCode = 200;
+      response.setHeader("Content-Type", "text/html");
+      response.end(
+        fs.readFileSync(
+          path.resolve(import.meta.dirname, "effect-ui-sandbox.html"),
+          "utf8",
+        ),
+      );
+    });
+  },
+});
+
 export default defineConfig({
   plugins: [
+    effectUiSandboxPlugin(),
     devtools(),
+    DevToolsVite.plugin({ dispatch: true, port: 4775 }),
     copyFilePlugin(),
     tailwindcss(),
     tanstackStart({

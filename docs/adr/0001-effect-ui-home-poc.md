@@ -48,7 +48,9 @@ Multi-tag filters and saved searches remain on `/posts`. The React fallback
 preserves the current home markup in server output and during hydration.
 
 The PoC does not use Effect UI routing, server rendering or hydration for the
-widget. Effect UI is an experimental snapshot: updating it means changing the
+widget. In development it mounts the Effect UI DevTools overlay and MCP server
+(see `docs/agents/effect-ui-devtools.md`). Effect UI is an experimental
+snapshot: updating it means changing the
 commit in the `package.json` URL and rerunning the browser tests. The
 `effecttsgo` linter reports `experimental-api-usage` warnings for the Effect UI
 APIs the widget calls; they are warnings, not failures.
