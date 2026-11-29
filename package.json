@@ -112,6 +112,7 @@
     "@effect/language-service": "^0.87.5",
     "@effect/platform-node": "^4.1.7",
     "@effect/tsgo": "0.67.1",
+    "@effect/vitest": "^4.1.7",
     "@electric-sql/pglite": "^0.5.15",
     "@opencode-ai/browser-control": "^0.8.4",
     "@oxlint/plugins": "1.91.0",

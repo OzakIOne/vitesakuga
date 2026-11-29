@@ -1,28 +1,21 @@
-import { Subscription, UiSchema } from "@effect/ui";
+import { Router, Subscription, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Duration, Effect, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import {
-  MAX_SEARCH_QUERY_LENGTH,
-  MAX_TAG_NAME_LENGTH,
-} from "src/lib/search/search-limits";
+  type PopularTag,
+  PopularTags,
+  type PopularTagsUnavailable,
+} from "src/features/effect-ui/home-data";
+import { HomeRoute } from "src/features/effect-ui/routes";
+import { MAX_SEARCH_QUERY_LENGTH } from "src/lib/search/search-limits";
 
 const searchQuerySchema = Schema.String.pipe(
   Schema.check(Schema.isMaxLength(MAX_SEARCH_QUERY_LENGTH)),
 );
 
-const tagNameSchema = Schema.String.pipe(
-  Schema.check(Schema.isMaxLength(MAX_TAG_NAME_LENGTH)),
-);
-
-const popularTagSchema = Schema.Struct({
-  id: Schema.Number,
-  name: tagNameSchema,
-  postCount: Schema.Number,
-});
-
-export type PopularTag = typeof popularTagSchema.Type;
-
 const HomeMessage = UiSchema.TaggedEnum({
+  ChangedRoute: { route: HomeRoute },
   UpdatedSearchQuery: { query: searchQuerySchema },
   SubmittedSearch: {},
   ElapsedSearchDebounce: {
@@ -30,6 +23,8 @@ const HomeMessage = UiSchema.TaggedEnum({
     revision: Schema.Number,
   },
 });
+
+type HomeMessageType = typeof HomeMessage.Type;
 
 const HomeEvents = UiSchema.TaggedEnum({
   RequestedSearch: {
@@ -43,49 +38,74 @@ export type HomeSearchRequest = {
   readonly replace: boolean;
 };
 
-type HomeMessageType = typeof HomeMessage.Type;
-
 const HomeDef = Html.component({
   name: "HomePage",
-  props: Schema.Struct({
-    popularTags: Schema.Array(popularTagSchema),
-  }),
+  props: Schema.Struct({ route: HomeRoute }),
   model: Schema.Struct({
     queryDraft: searchQuerySchema,
+    route: HomeRoute,
     searchPending: Schema.Boolean,
     searchRevision: Schema.Number,
   }),
   message: HomeMessage,
   events: HomeEvents,
+  queries: {
+    popularTags: { args: () => ({}), query: PopularTags },
+  },
 });
 
 const popularTagsView = (
   h: Html.H<HomeMessageType>,
-  popularTags: ReadonlyArray<PopularTag>,
+  result: AsyncResult.AsyncResult<
+    ReadonlyArray<PopularTag>,
+    PopularTagsUnavailable
+  >,
 ) =>
-  popularTags.length === 0
-    ? h.div
+  AsyncResult.match(result, {
+    onFailure: () =>
+      h.div
         .class("rounded-md bg-gray-50 p-4 dark:bg-gray-900")
         .children(
           h.p
             .class("font-semibold text-gray-900 dark:text-gray-100")
-            .children("No tags found"),
+            .children("Tags are unavailable"),
           h.p
             .class("mt-1 text-sm text-gray-600 dark:text-gray-400")
-            .children("Tags will appear as posts are added."),
-        )
-    : h.ul.class("flex list-none flex-wrap gap-2 p-0").children(
-        popularTags.map((tag) =>
-          h.li.key(String(tag.id)).children(
-            h.a
-              .attr("href", `/posts/tags/${encodeURIComponent(tag.name)}`)
-              .class(
-                "cursor-pointer rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800",
-              )
-              .children(`${tag.name} (${tag.postCount})`),
-          ),
+            .children("Try reloading the page."),
         ),
-      );
+    onInitial: () =>
+      h.div
+        .class("rounded-md bg-gray-50 p-4 dark:bg-gray-900")
+        .children(
+          h.p
+            .class("text-sm text-gray-600 dark:text-gray-400")
+            .children("Loading tags…"),
+        ),
+    onSuccess: ({ value: popularTags }) =>
+      popularTags.length === 0
+        ? h.div
+            .class("rounded-md bg-gray-50 p-4 dark:bg-gray-900")
+            .children(
+              h.p
+                .class("font-semibold text-gray-900 dark:text-gray-100")
+                .children("No tags found"),
+              h.p
+                .class("mt-1 text-sm text-gray-600 dark:text-gray-400")
+                .children("Tags will appear as posts are added."),
+            )
+        : h.ul.class("flex list-none flex-wrap gap-2 p-0").children(
+            popularTags.map((tag) =>
+              h.li.key(String(tag.id)).children(
+                h.a
+                  .attr("href", `/posts/tags/${encodeURIComponent(tag.name)}`)
+                  .class(
+                    "cursor-pointer rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800",
+                  )
+                  .children(`${tag.name} (${tag.postCount})`),
+              ),
+            ),
+          ),
+  });
 
 const homeView = HomeDef.view((h, model) =>
   h.div
@@ -131,18 +151,20 @@ const homeView = HomeDef.view((h, model) =>
               "mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300",
             )
             .children("Popular Tags"),
-          popularTagsView(h, h.props.popularTags),
+          popularTagsView(h, h.queries.popularTags),
         ),
     ),
 );
 
 export const HomePage = HomeDef.make({
-  init: () => ({
+  init: ($) => ({
     queryDraft: "",
+    route: $.props.route,
     searchPending: false,
     searchRevision: 0,
   }),
   update: {
+    ChangedRoute: ($, { route }) => $.evolve({ route }),
     UpdatedSearchQuery: ($, { query }) => {
       const searchRevision = $.model.searchRevision + 1;
       const shouldDebounce = query.length > 2 || query.length === 0;
@@ -178,6 +200,9 @@ export const HomePage = HomeDef.make({
     },
   },
   subscriptions: ({ model }) => [
+    Router.subscription(HomeRoute, model.route, (route) =>
+      HomeMessage.ChangedRoute({ route }),
+    ),
     model.searchPending &&
       Subscription.make(
         "search-debounce",

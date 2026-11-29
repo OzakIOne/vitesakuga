@@ -1,9 +1,9 @@
 import "src/styles/app.css";
+import { Router } from "@effect/ui";
+import { Effect } from "effect";
 import { StrictMode } from "react";
-import type {
-  HomeSearchRequest,
-  PopularTag,
-} from "src/features/effect-ui/home";
+import type { HomeSearchRequest } from "src/features/effect-ui/home";
+import { type PopularTag, PopularTags } from "src/features/effect-ui/home-data";
 import { HomeHost } from "src/features/effect-ui/home-host";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -14,10 +14,17 @@ const popularTags: ReadonlyArray<PopularTag> = [
   { id: 2, name: "one piece", postCount: 5 },
 ];
 
+const dataLayerFor = (tags: ReadonlyArray<PopularTag>) =>
+  PopularTags.toLayer(() => Effect.succeed(tags));
+
 const renderHome = async (onSearch: (search: HomeSearchRequest) => void) =>
   render(
     <StrictMode>
-      <HomeHost onSearch={onSearch} popularTags={popularTags} />
+      <HomeHost
+        dataLayer={dataLayerFor(popularTags)}
+        history={Router.memoryHistory("/")}
+        onSearch={onSearch}
+      />
     </StrictMode>,
   );
 
@@ -99,39 +106,6 @@ describe("Effect UI home host", () => {
     await expect
       .element(page.getByRole("link", { name: "one piece (5)" }))
       .toHaveAttribute("href", "/posts/tags/one%20piece");
-  });
-
-  it("updates popular tags when the initial data returns", async () => {
-    const updatedTags = [{ id: 3, name: "updated", postCount: 2 }];
-    const onSearch = () => {};
-    const { rerender } = await render(
-      <StrictMode>
-        <HomeHost onSearch={onSearch} popularTags={popularTags} />
-      </StrictMode>,
-    );
-
-    await expect
-      .element(page.getByRole("link", { name: "action (8)" }))
-      .toBeVisible();
-    await rerender(
-      <StrictMode>
-        <HomeHost onSearch={onSearch} popularTags={updatedTags} />
-      </StrictMode>,
-    );
-    await expect
-      .element(page.getByRole("link", { name: "updated (2)" }))
-      .toBeVisible();
-    await rerender(
-      <StrictMode>
-        <HomeHost onSearch={onSearch} popularTags={popularTags} />
-      </StrictMode>,
-    );
-    await expect
-      .element(page.getByRole("link", { name: "action (8)" }))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("link", { name: "updated (2)" }))
-      .not.toBeInTheDocument();
   });
 
   it("cancels pending search when the host unmounts", async () => {

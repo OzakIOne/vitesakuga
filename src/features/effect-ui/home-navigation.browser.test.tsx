@@ -1,3 +1,4 @@
+import { Router } from "@effect/ui";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -7,8 +8,9 @@ import {
   RouterProvider,
   useNavigate,
 } from "@tanstack/react-router";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { HomeSearchRequest } from "src/features/effect-ui/home";
+import { PopularTags } from "src/features/effect-ui/home-data";
 import { HomeHost } from "src/features/effect-ui/home-host";
 import { navigationForHomeSearch } from "src/features/effect-ui/home-navigation";
 import { searchPostsBaseSchema } from "src/lib/posts/posts.schema";
@@ -17,6 +19,7 @@ import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 
 const popularTags = [{ id: 1, name: "action", postCount: 8 }];
+const dataLayer = PopularTags.toLayer(() => Effect.succeed(popularTags));
 
 const HomeRoutePage = () => {
   const navigate = useNavigate();
@@ -24,7 +27,13 @@ const HomeRoutePage = () => {
     void navigate(navigationForHomeSearch(search));
   };
 
-  return <HomeHost onSearch={onSearch} popularTags={popularTags} />;
+  return (
+    <HomeHost
+      dataLayer={dataLayer}
+      history={Router.memoryHistory("/")}
+      onSearch={onSearch}
+    />
+  );
 };
 
 const PostsRoutePage = () => <h1>Posts route</h1>;
