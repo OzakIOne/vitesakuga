@@ -6,7 +6,7 @@ import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { HomeEvents, HomeMessage, HomePage } from "src/features/effect-ui/home";
-import { PopularTags } from "src/features/effect-ui/home-data";
+import { demoDataLayer } from "src/features/effect-ui/home-demo-layers";
 import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
 
 const popularTags = [
@@ -14,7 +14,10 @@ const popularTags = [
   { id: 2, name: "one piece", postCount: 5 },
 ];
 
-const dataLayer = PopularTags.toLayer(() => Effect.succeed(popularTags));
+const dataLayer = demoDataLayer({
+  popularTags,
+  session: { actorId: null, hasMutationActor: false },
+});
 
 const routerLayer = () => Router.memory({ routes: AppRoute, url: "/" });
 
@@ -22,6 +25,7 @@ it.effect("story: a typed query debounces and a submit emits a push", () =>
   Effect.gen(function* () {
     const s = yield* Story.make(HomePage, { route: HomeRoute.Home() });
     s.loaded("popularTags", popularTags);
+    s.loaded("session", { actorId: null, hasMutationActor: false });
 
     s.send(HomeMessage.UpdatedSearchQuery({ query: "ab" }));
     assert.strictEqual(s.model.queryDraft, "ab");

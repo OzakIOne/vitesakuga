@@ -5,12 +5,14 @@ import { BrowserHost, HtmlHydrate } from "@effect/ui/html";
 import { Effect, Fiber, Layer } from "effect";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type HomeSearchRequest, HomePage } from "src/features/effect-ui/home";
-import type { PopularTags } from "src/features/effect-ui/home-data";
+import type { HomeDataServices } from "src/features/effect-ui/home-data-layer";
+import type { HomeSavedSearchRequest } from "src/features/effect-ui/home-messages";
 import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
 
 type HomeHostProps = {
-  readonly dataLayer: Layer.Layer<PopularTags, never, never>;
+  readonly dataLayer: Layer.Layer<HomeDataServices, never, never>;
   readonly history?: Router.History;
+  readonly onSavedSearch: (search: HomeSavedSearchRequest) => void;
   readonly onSearch: (search: HomeSearchRequest) => void;
   readonly onTag: (name: string) => void;
   readonly ssr?:
@@ -62,20 +64,23 @@ const hostHistory = (): Router.History => ({
 export const HomeHost = ({
   dataLayer,
   history,
+  onSavedSearch,
   onSearch,
   onTag,
   ssr,
 }: HomeHostProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
+  const onSavedSearchRef = useRef(onSavedSearch);
   const onSearchRef = useRef(onSearch);
   const onTagRef = useRef(onTag);
   const mountRef = useRef<ActiveMount | undefined>(undefined);
   const teardownTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
+    onSavedSearchRef.current = onSavedSearch;
     onSearchRef.current = onSearch;
     onTagRef.current = onTag;
-  }, [onSearch, onTag]);
+  }, [onSavedSearch, onSearch, onTag]);
 
   useLayoutEffect(() => {
     const container = hostRef.current;
@@ -110,6 +115,13 @@ export const HomeHost = ({
         const onEmit = (
           event:
             | {
+                readonly _tag: "RequestedSavedSearch";
+                dateRange: "all" | "today" | "week" | "month";
+                q: string;
+                sortBy: "newest" | "oldest";
+                tags: ReadonlyArray<string>;
+              }
+            | {
                 readonly _tag: "RequestedSearch";
                 query: string;
                 replace: boolean;
@@ -120,6 +132,16 @@ export const HomeHost = ({
             onSearchRef.current({
               query: event.query,
               replace: event.replace,
+            });
+            return;
+          }
+
+          if (event._tag === "RequestedSavedSearch") {
+            onSavedSearchRef.current({
+              dateRange: event.dateRange,
+              q: event.q,
+              sortBy: event.sortBy,
+              tags: event.tags,
             });
             return;
           }

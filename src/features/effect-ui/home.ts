@@ -1,52 +1,46 @@
-import { Router, Subscription, UiSchema } from "@effect/ui";
+import { Router, Subscription } from "@effect/ui";
 import { Button, Input } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { Duration, Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
+  DeleteSavedSearch,
+  SaveSearch,
+} from "src/features/effect-ui/home-commands";
+import {
   type PopularTag,
   PopularTags,
   type PopularTagsUnavailable,
+  type SavedSearch,
+  SavedSearches,
+  Session,
 } from "src/features/effect-ui/home-data";
+import { HomeEvents, HomeMessage } from "src/features/effect-ui/home-messages";
 import { HomeRoute } from "src/features/effect-ui/routes";
 import { MAX_SEARCH_QUERY_LENGTH } from "src/lib/search/search-limits";
 
-const searchQuerySchema = Schema.String.pipe(
-  Schema.check(Schema.isMaxLength(MAX_SEARCH_QUERY_LENGTH)),
-);
-
-export const HomeMessage = UiSchema.TaggedEnum({
-  ChangedRoute: { route: HomeRoute },
-  UpdatedSearchQuery: { query: searchQuerySchema },
-  ClickedTag: { name: searchQuerySchema },
-  SubmittedSearch: {},
-  ElapsedSearchDebounce: {
-    query: searchQuerySchema,
-    revision: Schema.Number,
-  },
-});
+export { HomeEvents, HomeMessage } from "src/features/effect-ui/home-messages";
+export type {
+  HomeSavedSearchRequest,
+  HomeSearchRequest,
+} from "src/features/effect-ui/home-messages";
 
 type HomeMessageType = typeof HomeMessage.Type;
-
-export const HomeEvents = UiSchema.TaggedEnum({
-  RequestedSearch: {
-    query: searchQuerySchema,
-    replace: Schema.Boolean,
-  },
-  RequestedTag: { name: searchQuerySchema },
-});
-
-export type HomeSearchRequest = {
-  readonly query: string;
-  readonly replace: boolean;
-};
 
 const HomeDef = Html.component({
   name: "HomePage",
   props: Schema.Struct({ route: HomeRoute }),
   model: Schema.Struct({
-    queryDraft: searchQuerySchema,
+    queryDraft: Schema.String.pipe(
+      Schema.check(Schema.isMaxLength(MAX_SEARCH_QUERY_LENGTH)),
+    ),
     route: HomeRoute,
+    saveDialogOpen: Schema.Boolean,
+    saveError: Schema.NullOr(Schema.String),
+    saveName: Schema.String,
+    savePending: Schema.Boolean,
+    savedDialogOpen: Schema.Boolean,
+    savedSearchError: Schema.NullOr(Schema.String),
     searchPending: Schema.Boolean,
     searchRevision: Schema.Number,
   }),
@@ -54,8 +48,20 @@ const HomeDef = Html.component({
   events: HomeEvents,
   queries: {
     popularTags: { args: () => ({}), query: PopularTags },
+    savedSearches: {
+      args: ({ queries }) =>
+        AsyncResult.isSuccess(queries.session) &&
+        queries.session.value.actorId !== null
+          ? {}
+          : undefined,
+      query: SavedSearches,
+    },
+    session: { args: () => ({}), query: Session },
   },
 });
+
+const secondaryButtonClass =
+  "cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800";
 
 const popularTagsView = (
   h: Html.H<HomeMessageType>,
@@ -113,6 +119,181 @@ const popularTagsView = (
           ),
   });
 
+const savedSearchesList = (
+  h: Html.H<HomeMessageType>,
+  result: AsyncResult.AsyncResult<ReadonlyArray<SavedSearch>, never>,
+  error: string | null,
+) =>
+  h.div.children(
+    error !== null &&
+      h.p
+        .attr("role", "alert")
+        .class("mb-2 text-sm text-red-600")
+        .children(error),
+    AsyncResult.match(result, {
+      onFailure: () =>
+        h.p
+          .class("text-sm text-gray-600 dark:text-gray-400")
+          .children("Saved searches are unavailable."),
+      onInitial: () =>
+        h.p
+          .class("text-sm text-gray-600 dark:text-gray-400")
+          .children("Loading saved searches…"),
+      onSuccess: ({ value: savedSearches }) =>
+        savedSearches.length === 0
+          ? h.p
+              .class("text-sm text-gray-600 dark:text-gray-400")
+              .children("No saved searches yet.")
+          : h.ul.class("flex list-none flex-col gap-2 p-0").children(
+              savedSearches.map((savedSearch) =>
+                h.li
+                  .key(String(savedSearch.id))
+                  .class("flex items-center justify-between gap-2")
+                  .children(
+                    h.button
+                      .attr("type", "button")
+                      .class(secondaryButtonClass)
+                      .on(
+                        "click",
+                        HomeMessage.ClickedSavedSearch({
+                          dateRange: savedSearch.date_range,
+                          name: savedSearch.name,
+                          q: savedSearch.q,
+                          savedSearchId: savedSearch.id,
+                          sortBy: savedSearch.sort_by,
+                          tags: savedSearch.tags,
+                        }),
+                      )
+                      .children(savedSearch.name),
+                    h.button
+                      .attr("type", "button")
+                      .attr("aria-label", `Delete ${savedSearch.name}`)
+                      .class(
+                        "cursor-pointer rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-50",
+                      )
+                      .on(
+                        "click",
+                        HomeMessage.ClickedDeleteSavedSearch({
+                          id: savedSearch.id,
+                        }),
+                      )
+                      .children("Delete"),
+                  ),
+              ),
+            ),
+    }),
+  );
+
+const saveSearchActions = (
+  h: Html.H<HomeMessageType>,
+  session: AsyncResult.AsyncResult<
+    { readonly actorId: string | null; readonly hasMutationActor: boolean },
+    never
+  >,
+) =>
+  AsyncResult.match(session, {
+    onFailure: () => null,
+    onInitial: () => null,
+    onSuccess: ({ value }) =>
+      value.actorId === null
+        ? h.a
+            .attr("href", "/login")
+            .class(secondaryButtonClass)
+            .children("Log in to save")
+        : h.div.class("flex flex-wrap items-center gap-2").children(
+            Button(h, {
+              props: { type: "button" },
+              onPress: HomeMessage.OpenedSavedSearches(),
+            })
+              .class(secondaryButtonClass)
+              .children("Saved searches"),
+            value.hasMutationActor &&
+              Button(h, {
+                props: { type: "button" },
+                onPress: HomeMessage.OpenedSaveSearch(),
+              })
+                .class(secondaryButtonClass)
+                .children("Save search"),
+          ),
+  });
+
+const saveSearchDialog = (
+  h: Html.H<HomeMessageType>,
+  model: {
+    readonly saveDialogOpen: boolean;
+    readonly saveError: string | null;
+    readonly saveName: string;
+    readonly savePending: boolean;
+  },
+) =>
+  h.dialog
+    .attr("aria-label", "Save this search")
+    .modal(model.saveDialogOpen)
+    .on("cancel", HomeMessage.ClosedSaveSearch())
+    .children(
+      h.form
+        .class("flex flex-col gap-3 p-4")
+        .on("submit", HomeMessage.SubmittedSaveSearch())
+        .children(
+          h.h2.class("text-lg font-semibold").children("Save this search"),
+          Input(h, {
+            props: { value: model.saveName },
+            onUpdate: ({ value }) =>
+              HomeMessage.UpdatedSavedSearchName({ name: value }),
+          })
+            .attr("aria-label", "Saved search name")
+            .attr("placeholder", "My favorite action scenes")
+            .class(
+              "rounded-md border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-950",
+            ),
+          model.saveError !== null &&
+            h.p
+              .attr("role", "alert")
+              .class("text-sm text-red-600")
+              .children(model.saveError),
+          h.div.class("flex justify-end gap-2").children(
+            Button(h, {
+              props: { type: "button" },
+              onPress: HomeMessage.ClosedSaveSearch(),
+            })
+              .class(secondaryButtonClass)
+              .children("Cancel"),
+            Button(h, { props: { type: "submit" } })
+              .class(
+                "cursor-pointer rounded-md bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-gray-900",
+              )
+              .children(model.savePending ? "Saving…" : "Save"),
+          ),
+        ),
+    );
+
+const savedSearchesDialog = (
+  h: Html.H<HomeMessageType>,
+  model: {
+    readonly savedDialogOpen: boolean;
+    readonly savedSearchError: string | null;
+  },
+  result: AsyncResult.AsyncResult<ReadonlyArray<SavedSearch>, never>,
+) =>
+  h.dialog
+    .attr("aria-label", "Saved searches")
+    .modal(model.savedDialogOpen)
+    .on("cancel", HomeMessage.ClosedSavedSearches())
+    .children(
+      h.div.class("flex flex-col gap-3 p-4").children(
+        h.h2.class("text-lg font-semibold").children("Saved searches"),
+        savedSearchesList(h, result, model.savedSearchError),
+        h.div.class("flex justify-end").children(
+          Button(h, {
+            props: { type: "button" },
+            onPress: HomeMessage.ClosedSavedSearches(),
+          })
+            .class(secondaryButtonClass)
+            .children("Close"),
+        ),
+      ),
+    );
+
 const homeView = HomeDef.view((h, model) =>
   h.div
     .class(
@@ -151,6 +332,9 @@ const homeView = HomeDef.view((h, model) =>
             )
             .children("Search"),
         ),
+      h.div
+        .class("mt-3 w-full max-w-xl")
+        .children(saveSearchActions(h, h.queries.session)),
       h.section
         .class("mt-4 w-full max-w-md")
         .children(
@@ -161,6 +345,8 @@ const homeView = HomeDef.view((h, model) =>
             .children("Popular Tags"),
           popularTagsView(h, h.queries.popularTags),
         ),
+      saveSearchDialog(h, model),
+      savedSearchesDialog(h, model, h.queries.savedSearches),
     ),
 );
 
@@ -168,32 +354,32 @@ export const HomePage = HomeDef.make({
   init: ($) => ({
     queryDraft: "",
     route: $.props.route,
+    saveDialogOpen: false,
+    saveError: null,
+    saveName: "",
+    savePending: false,
+    savedDialogOpen: false,
+    savedSearchError: null,
     searchPending: false,
     searchRevision: 0,
   }),
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route }),
-    UpdatedSearchQuery: ($, { query }) => {
-      const searchRevision = $.model.searchRevision + 1;
-      const shouldDebounce = query.length > 2 || query.length === 0;
-
-      return $.evolve({
-        queryDraft: query,
-        searchPending: shouldDebounce,
-        searchRevision,
-      });
-    },
-    ClickedTag: ($, { name }) => $.emit(HomeEvents.RequestedTag({ name })),
-    SubmittedSearch: ($) =>
-      $.evolve({
-        searchPending: false,
-        searchRevision: $.model.searchRevision + 1,
-      }).emit(
-        HomeEvents.RequestedSearch({
-          query: $.model.queryDraft,
-          replace: false,
+    ClickedDeleteSavedSearch: ($, { id }) =>
+      $.run(DeleteSavedSearch.make({ id })),
+    ClickedSavedSearch: ($, savedSearch) =>
+      $.evolve({ savedDialogOpen: false }).emit(
+        HomeEvents.RequestedSavedSearch({
+          dateRange: savedSearch.dateRange,
+          q: savedSearch.q,
+          sortBy: savedSearch.sortBy,
+          tags: savedSearch.tags,
         }),
       ),
+    ClickedTag: ($, { name }) => $.emit(HomeEvents.RequestedTag({ name })),
+    ClosedSaveSearch: ($) =>
+      $.evolve({ saveDialogOpen: false, savePending: false }),
+    ClosedSavedSearches: ($) => $.evolve({ savedDialogOpen: false }),
     ElapsedSearchDebounce: ($, { query, revision }) => {
       if (
         !$.model.searchPending ||
@@ -206,6 +392,57 @@ export const HomePage = HomeDef.make({
       return $.evolve({ searchPending: false }).emit(
         HomeEvents.RequestedSearch({ query, replace: true }),
       );
+    },
+    FailedDeleteSavedSearch: ($, { reason }) =>
+      $.evolve({ savedSearchError: reason }),
+    FailedSaveSearch: ($, { reason }) =>
+      $.evolve({ saveError: reason, savePending: false }),
+    OpenedSaveSearch: ($) =>
+      $.evolve({ saveDialogOpen: true, saveError: null, saveName: "" }),
+    OpenedSavedSearches: ($) =>
+      $.evolve({ savedDialogOpen: true, savedSearchError: null }),
+    SubmittedSaveSearch: ($) => {
+      const name = $.model.saveName.trim();
+
+      if (name === "") return $.model;
+
+      return $.evolve({ saveError: null, savePending: true }).run(
+        SaveSearch.make({
+          dateRange: "all",
+          name,
+          q: $.model.queryDraft,
+          sortBy: "newest",
+          tags: [],
+        }),
+      );
+    },
+    SubmittedSearch: ($) =>
+      $.evolve({
+        searchPending: false,
+        searchRevision: $.model.searchRevision + 1,
+      }).emit(
+        HomeEvents.RequestedSearch({
+          query: $.model.queryDraft,
+          replace: false,
+        }),
+      ),
+    SucceededDeleteSavedSearch: ($) => $.evolve({ savedSearchError: null }),
+    SucceededSaveSearch: ($) =>
+      $.evolve({
+        saveDialogOpen: false,
+        saveName: "",
+        savePending: false,
+      }),
+    UpdatedSavedSearchName: ($, { name }) => $.evolve({ saveName: name }),
+    UpdatedSearchQuery: ($, { query }) => {
+      const searchRevision = $.model.searchRevision + 1;
+      const shouldDebounce = query.length > 2 || query.length === 0;
+
+      return $.evolve({
+        queryDraft: query,
+        searchPending: shouldDebounce,
+        searchRevision,
+      });
     },
   },
   subscriptions: ({ model }) => [

@@ -4,15 +4,16 @@ import { TestHost } from "@effect/ui/testing";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HomePage } from "src/features/effect-ui/home";
-import { PopularTags } from "src/features/effect-ui/home-data";
+import { demoDataLayer } from "src/features/effect-ui/home-demo-layers";
 import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
 
-const dataLayer = PopularTags.toLayer(() =>
-  Effect.succeed([
+const dataLayer = demoDataLayer({
+  popularTags: [
     { id: 1, name: "action", postCount: 8 },
     { id: 2, name: "one piece", postCount: 5 },
-  ]),
-);
+  ],
+  session: { actorId: null, hasMutationActor: false },
+});
 
 it.effect(
   "renders the home on the server and hydrates it without refetching",

@@ -8,18 +8,27 @@ import {
   RouterProvider,
   useNavigate,
 } from "@tanstack/react-router";
-import { Effect, Schema } from "effect";
-import type { HomeSearchRequest } from "src/features/effect-ui/home";
-import { PopularTags } from "src/features/effect-ui/home-data";
+import { Schema } from "effect";
+import { demoDataLayer } from "src/features/effect-ui/home-demo-layers";
 import { HomeHost } from "src/features/effect-ui/home-host";
-import { navigationForHomeSearch } from "src/features/effect-ui/home-navigation";
+import type {
+  HomeSavedSearchRequest,
+  HomeSearchRequest,
+} from "src/features/effect-ui/home-messages";
+import {
+  navigationForHomeSearch,
+  navigationForSavedSearch,
+} from "src/features/effect-ui/home-navigation";
 import { searchPostsBaseSchema } from "src/lib/posts/posts.schema";
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 
 const popularTags = [{ id: 1, name: "action", postCount: 8 }];
-const dataLayer = PopularTags.toLayer(() => Effect.succeed(popularTags));
+const dataLayer = demoDataLayer({
+  popularTags,
+  session: { actorId: null, hasMutationActor: false },
+});
 
 const HomeRoutePage = () => {
   const navigate = useNavigate();
@@ -31,10 +40,15 @@ const HomeRoutePage = () => {
     void navigate({ params: { tag: name }, to: "/posts/tags/$tag" });
   };
 
+  const onSavedSearch = (search: HomeSavedSearchRequest) => {
+    void navigate(navigationForSavedSearch(search));
+  };
+
   return (
     <HomeHost
       dataLayer={dataLayer}
       history={Router.memoryHistory("/")}
+      onSavedSearch={onSavedSearch}
       onSearch={onSearch}
       onTag={onTag}
     />

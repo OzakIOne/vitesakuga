@@ -2,7 +2,7 @@ import { Router } from "@effect/ui";
 import { HtmlServer } from "@effect/ui/html";
 import { Effect } from "effect";
 import { HomePage } from "src/features/effect-ui/home";
-import { PopularTagsLayer } from "src/features/effect-ui/home-data-layer";
+import { HomeDataLayer } from "src/features/effect-ui/home-data-layer";
 import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
 
 export const renderHome = async () => {
@@ -13,7 +13,7 @@ export const renderHome = async () => {
       { budget: "2 seconds" },
     ).pipe(
       Effect.provide([
-        PopularTagsLayer,
+        HomeDataLayer,
         Router.static({ routes: AppRoute, url: "/" }),
       ]),
     ),

@@ -1,10 +1,16 @@
 import type { Renderer } from "@effect/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
-import type { HomeSearchRequest } from "src/features/effect-ui/home";
-import { PopularTagsLayer } from "src/features/effect-ui/home-data-layer";
+import { HomeDataLayer } from "src/features/effect-ui/home-data-layer";
 import { HomeHost } from "src/features/effect-ui/home-host";
-import { navigationForHomeSearch } from "src/features/effect-ui/home-navigation";
+import type {
+  HomeSavedSearchRequest,
+  HomeSearchRequest,
+} from "src/features/effect-ui/home-messages";
+import {
+  navigationForHomeSearch,
+  navigationForSavedSearch,
+} from "src/features/effect-ui/home-navigation";
 import { renderHomeWidget } from "src/features/effect-ui/home-render.fn";
 import { seo } from "src/utils/seo";
 
@@ -29,9 +35,14 @@ const Home = () => {
     void navigate({ params: { tag: name }, to: "/posts/tags/$tag" });
   };
 
+  const onSavedSearch = (search: HomeSavedSearchRequest) => {
+    void navigate(navigationForSavedSearch(search));
+  };
+
   return (
     <HomeHost
-      dataLayer={PopularTagsLayer}
+      dataLayer={HomeDataLayer}
+      onSavedSearch={onSavedSearch}
       onSearch={onSearch}
       onTag={onTag}
       ssr={ssr}

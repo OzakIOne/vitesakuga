@@ -1,10 +1,13 @@
 import "src/styles/app.css";
 import { Router } from "@effect/ui";
-import { Effect } from "effect";
 import { StrictMode } from "react";
-import type { HomeSearchRequest } from "src/features/effect-ui/home";
-import { type PopularTag, PopularTags } from "src/features/effect-ui/home-data";
+import type { PopularTag } from "src/features/effect-ui/home-data";
+import { demoDataLayer } from "src/features/effect-ui/home-demo-layers";
 import { HomeHost } from "src/features/effect-ui/home-host";
+import type {
+  HomeSavedSearchRequest,
+  HomeSearchRequest,
+} from "src/features/effect-ui/home-messages";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
@@ -15,7 +18,10 @@ const popularTags: ReadonlyArray<PopularTag> = [
 ];
 
 const dataLayerFor = (tags: ReadonlyArray<PopularTag>) =>
-  PopularTags.toLayer(() => Effect.succeed(tags));
+  demoDataLayer({
+    popularTags: tags,
+    session: { actorId: null, hasMutationActor: false },
+  });
 
 const renderHome = async (
   onSearch: (search: HomeSearchRequest) => void,
@@ -26,6 +32,7 @@ const renderHome = async (
       <HomeHost
         dataLayer={dataLayerFor(popularTags)}
         history={Router.memoryHistory("/")}
+        onSavedSearch={() => {}}
         onSearch={onSearch}
         onTag={onTag}
       />
@@ -116,6 +123,82 @@ describe("Effect UI home host", () => {
 
     await action.click();
     expect(tags).toEqual(["action"]);
+  });
+
+  it("shows a login link for an anonymous session", async () => {
+    await renderHome(() => {});
+    await expect
+      .element(page.getByRole("link", { name: "Log in to save" }))
+      .toHaveAttribute("href", "/login");
+  });
+
+  it("applies a saved search from the dialog", async () => {
+    const savedSearches: Array<HomeSavedSearchRequest> = [];
+    await render(
+      <StrictMode>
+        <HomeHost
+          dataLayer={demoDataLayer({
+            popularTags,
+            savedSearches: [
+              {
+                created_at: "2026-01-01T00:00:00.000Z",
+                date_range: "week",
+                id: 7,
+                name: "Weekly action",
+                q: "action",
+                sort_by: "oldest",
+                tags: ["sakuga"],
+              },
+            ],
+            session: { actorId: "demo", hasMutationActor: true },
+          })}
+          history={Router.memoryHistory("/")}
+          onSavedSearch={(search) => savedSearches.push(search)}
+          onSearch={() => {}}
+          onTag={() => {}}
+        />
+      </StrictMode>,
+    );
+
+    await page.getByRole("button", { name: "Saved searches" }).click();
+    await page.getByRole("button", { name: "Weekly action" }).click();
+
+    expect(savedSearches).toEqual([
+      {
+        dateRange: "week",
+        q: "action",
+        sortBy: "oldest",
+        tags: ["sakuga"],
+      },
+    ]);
+  });
+
+  it("saves a search through the dialog", async () => {
+    await render(
+      <StrictMode>
+        <HomeHost
+          dataLayer={demoDataLayer({
+            popularTags,
+            savedSearches: [],
+            session: { actorId: "demo", hasMutationActor: true },
+          })}
+          history={Router.memoryHistory("/")}
+          onSavedSearch={() => {}}
+          onSearch={() => {}}
+          onTag={() => {}}
+        />
+      </StrictMode>,
+    );
+
+    await page.getByRole("button", { name: "Save search" }).click();
+    await page
+      .getByRole("textbox", { name: "Saved search name" })
+      .fill("My search");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+
+    await expect
+      .element(page.getByRole("button", { name: "Save search" }))
+      .toBeVisible();
   });
 
   it("cancels pending search when the host unmounts", async () => {
