@@ -1,8 +1,9 @@
 import { Router } from "@effect/ui";
+import type { Renderer } from "@effect/ui";
 import { DevTools } from "@effect/ui-devtools";
-import { BrowserHost } from "@effect/ui/html";
+import { BrowserHost, HtmlHydrate } from "@effect/ui/html";
 import { Effect, Fiber, Layer } from "effect";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type HomeSearchRequest, HomePage } from "src/features/effect-ui/home";
 import type { PopularTags } from "src/features/effect-ui/home-data";
 import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
@@ -11,6 +12,9 @@ type HomeHostProps = {
   readonly dataLayer: Layer.Layer<PopularTags, never, never>;
   readonly history?: Router.History;
   readonly onSearch: (search: HomeSearchRequest) => void;
+  readonly ssr?:
+    | { readonly html: string; readonly state: Renderer.State }
+    | undefined;
 };
 
 type ActiveMount = {
@@ -54,7 +58,12 @@ const hostHistory = (): Router.History => ({
   },
 });
 
-export const HomeHost = ({ dataLayer, history, onSearch }: HomeHostProps) => {
+export const HomeHost = ({
+  dataLayer,
+  history,
+  onSearch,
+  ssr,
+}: HomeHostProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const onSearchRef = useRef(onSearch);
   const mountRef = useRef<ActiveMount | undefined>(undefined);
@@ -90,23 +99,33 @@ export const HomeHost = ({ dataLayer, history, onSearch }: HomeHostProps) => {
 
     if (mountRef.current !== undefined) return cleanup;
 
-    container.replaceChildren();
+    if (ssr === undefined) container.replaceChildren();
 
     const fiber = Effect.runFork(
       Effect.gen(function* () {
-        yield* BrowserHost.mountEffect(
-          HomePage,
-          { route: HomeRoute.Home() },
-          container,
-          {
-            head: false,
-            onEmit: (event) =>
-              onSearchRef.current({
-                query: event.query,
-                replace: event.replace,
-              }),
-          },
-        );
+        const onEmit = (event: { query: string; replace: boolean }) =>
+          onSearchRef.current({
+            query: event.query,
+            replace: event.replace,
+          });
+
+        if (ssr === undefined) {
+          yield* BrowserHost.mountEffect(
+            HomePage,
+            { route: HomeRoute.Home() },
+            container,
+            { head: false, onEmit },
+          );
+        } else {
+          yield* HtmlHydrate.hydrateEffect(
+            HomePage,
+            { route: HomeRoute.Home() },
+            container,
+            ssr.state,
+            { head: false, onEmit },
+          );
+        }
+
         yield* Effect.never;
       }).pipe(
         Effect.scoped,
@@ -124,7 +143,14 @@ export const HomeHost = ({ dataLayer, history, onSearch }: HomeHostProps) => {
     mountRef.current = { fiber };
 
     return cleanup;
-  }, [dataLayer, history]);
+  }, [dataLayer, history, ssr]);
 
-  return <div className="w-full" ref={hostRef} />;
+  const html = useMemo(
+    () => (ssr === undefined ? undefined : { __html: ssr.html }),
+    [ssr],
+  );
+
+  return (
+    <div className="w-full" dangerouslySetInnerHTML={html} ref={hostRef} />
+  );
 };

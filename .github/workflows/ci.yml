@@ -69,6 +69,9 @@ jobs:
       - name: Run Effect UI browser tests
         run: nub run test:browser src/features/effect-ui/home.browser.test.tsx src/features/effect-ui/home-navigation.browser.test.tsx
 
+      - name: Run Effect UI tests
+        run: nub run test:effect-ui
+
       - name: Check deployment scripts
         run: nub run test:deployment
 
