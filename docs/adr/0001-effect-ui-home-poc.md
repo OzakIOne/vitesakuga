@@ -42,10 +42,11 @@ mounted by a React host (`src/features/effect-ui/home-host.tsx`):
 - Navigation out of the island is event-driven: `RequestedSearch`,
   `RequestedTag`, `RequestedTagFilter` and `RequestedSavedSearch` become
   TanStack `navigate` calls. The host maps them in `src/routes/index.tsx`.
-- URL state for search results stays in TanStack (`/posts?...`) until that
+- The home route declares an optional `q`, so `/?q=action` seeds the search
+  draft and route changes delivered by `Router.subscription` keep it in step.
+  URL state for search results stays in TanStack (`/posts?...`) until that
   page migrates; the home's debounce navigates there after 500 ms, as the
-  React home does. The island's Router owns its route and delivers route
-  changes through `Router.subscription`, ready for the next page.
+  React home does.
 
 ### Data
 

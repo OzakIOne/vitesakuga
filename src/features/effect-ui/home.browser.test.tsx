@@ -229,6 +229,29 @@ describe("Effect UI home host", () => {
     expect(filters).toEqual([{ q: "", tags: ["one piece"] }]);
   });
 
+  it("seeds the search field from the URL", async () => {
+    await render(
+      <StrictMode>
+        <HomeHost
+          dataLayer={dataLayerFor(popularTags)}
+          history={Router.memoryHistory("/?q=One%20Piece")}
+          onSavedSearch={() => {}}
+          onSearch={() => {}}
+          onTag={() => {}}
+          onTagFilter={() => {}}
+        />
+      </StrictMode>,
+    );
+
+    const searchbox = page.getByRole("searchbox", { name: "Search posts" });
+    await expect.element(searchbox).toBeVisible();
+    const element = searchbox.element();
+    if (!(element instanceof HTMLInputElement)) {
+      throw new Error("the search box is not an input");
+    }
+    expect(element.value).toBe("One Piece");
+  });
+
   it("cancels pending search when the host unmounts", async () => {
     const searchRequests: Array<HomeSearchRequest> = [];
     const { unmount } = await renderHome((search) =>

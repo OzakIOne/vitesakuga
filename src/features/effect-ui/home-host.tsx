@@ -2,7 +2,7 @@ import { Router } from "@effect/ui";
 import type { Renderer } from "@effect/ui";
 import { DevTools } from "@effect/ui-devtools";
 import { BrowserHost, HtmlHydrate } from "@effect/ui/html";
-import { Effect, Fiber, Layer } from "effect";
+import { Effect, Fiber, Layer, Option } from "effect";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type HomeSearchRequest, HomePage } from "src/features/effect-ui/home";
 import type { HomeDataServices } from "src/features/effect-ui/home-data-layer";
@@ -34,6 +34,9 @@ const devToolsLayer: Layer.Layer<never, never, never> =
   import.meta.env.DEV && import.meta.env.MODE === "development"
     ? DevTools.layer({ position: "BottomRight" })
     : emptyLayer;
+
+const routeAt = (url: string): HomeRoute =>
+  Option.getOrElse(HomeRoute.parse(url), () => HomeRoute.Home());
 
 const urlOf = (): string =>
   `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -169,14 +172,14 @@ export const HomeHost = ({
         if (ssr === undefined) {
           yield* BrowserHost.mountEffect(
             HomePage,
-            { route: HomeRoute.Home() },
+            { route: routeAt((history ?? hostHistory()).current().url) },
             container,
             { head: false, onEmit },
           );
         } else {
           yield* HtmlHydrate.hydrateEffect(
             HomePage,
-            { route: HomeRoute.Home() },
+            { route: routeAt((history ?? hostHistory()).current().url) },
             container,
             ssr.state,
             { head: false, onEmit },

@@ -61,7 +61,10 @@ const Home = () => {
 
 export const Route = createFileRoute("/")({
   component: Home,
-  loader: () => renderHomeWidget(),
+  loader: ({ location }) =>
+    renderHomeWidget({
+      data: { url: `${location.pathname}${location.searchStr}` },
+    }),
   head: () => ({
     meta: seo({
       description: "Browse and share animation references on ViteSakuga.",

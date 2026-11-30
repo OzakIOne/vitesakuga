@@ -482,7 +482,7 @@ const homeView = HomeDef.view((h, model) => {
 
 export const HomePage = HomeDef.make({
   init: ($) => ({
-    queryDraft: "",
+    queryDraft: $.props.route.search.q ?? "",
     route: $.props.route,
     saveDialogOpen: false,
     saveError: null,
@@ -497,7 +497,8 @@ export const HomePage = HomeDef.make({
     tagPickerOpen: false,
   }),
   update: {
-    ChangedRoute: ($, { route }) => $.evolve({ route }),
+    ChangedRoute: ($, { route }) =>
+      $.evolve({ queryDraft: route.search.q ?? "", route }),
     ClickedDeleteSavedSearch: ($, { id }) =>
       $.run(DeleteSavedSearch.make({ id })),
     ClickedSavedSearch: ($, savedSearch) =>
