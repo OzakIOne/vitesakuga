@@ -17,13 +17,17 @@ const popularTags: ReadonlyArray<PopularTag> = [
 const dataLayerFor = (tags: ReadonlyArray<PopularTag>) =>
   PopularTags.toLayer(() => Effect.succeed(tags));
 
-const renderHome = async (onSearch: (search: HomeSearchRequest) => void) =>
+const renderHome = async (
+  onSearch: (search: HomeSearchRequest) => void,
+  onTag: (name: string) => void = () => {},
+) =>
   render(
     <StrictMode>
       <HomeHost
         dataLayer={dataLayerFor(popularTags)}
         history={Router.memoryHistory("/")}
         onSearch={onSearch}
+        onTag={onTag}
       />
     </StrictMode>,
   );
@@ -98,14 +102,20 @@ describe("Effect UI home host", () => {
     expect(searchRequests).toEqual([{ query: "One Piece", replace: false }]);
   });
 
-  it("renders popular tags as links", async () => {
-    await renderHome(() => {});
-    await expect
-      .element(page.getByRole("link", { name: "action (8)" }))
-      .toHaveAttribute("href", "/posts/tags/action");
+  it("renders popular tags as client-navigable links", async () => {
+    const tags: Array<string> = [];
+    await renderHome(
+      () => {},
+      (name) => tags.push(name),
+    );
+    const action = page.getByRole("link", { name: "action (8)" });
+    await expect.element(action).toHaveAttribute("href", "/posts/tags/action");
     await expect
       .element(page.getByRole("link", { name: "one piece (5)" }))
       .toHaveAttribute("href", "/posts/tags/one%20piece");
+
+    await action.click();
+    expect(tags).toEqual(["action"]);
   });
 
   it("cancels pending search when the host unmounts", async () => {

@@ -12,6 +12,7 @@ type HomeHostProps = {
   readonly dataLayer: Layer.Layer<PopularTags, never, never>;
   readonly history?: Router.History;
   readonly onSearch: (search: HomeSearchRequest) => void;
+  readonly onTag: (name: string) => void;
   readonly ssr?:
     | { readonly html: string; readonly state: Renderer.State }
     | undefined;
@@ -62,16 +63,19 @@ export const HomeHost = ({
   dataLayer,
   history,
   onSearch,
+  onTag,
   ssr,
 }: HomeHostProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const onSearchRef = useRef(onSearch);
+  const onTagRef = useRef(onTag);
   const mountRef = useRef<ActiveMount | undefined>(undefined);
   const teardownTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     onSearchRef.current = onSearch;
-  }, [onSearch]);
+    onTagRef.current = onTag;
+  }, [onSearch, onTag]);
 
   useLayoutEffect(() => {
     const container = hostRef.current;
@@ -103,11 +107,25 @@ export const HomeHost = ({
 
     const fiber = Effect.runFork(
       Effect.gen(function* () {
-        const onEmit = (event: { query: string; replace: boolean }) =>
-          onSearchRef.current({
-            query: event.query,
-            replace: event.replace,
-          });
+        const onEmit = (
+          event:
+            | {
+                readonly _tag: "RequestedSearch";
+                query: string;
+                replace: boolean;
+              }
+            | { readonly _tag: "RequestedTag"; name: string },
+        ) => {
+          if (event._tag === "RequestedSearch") {
+            onSearchRef.current({
+              query: event.query,
+              replace: event.replace,
+            });
+            return;
+          }
+
+          onTagRef.current(event.name);
+        };
 
         if (ssr === undefined) {
           yield* BrowserHost.mountEffect(

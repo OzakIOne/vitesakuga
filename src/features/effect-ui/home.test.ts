@@ -1,0 +1,93 @@
+import { Router } from "@effect/ui";
+import { Play } from "@effect/ui/testing";
+import { Story } from "@effect/ui/testing";
+import { TestHost } from "@effect/ui/testing";
+import { assert, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
+import { HomeEvents, HomeMessage, HomePage } from "src/features/effect-ui/home";
+import { PopularTags } from "src/features/effect-ui/home-data";
+import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
+
+const popularTags = [
+  { id: 1, name: "action", postCount: 8 },
+  { id: 2, name: "one piece", postCount: 5 },
+];
+
+const dataLayer = PopularTags.toLayer(() => Effect.succeed(popularTags));
+
+const routerLayer = () => Router.memory({ routes: AppRoute, url: "/" });
+
+it.effect("story: a typed query debounces and a submit emits a push", () =>
+  Effect.gen(function* () {
+    const s = yield* Story.make(HomePage, { route: HomeRoute.Home() });
+    s.loaded("popularTags", popularTags);
+
+    s.send(HomeMessage.UpdatedSearchQuery({ query: "ab" }));
+    assert.strictEqual(s.model.queryDraft, "ab");
+    assert.ok(
+      !s.subscriptions.some((key) => key.startsWith("search-debounce")),
+    );
+
+    s.send(HomeMessage.UpdatedSearchQuery({ query: "One Piece" }));
+    assert.strictEqual(s.model.searchPending, true);
+    assert.strictEqual(s.model.searchRevision, 2);
+    assert.strictEqual(
+      s.subscriptions.filter((key) => key.startsWith("search-debounce")).length,
+      1,
+    );
+
+    s.send(
+      HomeMessage.ElapsedSearchDebounce({ query: "One Piece", revision: 2 }),
+    );
+    assert.strictEqual(s.model.searchPending, false);
+    s.emitted(
+      HomeEvents.RequestedSearch({ query: "One Piece", replace: true }),
+    );
+
+    s.send(HomeMessage.SubmittedSearch());
+    s.emitted(
+      HomeEvents.RequestedSearch({ query: "One Piece", replace: false }),
+    );
+  }),
+);
+
+it.effect("play: the 500 ms subscription emits the replace search", () =>
+  Effect.gen(function* () {
+    const play = yield* Play.make(HomePage, {
+      route: HomeRoute.Home(),
+    }).pipe(Effect.provide([dataLayer, routerLayer()]));
+
+    play.root.send(HomeMessage.UpdatedSearchQuery({ query: "One Piece" }));
+    const model = play.root.model();
+    assert.ok(model !== undefined);
+    assert.strictEqual(model.queryDraft, "One Piece");
+    assert.deepEqual(play.root.emitted, []);
+    yield* TestHost.settle;
+
+    yield* TestClock.adjust("500 millis");
+    yield* TestHost.settle;
+
+    assert.deepEqual(play.root.emitted, [
+      HomeEvents.RequestedSearch({ query: "One Piece", replace: true }),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+);
+
+it.effect("play: submit cancels the pending debounce", () =>
+  Effect.gen(function* () {
+    const play = yield* Play.make(HomePage, {
+      route: HomeRoute.Home(),
+    }).pipe(Effect.provide([dataLayer, routerLayer()]));
+
+    play.root.send(HomeMessage.UpdatedSearchQuery({ query: "One Piece" }));
+    play.root.send(HomeMessage.SubmittedSearch());
+
+    yield* TestClock.adjust("1 second");
+    yield* TestHost.settle;
+
+    assert.deepEqual(play.root.emitted, [
+      HomeEvents.RequestedSearch({ query: "One Piece", replace: false }),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+);

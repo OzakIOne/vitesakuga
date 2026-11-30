@@ -25,8 +25,17 @@ const Home = () => {
     void navigate(navigationForHomeSearch(search));
   };
 
+  const onTag = (name: string) => {
+    void navigate({ params: { tag: name }, to: "/posts/tags/$tag" });
+  };
+
   return (
-    <HomeHost dataLayer={PopularTagsLayer} onSearch={onSearch} ssr={ssr} />
+    <HomeHost
+      dataLayer={PopularTagsLayer}
+      onSearch={onSearch}
+      onTag={onTag}
+      ssr={ssr}
+    />
   );
 };
 

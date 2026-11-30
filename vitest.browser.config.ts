@@ -9,6 +9,7 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       "@ark-ui/react",
+      "@effect/ui-kit",
       "@better-auth/passkey/client",
       "@tanstack/markdown/react",
       "@tanstack/react-query",

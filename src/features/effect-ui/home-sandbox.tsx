@@ -22,6 +22,10 @@ const onSearch = (search: HomeSearchRequest) => {
   lastSearch.textContent = `requested ${search.replace ? "replace" : "push"}: ${search.query}`;
 };
 
+const onTag = (name: string) => {
+  lastSearch.textContent = `requested tag: ${name}`;
+};
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("Sandbox root element is missing");
 
@@ -30,5 +34,6 @@ createRoot(root).render(
     dataLayer={dataLayer}
     history={Router.memoryHistory("/")}
     onSearch={onSearch}
+    onTag={onTag}
   />,
 );

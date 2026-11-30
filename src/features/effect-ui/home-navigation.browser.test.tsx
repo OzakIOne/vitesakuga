@@ -27,11 +27,16 @@ const HomeRoutePage = () => {
     void navigate(navigationForHomeSearch(search));
   };
 
+  const onTag = (name: string) => {
+    void navigate({ params: { tag: name }, to: "/posts/tags/$tag" });
+  };
+
   return (
     <HomeHost
       dataLayer={dataLayer}
       history={Router.memoryHistory("/")}
       onSearch={onSearch}
+      onTag={onTag}
     />
   );
 };
@@ -109,7 +114,11 @@ it("sends Effect UI search and tag actions to the existing route destinations", 
     .poll(() => router.state.location.pathname, { timeout: 1_000 })
     .toBe("/");
 
+  const tagLink = page.getByRole("link", { name: "action (8)" });
+  await expect.element(tagLink).toHaveAttribute("href", "/posts/tags/action");
+
+  await tagLink.click();
   await expect
-    .element(page.getByRole("link", { name: "action (8)" }))
-    .toHaveAttribute("href", "/posts/tags/action");
+    .poll(() => router.state.location.pathname, { timeout: 1_000 })
+    .toBe("/posts/tags/action");
 });

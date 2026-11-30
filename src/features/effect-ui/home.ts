@@ -1,4 +1,5 @@
 import { Router, Subscription, UiSchema } from "@effect/ui";
+import { Button, Input } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { Duration, Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -14,9 +15,10 @@ const searchQuerySchema = Schema.String.pipe(
   Schema.check(Schema.isMaxLength(MAX_SEARCH_QUERY_LENGTH)),
 );
 
-const HomeMessage = UiSchema.TaggedEnum({
+export const HomeMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: HomeRoute },
   UpdatedSearchQuery: { query: searchQuerySchema },
+  ClickedTag: { name: searchQuerySchema },
   SubmittedSearch: {},
   ElapsedSearchDebounce: {
     query: searchQuerySchema,
@@ -26,11 +28,12 @@ const HomeMessage = UiSchema.TaggedEnum({
 
 type HomeMessageType = typeof HomeMessage.Type;
 
-const HomeEvents = UiSchema.TaggedEnum({
+export const HomeEvents = UiSchema.TaggedEnum({
   RequestedSearch: {
     query: searchQuerySchema,
     replace: Schema.Boolean,
   },
+  RequestedTag: { name: searchQuerySchema },
 });
 
 export type HomeSearchRequest = {
@@ -98,6 +101,9 @@ const popularTagsView = (
               h.li.key(String(tag.id)).children(
                 h.a
                   .attr("href", `/posts/tags/${encodeURIComponent(tag.name)}`)
+                  .on("click", HomeMessage.ClickedTag({ name: tag.name }), {
+                    preventDefault: true,
+                  })
                   .class(
                     "cursor-pointer rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800",
                   )
@@ -124,20 +130,22 @@ const homeView = HomeDef.view((h, model) =>
         .class("flex w-full max-w-xl items-end gap-2")
         .on("submit", HomeMessage.SubmittedSearch())
         .children(
-          h.input
+          Input(h, {
+            props: { value: model.queryDraft },
+            onUpdate: ({ value }) =>
+              HomeMessage.UpdatedSearchQuery({ query: value }),
+          })
             .attr("aria-label", "Search posts")
             .attr("type", "search")
             .attr("placeholder", "One piece...")
             .attr("maxlength", String(MAX_SEARCH_QUERY_LENGTH))
             .class(
               "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100",
-            )
-            .value(model.queryDraft)
-            .on("input", ({ value }) =>
-              HomeMessage.UpdatedSearchQuery({ query: value }),
             ),
-          h.button
-            .attr("type", "submit")
+          Button(h, {
+            props: { type: "button" },
+            onPress: HomeMessage.SubmittedSearch(),
+          })
             .class(
               "cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-gray-700 active:scale-[0.98] dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200",
             )
@@ -175,6 +183,7 @@ export const HomePage = HomeDef.make({
         searchRevision,
       });
     },
+    ClickedTag: ($, { name }) => $.emit(HomeEvents.RequestedTag({ name })),
     SubmittedSearch: ($) =>
       $.evolve({
         searchPending: false,
