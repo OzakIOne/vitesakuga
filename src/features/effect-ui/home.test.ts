@@ -1,4 +1,5 @@
 import { Router } from "@effect/ui";
+import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Play } from "@effect/ui/testing";
 import { Story } from "@effect/ui/testing";
 import { TestHost } from "@effect/ui/testing";
@@ -98,4 +99,32 @@ it.effect("play: submit cancels the pending debounce", () =>
       HomeEvents.RequestedSearch({ query: "One Piece", replace: false }),
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+);
+
+it.effect("scene: renders the search, tag filter and tag links", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(HomePage, {
+      route: HomeRoute.Home(),
+    });
+
+    scene.loaded("popularTags", popularTags);
+    scene.loaded(
+      "allTags",
+      popularTags.map(({ id, name }) => ({ id, name })),
+    );
+    scene.loaded("session", { actorId: null, hasMutationActor: false });
+
+    scene
+      .expect(HtmlLocator.role("searchbox", { name: "Search posts" }))
+      .toExist();
+    scene
+      .expect(HtmlLocator.role("combobox", { name: "Filter by tags" }))
+      .toExist();
+    scene
+      .expect(HtmlLocator.role("link", { name: "action (8)" }))
+      .toHaveAttribute("href", "/posts/tags/action");
+    scene
+      .expect(HtmlLocator.role("link", { name: "Log in to save" }))
+      .toHaveAttribute("href", "/login");
+  }),
 );
