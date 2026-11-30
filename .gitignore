@@ -12,7 +12,7 @@ yarn.lock
 .dev.vars
 .alchemy/log/
 .alchemy/state/
-.wrangler/state/v3/observability/
+.wrangler/state/
 .vercel
 .output
 
