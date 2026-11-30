@@ -32,7 +32,10 @@ const emptyLayer: Layer.Layer<never, never, never> = Layer.empty;
 
 const devToolsLayer: Layer.Layer<never, never, never> =
   import.meta.env.DEV && import.meta.env.MODE === "development"
-    ? DevTools.layer({ position: "BottomRight" })
+    ? DevTools.layer({
+        position: "BottomRight",
+        server: "http://127.0.0.1:4775",
+      })
     : emptyLayer;
 
 const routeAt = (url: string): HomeRoute =>

@@ -6,12 +6,19 @@ MCP server agents read and control the app through.
 
 ## What runs where
 
-- `DevTools.layer()` is provided by `src/features/effect-ui/home-host.tsx` only
-  when `import.meta.env.DEV` and `MODE === "development"`. It feeds the
-  app's `MessageLog` and mounts the overlay.
+- `DevTools.layer({ position, server })` is provided by
+  `src/features/effect-ui/home-host.tsx` only when `import.meta.env.DEV` and
+  `MODE === "development"`. It feeds the app's `MessageLog`, mounts the overlay
+  and connects to the explicit server URL, so no injected `<meta>` tag is
+  needed on TanStack-rendered pages.
 - `DevToolsVite.plugin({ dispatch: true, port: 4775 })` in `vite.config.ts`
-  starts the server beside `vite dev` and injects the page `<meta>` tag the
-  layer reads. `dispatch` lets agents send messages to the widget.
+  starts the server beside `vite dev`. `dispatch` lets agents send messages to
+  the widget.
+- The dev CSP in `nitro.config.ts` allows `http://127.0.0.1:4775` in
+  `frame-src` and `connect-src`, plus `ws://127.0.0.1:4775` in `connect-src`,
+  and only outside production.
+- Development uses Nitro's `node-worker` runner (`nitro.config.ts`): workerd
+  duplicated React and Effect UI modules, which broke every SSR route.
 - Port 4775 is deliberate: 4774 is the default and the user's `sonar` project
   already runs an Effect UI DevTools server there.
 
@@ -50,11 +57,11 @@ and on in DSH reconnects it. Editing app code does not restart the server.
 
 ## Sandbox page
 
-The real `/` route server-renders through TanStack, which needs the full
-server environment. For widget work, `effect-ui-sandbox.html` mounts the same
-`HomeHost` with fixed popular tags and no router or database. Vite serves it
-from a small middleware in `vite.config.ts` that bypasses the TanStack Start
-handler:
+The real `/` route server-renders, hydrates and exposes a DevTools session.
+`effect-ui-sandbox.html` is an optional playground: it mounts the same
+`HomeHost` with demo layers (fixed tags, a demo session, saved searches) and
+no TanStack route. Vite serves it from a small middleware in `vite.config.ts`
+that bypasses the TanStack Start handler:
 
 ```sh
 nub run dev

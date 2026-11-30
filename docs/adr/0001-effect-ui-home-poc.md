@@ -17,13 +17,12 @@ Two constraints shape the design:
 1. **One document, one Router.** TanStack Start owns the document, history and
    head. `BrowserRouter.layer` claims the document and dies when another
    Router is already there, so the home island cannot run it beside TanStack.
-2. **The dev worker needed a Wrangler config.** Nitro's Miniflare dev runner
-   only loads `.dev.vars` / `.env` when it finds a Wrangler config. A root
-   `wrangler.jsonc` now provides one, so `nub run dev` reports "Using secrets
-   defined in .dev.vars" and the server environment loads. Dev SSR of the app
-   is still broken app-wide, not just on the home: `/help` fails too with a
-   React hooks error inside workerd, so the sandbox remains the inspection
-   surface. Production is unaffected.
+2. **Dev SSR does not run in workerd.** Nitro's Miniflare dev runner ends up
+   with two module graphs for React and Effect UI: React hooks fail with a
+   null dispatcher (any route, `/help` included) and Effect UI rejects its own
+   builders across copies. `nitro.config.ts` therefore sets
+   `devServer: { runner: "node-worker" }`; production still builds and deploys
+   the `cloudflare_module` preset.
 
 ## Decision
 
@@ -87,11 +86,13 @@ the host, navigation, saved-search dialogs and the tag combobox.
 
 ### DevTools
 
-In development the host provides `DevTools.layer`; `DevToolsVite.plugin`
-starts the inspector and MCP server on port 4775 (4774 serves another
-project). DSH registers it as `effect-ui-poc`. The sandbox page
-(`effect-ui-sandbox.html`) mounts the same widget with demo layers so the
-overlay and MCP can inspect it while the dev worker environment is broken.
+In development the host provides `DevTools.layer` with the explicit server URL
+(no injected meta tag is needed), and `DevToolsVite.plugin` starts the
+inspector and MCP server on port 4775 (4774 serves another project). The dev
+CSP allows `http://127.0.0.1:4775` for the overlay frame and
+`ws://127.0.0.1:4775` for its log socket. DSH registers it as
+`effect-ui-poc`, and the real `/` page is inspectable; the sandbox page stays
+as a demo-data playground.
 
 ## Consequences
 
@@ -99,9 +100,9 @@ overlay and MCP can inspect it while the dev worker environment is broken.
   subscription, SSR, hydration, DevTools and test harness.
 - React keeps the app shell, the document head, the server functions and
   every route that is not migrated.
-- Dev SSR inside workerd is not usable yet (React hooks fail across routes,
-  `/help` included); the sandbox is the supported inspection surface, and the
-  SSR test covers the rendering/hydration path.
+- Dev SSR runs on Nitro's Node worker instead of workerd, so Cloudflare
+  bindings are absent in development; the app's dev fallbacks cover them.
+  Production keeps the worker runtime, and `nub run build` covers it.
 - Effect UI is an experimental snapshot: updating it means changing the
   commit in every `package.json` URL and rerunning the tests.
 
