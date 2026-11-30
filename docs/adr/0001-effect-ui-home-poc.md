@@ -17,11 +17,13 @@ Two constraints shape the design:
 1. **One document, one Router.** TanStack Start owns the document, history and
    head. `BrowserRouter.layer` claims the document and dies when another
    Router is already there, so the home island cannot run it beside TanStack.
-2. **The dev worker has no environment.** Nitro's Miniflare dev runner only
-   loads `.dev.vars` / `.env` when it finds a Wrangler config; this repo has
-   none, so the workerd runtime sees no bindings and no `process.env`. The
-   server environment loader fails, and `nub run dev` answers `/` with 500.
-   Production is unaffected: the built worker reads its bindings at runtime.
+2. **The dev worker needed a Wrangler config.** Nitro's Miniflare dev runner
+   only loads `.dev.vars` / `.env` when it finds a Wrangler config. A root
+   `wrangler.jsonc` now provides one, so `nub run dev` reports "Using secrets
+   defined in .dev.vars" and the server environment loads. Dev SSR of the app
+   is still broken app-wide, not just on the home: `/help` fails too with a
+   React hooks error inside workerd, so the sandbox remains the inspection
+   surface. Production is unaffected.
 
 ## Decision
 
@@ -96,8 +98,9 @@ overlay and MCP can inspect it while the dev worker environment is broken.
   subscription, SSR, hydration, DevTools and test harness.
 - React keeps the app shell, the document head, the server functions and
   every route that is not migrated.
-- The dev `/` route is not usable until the worker receives its environment;
-  the sandbox is the supported inspection surface.
+- Dev SSR inside workerd is not usable yet (React hooks fail across routes,
+  `/help` included); the sandbox is the supported inspection surface, and the
+  SSR test covers the rendering/hydration path.
 - Effect UI is an experimental snapshot: updating it means changing the
   commit in every `package.json` URL and rerunning the tests.
 
