@@ -1,65 +1,112 @@
-# ADR 0001: Render the home page with Effect UI
+# ADR 0001: The home page runs as an Effect UI app
 
 ## Status
 
 Accepted for the `foldkit-poc` workspace. The workspace keeps its name, but it
-now tests Effect UI.
+now runs the home widget on Effect UI.
 
 ## Context
 
-Foldkit 0.x has moved feature work to Effect UI and keeps receiving critical
-bug fixes only. The PoC therefore migrates its home widget from Foldkit to
-`@effect/ui`.
+Foldkit 0.x moved feature work to Effect UI, so the home POC migrated to
+`@effect/ui`. The packages are experimental and not on npm: `package.json`
+pins the `pkg.pr.new` snapshot at commit `dec1ca9`, with `effect` 4.1.7 and
+`@effect/ui-kit` / `@effect/ui-devtools` from the same commit.
 
-The packages are experimental and not published to npm. Nub refuses to add
-`foldkit-react` because the package is below its download threshold; Effect UI
-is installed from its `pkg.pr.new` snapshot at commit `dec1ca9`, which is why
-`package.json` pins a URL instead of a version.
+Two constraints shape the design:
 
-Effect UI requires `strict` and `exactOptionalPropertyTypes`, both already set
-in `tsconfig.json`.
+1. **One document, one Router.** TanStack Start owns the document, history and
+   head. `BrowserRouter.layer` claims the document and dies when another
+   Router is already there, so the home island cannot run it beside TanStack.
+2. **The dev worker has no environment.** Nitro's Miniflare dev runner only
+   loads `.dev.vars` / `.env` when it finds a Wrangler config; this repo has
+   none, so the workerd runtime sees no bindings and no `process.env`. The
+   server environment loader fails, and `nub run dev` answers `/` with 500.
+   Production is unaffected: the built worker reads its bindings at runtime.
 
 ## Decision
 
-Keep the `/` route, its metadata, and the popular-tags query in TanStack. Keep
-the current React home as the `ClientOnly` fallback so server rendering and
-hydration never start Effect UI.
+### App shape
 
-Effect UI owns the client widget. `HomeHost` mounts `HomePage` with
-`BrowserHost.mountEffect` inside `Effect.scoped` in `useLayoutEffect`, keeps
-the returned root to call `setProps` when the popular tags change, and
-interrupts the fiber on cleanup. The mount passes `head: false` so TanStack
-keeps the document head, and `onEmit` maps the `RequestedSearch` event to
-`navigationForHomeSearch`.
+The home is an Effect UI `Html.component` (`src/features/effect-ui/home.ts`)
+mounted by a React host (`src/features/effect-ui/home-host.tsx`):
 
-`HomePage` is a single `Html.component`: props carry the popular tags,
-the Model holds the query draft, a `searchPending` flag and a revision, and
-`update` emits `RequestedSearch` for submitted and debounced searches.
-A Subscription keyed on the revision and the query closes the previous
-500 ms delay when either changes. Eligible searches replace the current history
-entry; Enter and Search submit immediately and push a new entry, matching the
-existing React search. Popular tags use native links to `/posts/tags/$tag`.
-TanStack keeps URL validation and results.
+- `HomeDef` owns the Model (query draft, debounce revision, dialogs, selected
+  tags), `update`, `subscriptions` and the view.
+- `routes.ts` declares `AppRoute` as a `Route.union` with `Home` (`/`).
+- The host builds `Router.make({ routes: AppRoute, history })` over a
+  `window.history` adapter instead of `BrowserRouter`, because TanStack owns
+  the document. The island only mounts on `/`, so the initial URL always
+  parses; links to unmigrated routes leave the island and are TanStack's.
+- Navigation out of the island is event-driven: `RequestedSearch`,
+  `RequestedTag`, `RequestedTagFilter` and `RequestedSavedSearch` become
+  TanStack `navigate` calls. The host maps them in `src/routes/index.tsx`.
+- URL state for search results stays in TanStack (`/posts?...`) until that
+  page migrates; the home's debounce navigates there after 500 ms, as the
+  React home does. The island's Router owns its route and delivers route
+  changes through `Router.subscription`, ready for the next page.
+
+### Data
+
+`home-data.ts` declares `Query.Service`s: `PopularTags`, `AllTags`, `Session`
+(capability projection of `getUserSessionContext`) and `SavedSearches`.
+`home-commands.ts` declares `SaveSearch` and `DeleteSavedSearch` as
+`Command.Service`s that invalidate `SavedSearchesTag`.
+`home-data-layer.ts` implements both against the existing TanStack server
+functions, so the same layer fetches in-process during SSR and over RPC on
+the client. The `SavedSearches` query is disabled (`args` returns `undefined`)
+while the session is anonymous.
+
+### UI
+
+The search field, buttons and tag combobox come from `@effect/ui-kit`.
+Saved-search dialogs are native `<dialog>` elements driven by the Model and
+use kit `Input` / `Button` inside. Signed-out visitors get a login link; a
+session without mutation rights only sees saved searches.
+
+### Server rendering
+
+`src/routes/index.tsx` loads a server function (`home-render.fn.ts`) that runs
+`HtmlServer.renderToHtml` with `Router.static({ routes: AppRoute, url: "/" })`
+and the data layers. The loader returns the markup and
+`HtmlServer.serializeState(state)`; React renders the markup through
+`dangerouslySetInnerHTML`, and the host adopts it with
+`HtmlHydrate.hydrateEffect` instead of mounting a second tree. `head: false`
+keeps TanStack as the head owner. A delayed teardown timer keeps React
+StrictMode's replay from interrupting the live root.
+
+### Tests
+
+`vitest.effect-ui.config.ts` runs Effect UI tests without the RustFS setup:
+a `Story` for draft/emits/subscription keys, `Play` tests that advance
+`TestClock` for the 500 ms debounce, and an `ssr` test proving the server
+markup is adopted without query misses or refetches. React browser tests cover
+the host, navigation, saved-search dialogs and the tag combobox.
+
+### DevTools
+
+In development the host provides `DevTools.layer`; `DevToolsVite.plugin`
+starts the inspector and MCP server on port 4775 (4774 serves another
+project). DSH registers it as `effect-ui-poc`. The sandbox page
+(`effect-ui-sandbox.html`) mounts the same widget with demo layers so the
+overlay and MCP can inspect it while the dev worker environment is broken.
 
 ## Consequences
 
-After client mount, the home widget offers text search and popular-tag links.
-Multi-tag filters and saved searches remain on `/posts`. The React fallback
-preserves the current home markup in server output and during hydration.
-
-The PoC does not use Effect UI routing, server rendering or hydration for the
-widget. In development it mounts the Effect UI DevTools overlay and MCP server
-(see `docs/agents/effect-ui-devtools.md`). Effect UI is an experimental
-snapshot: updating it means changing the
-commit in the `package.json` URL and rerunning the browser tests. The
-`effecttsgo` linter reports `experimental-api-usage` warnings for the Effect UI
-APIs the widget calls; they are warnings, not failures.
+- The home exercises Effect UI's components, Router, Query, commands,
+  subscription, SSR, hydration, DevTools and test harness.
+- React keeps the app shell, the document head, the server functions and
+  every route that is not migrated.
+- The dev `/` route is not usable until the worker receives its environment;
+  the sandbox is the supported inspection surface.
+- Effect UI is an experimental snapshot: updating it means changing the
+  commit in every `package.json` URL and rerunning the tests.
 
 ## Alternatives
 
-A separate `/effect-ui` route would leave the existing home unchanged and make
-the PoC less visible in this isolated clone. Mounting with `BrowserHost.mount`'s
-Layer would keep the tree alive, but its root is not exposed, so a live
-popular-tags prop would need a remount. Using Effect UI for SSR would hand the
-document head and the route tree to the widget, while the rest of the
-application still owns them.
+- A second `BrowserRouter` in the island: dies on mount, and would steal
+  TanStack's click and history handling.
+- Replacing the whole document with an Effect UI entry: would require
+  rebuilding the app shell and every route. That is the follow-up migration,
+  not this PoC.
+- Keeping tags as props and skipping Query/SSR: smaller, but leaves the
+  framework's data and hydration model untested.
