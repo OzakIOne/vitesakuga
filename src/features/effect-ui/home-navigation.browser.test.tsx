@@ -18,6 +18,7 @@ import type {
 import {
   navigationForHomeSearch,
   navigationForSavedSearch,
+  navigationForTagFilter,
 } from "src/features/effect-ui/home-navigation";
 import { searchPostsBaseSchema } from "src/lib/posts/posts.schema";
 import { expect, it } from "vitest";
@@ -44,6 +45,13 @@ const HomeRoutePage = () => {
     void navigate(navigationForSavedSearch(search));
   };
 
+  const onTagFilter = (filter: {
+    readonly q: string;
+    readonly tags: ReadonlyArray<string>;
+  }) => {
+    void navigate(navigationForTagFilter(filter));
+  };
+
   return (
     <HomeHost
       dataLayer={dataLayer}
@@ -51,6 +59,7 @@ const HomeRoutePage = () => {
       onSavedSearch={onSavedSearch}
       onSearch={onSearch}
       onTag={onTag}
+      onTagFilter={onTagFilter}
     />
   );
 };

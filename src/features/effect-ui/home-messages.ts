@@ -36,6 +36,11 @@ export const HomeMessage = UiSchema.TaggedEnum({
   FailedSaveSearch: { reason: Schema.String },
   OpenedSaveSearch: {},
   OpenedSavedSearches: {},
+  OpenedTagPicker: {},
+  PickedTagFilter: { tags: Schema.Array(Schema.String) },
+  RequestedCloseTagPicker: {},
+  RequestedInputValueTagFilter: { text: Schema.String },
+  RequestedOpenTagPicker: {},
   SubmittedSaveSearch: {},
   SubmittedSearch: {},
   SucceededDeleteSavedSearch: { id: Schema.Number },
@@ -54,6 +59,10 @@ export const HomeEvents = UiSchema.TaggedEnum({
   RequestedSearch: {
     query: searchQuerySchema,
     replace: Schema.Boolean,
+  },
+  RequestedTagFilter: {
+    q: searchQuerySchema,
+    tags: Schema.Array(Schema.String),
   },
   RequestedTag: { name: searchQuerySchema },
 });

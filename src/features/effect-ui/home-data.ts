@@ -76,3 +76,13 @@ export type SaveSearchInput = typeof saveSearchInputSchema.Type;
 export const deleteSavedSearchInputSchema = Schema.Struct({
   id: Schema.Number,
 });
+
+const tagOptionSchema = Schema.Struct({
+  id: Schema.Number,
+  name: Schema.String,
+});
+
+export class AllTags extends Query.Service<AllTags>()("home/AllTags", {
+  staleTime: "5 minutes",
+  success: Schema.Array(tagOptionSchema),
+}) {}

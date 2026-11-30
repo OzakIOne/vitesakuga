@@ -5,6 +5,7 @@ import {
 } from "src/features/effect-ui/home-commands";
 import type { SavedSearch } from "src/features/effect-ui/home-data";
 import {
+  AllTags,
   PopularTags,
   Session,
   SavedSearches,
@@ -40,6 +41,9 @@ export const demoDataLayer = ({
   session?: { actorId: string | null; hasMutationActor: boolean };
 } = {}): Layer.Layer<HomeDataServices, never, never> =>
   Layer.mergeAll(
+    AllTags.toLayer(() =>
+      Effect.succeed(popularTags.map(({ id, name }) => ({ id, name }))),
+    ),
     PopularTags.toLayer(() => Effect.succeed(popularTags)),
     Session.toLayer(() => Effect.succeed(session)),
     SavedSearches.toLayer(() => Effect.succeed(savedSearches)),

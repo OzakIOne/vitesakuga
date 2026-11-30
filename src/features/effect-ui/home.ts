@@ -1,5 +1,5 @@
 import { Router, Subscription } from "@effect/ui";
-import { Button, Input } from "@effect/ui-kit";
+import { Button, Combobox, Input } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { Duration, Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -8,6 +8,7 @@ import {
   SaveSearch,
 } from "src/features/effect-ui/home-commands";
 import {
+  AllTags,
   type PopularTag,
   PopularTags,
   type PopularTagsUnavailable,
@@ -43,10 +44,14 @@ const HomeDef = Html.component({
     savedSearchError: Schema.NullOr(Schema.String),
     searchPending: Schema.Boolean,
     searchRevision: Schema.Number,
+    selectedTags: Schema.Array(Schema.String),
+    tagInput: Schema.String,
+    tagPickerOpen: Schema.Boolean,
   }),
   message: HomeMessage,
   events: HomeEvents,
   queries: {
+    allTags: { args: () => ({}), query: AllTags },
     popularTags: { args: () => ({}), query: PopularTags },
     savedSearches: {
       args: ({ queries }) =>
@@ -294,8 +299,132 @@ const savedSearchesDialog = (
       ),
     );
 
-const homeView = HomeDef.view((h, model) =>
-  h.div
+type TagItem = { readonly label: string; readonly value: string };
+
+const tagListSchema = Schema.Array(Schema.String);
+
+const tagFilterView = (
+  h: Html.H<HomeMessageType>,
+  model: {
+    readonly selectedTags: ReadonlyArray<string>;
+    readonly tagInput: string;
+    readonly tagPickerOpen: boolean;
+  },
+  items: ReadonlyArray<TagItem>,
+) => {
+  const tagsOf = (
+    value: string | ReadonlyArray<string> | null,
+  ): ReadonlyArray<string> => {
+    if (value === null) return [];
+    return Schema.is(tagListSchema)(value) ? [...value] : [value];
+  };
+
+  return h.section.class("mt-4 w-full max-w-xl").children(
+    h.h2
+      .class("mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300")
+      .children("Filter by Tags"),
+    Combobox(h, {
+      props: {
+        filter: "contains",
+        inputValue: model.tagInput,
+        items,
+        multiple: true,
+        name: "tags",
+        open: model.tagPickerOpen,
+        openOnInputClick: true,
+        placeholder: "Select tags to filter…",
+        value: model.selectedTags,
+      },
+      onEmit: {
+        Highlighted: () => undefined,
+        Picked: ({ value }) =>
+          HomeMessage.PickedTagFilter({ tags: tagsOf(value) }),
+        RequestedClose: () => HomeMessage.RequestedCloseTagPicker(),
+        RequestedInputValue: ({ inputValue }) =>
+          HomeMessage.RequestedInputValueTagFilter({ text: inputValue }),
+        RequestedOpen: () => HomeMessage.RequestedOpenTagPicker(),
+        Settled: () => undefined,
+      },
+      view: (combobox) =>
+        h.div.class("flex flex-col gap-2").children(
+          combobox
+            .chips(
+              h.div.class(
+                "flex flex-wrap items-center gap-1 rounded-md border border-gray-300 bg-white p-1 dark:border-gray-700 dark:bg-gray-950",
+              ),
+            )
+            .children(
+              ...combobox.selectedItems.map(({ label, value }) =>
+                combobox
+                  .chip({
+                    element: h.div.class(
+                      "inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-sm dark:bg-gray-800",
+                    ),
+                    value,
+                  })
+                  .children(
+                    label,
+                    combobox
+                      .chipRemove({
+                        element: h.button
+                          .attr("type", "button")
+                          .attr("aria-label", `Remove ${label}`)
+                          .class("cursor-pointer text-gray-500"),
+                        value,
+                      })
+                      .children("×"),
+                  ),
+              ),
+              combobox.input(
+                h.input
+                  .attr("aria-label", "Filter by tags")
+                  .attr("placeholder", "Select tags to filter…")
+                  .class(
+                    "min-w-40 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none",
+                  ),
+              ),
+            ),
+          model.tagPickerOpen &&
+            combobox
+              .popup(
+                h.div.class(
+                  "rounded-md border border-gray-300 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-900",
+                ),
+              )
+              .children(
+                combobox
+                  .empty(h.div.class("px-2 py-1 text-sm text-gray-500"))
+                  .children("No tags found"),
+                combobox.list(h.div).children(
+                  ...combobox.items.map(({ label, value }) =>
+                    combobox
+                      .item({
+                        element: h.div.class(
+                          "cursor-pointer rounded px-2 py-1 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800",
+                        ),
+                        value,
+                      })
+                      .children(label),
+                  ),
+                ),
+              ),
+        ),
+    }),
+  );
+};
+
+const homeView = HomeDef.view((h, model) => {
+  const allTagItems: ReadonlyArray<TagItem> = AsyncResult.match(
+    h.queries.allTags,
+    {
+      onFailure: () => [],
+      onInitial: () => [],
+      onSuccess: ({ value }) =>
+        value.map((tag) => ({ label: tag.name, value: tag.name })),
+    },
+  );
+
+  return h.div
     .class(
       "mx-auto flex min-h-[calc(100vh-4rem)] w-full flex-col items-center px-4 pt-16 md:pt-24",
     )
@@ -335,6 +464,7 @@ const homeView = HomeDef.view((h, model) =>
       h.div
         .class("mt-3 w-full max-w-xl")
         .children(saveSearchActions(h, h.queries.session)),
+      tagFilterView(h, model, allTagItems),
       h.section
         .class("mt-4 w-full max-w-md")
         .children(
@@ -347,8 +477,8 @@ const homeView = HomeDef.view((h, model) =>
         ),
       saveSearchDialog(h, model),
       savedSearchesDialog(h, model, h.queries.savedSearches),
-    ),
-);
+    );
+});
 
 export const HomePage = HomeDef.make({
   init: ($) => ({
@@ -362,6 +492,9 @@ export const HomePage = HomeDef.make({
     savedSearchError: null,
     searchPending: false,
     searchRevision: 0,
+    selectedTags: [],
+    tagInput: "",
+    tagPickerOpen: false,
   }),
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route }),
@@ -397,10 +530,21 @@ export const HomePage = HomeDef.make({
       $.evolve({ savedSearchError: reason }),
     FailedSaveSearch: ($, { reason }) =>
       $.evolve({ saveError: reason, savePending: false }),
+    OpenedTagPicker: ($) => $.evolve({ tagPickerOpen: true }),
     OpenedSaveSearch: ($) =>
       $.evolve({ saveDialogOpen: true, saveError: null, saveName: "" }),
     OpenedSavedSearches: ($) =>
       $.evolve({ savedDialogOpen: true, savedSearchError: null }),
+    PickedTagFilter: ($, { tags }) =>
+      $.evolve({
+        selectedTags: tags,
+        tagInput: "",
+        tagPickerOpen: false,
+      }).emit(HomeEvents.RequestedTagFilter({ q: $.model.queryDraft, tags })),
+    RequestedCloseTagPicker: ($) =>
+      $.evolve({ tagInput: "", tagPickerOpen: false }),
+    RequestedInputValueTagFilter: ($, { text }) => $.evolve({ tagInput: text }),
+    RequestedOpenTagPicker: ($) => $.evolve({ tagPickerOpen: true }),
     SubmittedSaveSearch: ($) => {
       const name = $.model.saveName.trim();
 

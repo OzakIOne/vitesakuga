@@ -35,6 +35,7 @@ const renderHome = async (
         onSavedSearch={() => {}}
         onSearch={onSearch}
         onTag={onTag}
+        onTagFilter={() => {}}
       />
     </StrictMode>,
   );
@@ -156,6 +157,7 @@ describe("Effect UI home host", () => {
           onSavedSearch={(search) => savedSearches.push(search)}
           onSearch={() => {}}
           onTag={() => {}}
+          onTagFilter={() => {}}
         />
       </StrictMode>,
     );
@@ -186,6 +188,7 @@ describe("Effect UI home host", () => {
           onSavedSearch={() => {}}
           onSearch={() => {}}
           onTag={() => {}}
+          onTagFilter={() => {}}
         />
       </StrictMode>,
     );
@@ -199,6 +202,31 @@ describe("Effect UI home host", () => {
     await expect
       .element(page.getByRole("button", { name: "Save search" }))
       .toBeVisible();
+  });
+
+  it("filters by a tag picked in the combobox", async () => {
+    const filters: Array<{ q: string; tags: ReadonlyArray<string> }> = [];
+    await render(
+      <StrictMode>
+        <HomeHost
+          dataLayer={demoDataLayer({
+            popularTags,
+            savedSearches: [],
+            session: { actorId: "demo", hasMutationActor: true },
+          })}
+          history={Router.memoryHistory("/")}
+          onSavedSearch={() => {}}
+          onSearch={() => {}}
+          onTag={() => {}}
+          onTagFilter={(filter) => filters.push(filter)}
+        />
+      </StrictMode>,
+    );
+
+    await page.getByRole("combobox", { name: "Filter by tags" }).click();
+    await page.getByRole("option", { name: "one piece" }).click();
+
+    expect(filters).toEqual([{ q: "", tags: ["one piece"] }]);
   });
 
   it("cancels pending search when the host unmounts", async () => {

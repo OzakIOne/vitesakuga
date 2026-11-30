@@ -15,6 +15,10 @@ type HomeHostProps = {
   readonly onSavedSearch: (search: HomeSavedSearchRequest) => void;
   readonly onSearch: (search: HomeSearchRequest) => void;
   readonly onTag: (name: string) => void;
+  readonly onTagFilter: (filter: {
+    readonly q: string;
+    readonly tags: ReadonlyArray<string>;
+  }) => void;
   readonly ssr?:
     | { readonly html: string; readonly state: Renderer.State }
     | undefined;
@@ -67,11 +71,13 @@ export const HomeHost = ({
   onSavedSearch,
   onSearch,
   onTag,
+  onTagFilter,
   ssr,
 }: HomeHostProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const onSavedSearchRef = useRef(onSavedSearch);
   const onSearchRef = useRef(onSearch);
+  const onTagFilterRef = useRef(onTagFilter);
   const onTagRef = useRef(onTag);
   const mountRef = useRef<ActiveMount | undefined>(undefined);
   const teardownTimerRef = useRef<number | undefined>(undefined);
@@ -79,8 +85,9 @@ export const HomeHost = ({
   useEffect(() => {
     onSavedSearchRef.current = onSavedSearch;
     onSearchRef.current = onSearch;
+    onTagFilterRef.current = onTagFilter;
     onTagRef.current = onTag;
-  }, [onSavedSearch, onSearch, onTag]);
+  }, [onSavedSearch, onSearch, onTag, onTagFilter]);
 
   useLayoutEffect(() => {
     const container = hostRef.current;
@@ -126,6 +133,11 @@ export const HomeHost = ({
                 query: string;
                 replace: boolean;
               }
+            | {
+                readonly _tag: "RequestedTagFilter";
+                q: string;
+                tags: ReadonlyArray<string>;
+              }
             | { readonly _tag: "RequestedTag"; name: string },
         ) => {
           if (event._tag === "RequestedSearch") {
@@ -143,6 +155,11 @@ export const HomeHost = ({
               sortBy: event.sortBy,
               tags: event.tags,
             });
+            return;
+          }
+
+          if (event._tag === "RequestedTagFilter") {
+            onTagFilterRef.current({ q: event.q, tags: event.tags });
             return;
           }
 

@@ -10,6 +10,7 @@ import type {
 import {
   navigationForHomeSearch,
   navigationForSavedSearch,
+  navigationForTagFilter,
 } from "src/features/effect-ui/home-navigation";
 import { renderHomeWidget } from "src/features/effect-ui/home-render.fn";
 import { seo } from "src/utils/seo";
@@ -39,12 +40,20 @@ const Home = () => {
     void navigate(navigationForSavedSearch(search));
   };
 
+  const onTagFilter = (filter: {
+    readonly q: string;
+    readonly tags: ReadonlyArray<string>;
+  }) => {
+    void navigate(navigationForTagFilter(filter));
+  };
+
   return (
     <HomeHost
       dataLayer={HomeDataLayer}
       onSavedSearch={onSavedSearch}
       onSearch={onSearch}
       onTag={onTag}
+      onTagFilter={onTagFilter}
       ssr={ssr}
     />
   );

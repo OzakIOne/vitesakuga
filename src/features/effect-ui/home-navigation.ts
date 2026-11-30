@@ -23,3 +23,17 @@ export const navigationForSavedSearch = (search: HomeSavedSearchRequest) => ({
     tags: [...search.tags],
   },
 });
+
+export const navigationForTagFilter = (filter: {
+  readonly q: string;
+  readonly tags: ReadonlyArray<string>;
+}) => ({
+  to: "/posts" as const,
+  replace: true,
+  search: {
+    dateRange: "all" as const,
+    q: filter.q,
+    sortBy: "newest" as const,
+    tags: [...filter.tags],
+  },
+});

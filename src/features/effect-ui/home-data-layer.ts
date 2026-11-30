@@ -4,6 +4,7 @@ import {
   SaveSearch,
 } from "src/features/effect-ui/home-commands";
 import {
+  AllTags,
   PopularTags,
   Session,
   SavedSearches,
@@ -15,7 +16,7 @@ import {
   saveSearch,
   deleteSavedSearch,
 } from "src/lib/saved-searches/saved-searches.service";
-import { getAllPopularTags } from "src/lib/tags/tags.service";
+import { getAllPopularTags, getAllTags } from "src/lib/tags/tags.service";
 
 export const PopularTagsLayer = PopularTags.toLayer(() =>
   Effect.tryPromise({
@@ -24,6 +25,13 @@ export const PopularTagsLayer = PopularTags.toLayer(() =>
         `popular tags: ${error instanceof Error ? error.message : String(error)}`,
       ),
     try: () => getAllPopularTags(),
+  }).pipe(Effect.orDie),
+);
+
+export const AllTagsLayer = AllTags.toLayer(() =>
+  Effect.tryPromise({
+    catch: (error) => new Error(String(error)),
+    try: () => getAllTags(),
   }).pipe(Effect.orDie),
 );
 
@@ -80,6 +88,7 @@ export const DeleteSavedSearchLayer = DeleteSavedSearch.toLayer(
 );
 
 export const HomeDataLayer = Layer.mergeAll(
+  AllTagsLayer,
   PopularTagsLayer,
   SessionLayer,
   SavedSearchesLayer,
@@ -88,6 +97,7 @@ export const HomeDataLayer = Layer.mergeAll(
 );
 
 export type HomeDataServices =
+  | AllTags
   | PopularTags
   | Session
   | SavedSearches

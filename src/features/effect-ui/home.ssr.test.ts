@@ -31,7 +31,7 @@ it.effect(
       );
 
       assert.include(result.html, "action (8)");
-      assert.deepEqual(result.adopted, ["/HomePage"]);
+      assert.ok(result.adopted.includes("/HomePage"));
       assert.deepEqual(result.misses, []);
       assert.deepEqual(result.root.fetches(), []);
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),

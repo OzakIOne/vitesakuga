@@ -26,6 +26,13 @@ const onSavedSearch = (search: HomeSavedSearchRequest) => {
   lastSearch.textContent = `requested saved search: ${search.q} (${search.dateRange}, ${search.sortBy}, ${search.tags.join(", ")})`;
 };
 
+const onTagFilter = (filter: {
+  readonly q: string;
+  readonly tags: ReadonlyArray<string>;
+}) => {
+  lastSearch.textContent = `requested tag filter: ${filter.q} [${filter.tags.join(", ")}]`;
+};
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("Sandbox root element is missing");
 
@@ -36,5 +43,6 @@ createRoot(root).render(
     onSavedSearch={onSavedSearch}
     onSearch={onSearch}
     onTag={onTag}
+    onTagFilter={onTagFilter}
   />,
 );

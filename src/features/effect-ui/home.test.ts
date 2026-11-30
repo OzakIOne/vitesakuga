@@ -25,6 +25,10 @@ it.effect("story: a typed query debounces and a submit emits a push", () =>
   Effect.gen(function* () {
     const s = yield* Story.make(HomePage, { route: HomeRoute.Home() });
     s.loaded("popularTags", popularTags);
+    s.loaded(
+      "allTags",
+      popularTags.map(({ id, name }) => ({ id, name })),
+    );
     s.loaded("session", { actorId: null, hasMutationActor: false });
 
     s.send(HomeMessage.UpdatedSearchQuery({ query: "ab" }));
