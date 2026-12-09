@@ -352,15 +352,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                                 Otelite
                               </a>
                             </Menu.Item>
-                            <Menu.Item asChild value="opencode">
-                              <a
-                                href="http://localhost:4096"
-                                rel="noopener noreferrer"
-                                target="_blank"
-                              >
-                                Opencode
-                              </a>
-                            </Menu.Item>
                             <Menu.Item asChild value="signoz">
                               <a
                                 href="http://localhost:8080"
@@ -506,15 +497,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                                   target="_blank"
                                 >
                                   Otelite
-                                </a>
-                              </Menu.Item>
-                              <Menu.Item asChild value="opencode">
-                                <a
-                                  href="http://localhost:4096"
-                                  rel="noopener noreferrer"
-                                  target="_blank"
-                                >
-                                  Opencode
                                 </a>
                               </Menu.Item>
                               <Menu.Item asChild value="signoz">

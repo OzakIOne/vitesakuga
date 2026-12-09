@@ -31,8 +31,8 @@
     "dcd": "docker compose down",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "lint": "TSRS_FAST=1 effect-tsgo oxlint . --fix --ignore-pattern '.commandcode/**'",
-    "lint:check": "TSRS_FAST=1 effect-tsgo oxlint . --type-check --type-aware --ignore-pattern '.commandcode/**'",
+    "lint": "TSRS_FAST=1 effect-tsgo oxlint . --fix",
+    "lint:check": "TSRS_FAST=1 effect-tsgo oxlint . --type-check --type-aware",
     "knip": "knip",
     "knip:production": "knip --production --include files,dependencies",
     "typecheck": "tsrs --noEmit --fast",
@@ -44,8 +44,6 @@
     "test:ee": "varlock run -- playwright test --config=e2e/playwright.config.ts",
     "test:ee:lightpanda": "CDP_HTTP=http://127.0.0.1:9223 E2E_CONFIG=e2e/playwright.lightpanda.config.ts varlock run -- node e2e/setup-cdp.mjs",
     "test:ee:ui": "varlock run -- playwright test --config=e2e/playwright.config.ts --ui",
-    "oc": "opencode web --hostname 0.0.0.0 --mdns",
-    "look": "bun scripts/lookup-opencode-session.ts",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "dependencies": {
@@ -111,7 +109,6 @@
     "@effect/tsgo": "0.76.2",
     "@effect/vitest": "4.2.1",
     "@electric-sql/pglite": "^0.6.3",
-    "@opencode-ai/browser-control": "^0.8.4",
     "@oxlint/plugins": "1.97.0",
     "@playwright/test": "^1.65.2",
     "@shadcn/lint": "^0.2.5",

@@ -35,8 +35,8 @@ Vitesakuga has not launched and has no production users or production data. Revi
 - dcu / dcd: start / stop the local Docker stack
 - format: oxfmt --write .
 - format:check: oxfmt --check .
-- lint: `TSRS_FAST=1 effect-tsgo oxlint . --fix --ignore-pattern '.commandcode/**'`
-- lint:check: `TSRS_FAST=1 effect-tsgo oxlint . --type-check --type-aware --ignore-pattern '.commandcode/**'`
+- lint: `TSRS_FAST=1 effect-tsgo oxlint . --fix`
+- lint:check: `TSRS_FAST=1 effect-tsgo oxlint . --type-check --type-aware`
 - typecheck: `tsrs --noEmit --fast` (Effect-patched Rust `tsrs` compiler)
 - typecheck:tsc: `effect-tsgo tsc --noEmit` (Effect-patched Go `tsc` fallback)
 - server: preview the existing Vite build output with `vite preview`
@@ -48,9 +48,9 @@ Vitesakuga has not launched and has no production users or production data. Revi
 
 `pnpm run prepare` runs `effect-tsgo patch --typescript --oxlint --tsrs`, patching the installed `tsrs`, `oxlint` (native binding + config declarations), and `typescript` binaries in place with `@effect/tsgo`.
 
-`pnpm run typecheck` runs `tsrs --noEmit --fast`: the Effect-patched [`tsrs`](https://github.com/oxc-project/tsrs) Rust port of TypeScript 7.1 RC installed as a direct devDependency (pinned to match `@effect/tsgo`). It runs no Effect diagnostics of its own because `diagnostics` stays `false` in `tsconfig.json`; Oxlint owns those rules, while Effect quick fixes, refactors, and completions remain in the patched `tsrs` language server (`.vscode/settings.json` points `js/ts.tsdk.path` at `./node_modules/tsrs/tsdk`). `pnpm run typecheck:tsc` stays available to cross-check against Go `tsc`.
+`pnpm run typecheck` runs `tsrs --noEmit --fast`: the Effect-patched [`tsrs`](https://github.com/oxc-project/tsrs) Rust port of TypeScript 7.1 RC installed as a direct devDependency (pinned to match `@effect/tsgo`). It runs no Effect diagnostics of its own because `diagnostics` stays `false` in `tsconfig.json`; Oxlint owns those rules, while Effect quick fixes, refactors, and completions remain in the patched `tsrs` language server. `pnpm run typecheck:tsc` stays available to cross-check against Go `tsc`.
 
-`lint` and `lint:check` run `TSRS_FAST=1 effect-tsgo oxlint` with `--type-check --type-aware`. Because `oxlint-tsgolint` is removed and `tsrs` is installed, both `effect-tsgo oxlint` and patched plain `oxlint` (including `oxc.oxc-vscode`) route all type-aware rules — including `effecttsgo/*` — directly through the Effect-patched `tsrs` linter (`tsrs --lint`). Go `tsgolint` profiling variables (`OXLINT_TSGOLINT_TRACE`, `_CPU`, `_HEAP`, `_ALLOCS`) do not apply. Run `pnpm run lint:check` when validating.
+`lint` and `lint:check` run `TSRS_FAST=1 effect-tsgo oxlint` with `--type-check --type-aware`. Because `oxlint-tsgolint` is removed and `tsrs` is installed, both `effect-tsgo oxlint` and patched plain `oxlint` route all type-aware rules — including `effecttsgo/*` — directly through the Effect-patched `tsrs` linter (`tsrs --lint`). Go `tsgolint` profiling variables (`OXLINT_TSGOLINT_TRACE`, `_CPU`, `_HEAP`, `_ALLOCS`) do not apply. Run `pnpm run lint:check` when validating.
 
 ### Testing
 
@@ -223,12 +223,6 @@ Node 26 and Cloudflare Workers, so ES2023 built-ins such as `toSorted()` and
 ### Issue tracker
 
 Issues live as GitHub Issues on `ozakione/vitesakuga`. See `docs/agents/issue-tracker.md`.
-
-### Browser control
-
-To drive the user's browser (Brave) via Playwright, use the `bc` wrapper and follow
-`docs/agents/browser-control.md`. Do not install browser-control into the project or
-a global package store (both break silently).
 
 ### Commit signing
 

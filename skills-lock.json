@@ -1,12 +1,6 @@
 {
   "version": 2,
   "skills": {
-    "browser-control": {
-      "source": "anomalyco/browser-control",
-      "sourceType": "github",
-      "skillPath": "skills/browser-control/SKILL.md",
-      "computedHash": "e1d6d8dfad55fb5d117b9c89aaa51a788d6b97332c3f5ac1163f2a5a2eb267e7"
-    },
     "effect-best-practices": {
       "source": "makisuo/skills",
       "sourceType": "github",

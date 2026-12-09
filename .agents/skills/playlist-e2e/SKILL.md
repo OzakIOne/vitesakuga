@@ -27,5 +27,4 @@ The Playwright config starts the test app on port 3100. Its setup uses the isola
 - Add playlist regressions to `e2e/playlists.spec.ts`; reuse its generated posts, playlist, and `e2e-test-auth=bypass` session.
 - Use generated IDs and the test fixture instead of hard-coded account credentials, post IDs, or playlist IDs.
 - Click the custom playlist checkbox’s visible label, not its hidden input; assert the checked state and the post on the playlist page. Do not log cookies or auth response bodies.
-- Use the `browser-control` skill only for the user’s visible browser; it is not the deterministic E2E runner.
 - See [Testing](../../../docs/testing.md) for the project’s commands and test conventions.

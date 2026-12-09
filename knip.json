@@ -10,7 +10,5 @@
     "!src/lib/auth/session.fixture.ts!",
     "!src/lib/db/test-utils.ts!"
   ],
-  "ignoreBinaries": ["opencode"],
-  "ignoreDependencies": ["@opencode-ai/browser-control"],
   "treatConfigHintsAsErrors": true
 }

@@ -35,7 +35,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
-    exclude: ["e2e/**", "node_modules/**", "dist/**", ".opencode/**"],
+    exclude: ["e2e/**", "node_modules/**", "dist/**"],
     include: ["src/**/*.browser.test.tsx"],
     name: "browser",
     browser: {

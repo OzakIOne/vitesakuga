@@ -41,8 +41,6 @@ export default defineConfig({
       "node_modules/**",
       "dist/**",
       ".agents/**",
-      ".commandcode/**",
-      ".opencode/**",
       ".references/**",
       "src/**/*.browser.test.tsx",
       "src/features/effect-ui/**/*.test.ts",
