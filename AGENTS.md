@@ -35,10 +35,10 @@ Vitesakuga has not launched and has no production users or production data. Revi
 - dcu / dcd: start / stop the local Docker stack
 - format: oxfmt --write .
 - format:check: oxfmt --check .
-- lint: `oxlint . --fix --ignore-pattern '.commandcode/**'`
-- lint:check: `effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta oxlint . --type-check --type-aware --ignore-pattern '.commandcode/**'`
-- typecheck: `pnpm run typecheck` (authoritative TypeScript diagnostics, then the `tsrs` fast pass)
-- typecheck:fast: `pnpm run typecheck:fast` (Rust `tsrs` port of the Effect-patched compiler)
+- lint: `TSRS_FAST=1 effect-tsgo oxlint . --fix --ignore-pattern '.commandcode/**'`
+- lint:check: `TSRS_FAST=1 effect-tsgo oxlint . --type-check --type-aware --ignore-pattern '.commandcode/**'`
+- typecheck: `tsrs --noEmit --fast` (Effect-patched Rust `tsrs` compiler)
+- typecheck:tsc: `effect-tsgo tsc --noEmit` (Effect-patched Go `tsc` fallback)
 - server: preview the existing Vite build output with `vite preview`
 - start: varlock run -- node .output/server/index.mjs
 - test: vitest -w
@@ -46,9 +46,11 @@ Vitesakuga has not launched and has no production users or production data. Revi
 
 ### Type checking
 
-`pnpm run typecheck` runs the `@effect/tsgo`-patched `tsc` first, then `pnpm run typecheck:fast`. `typecheck:fast` runs `effect-tsgo tsrs@0.25.0-ts7.1.0-beta --noEmit`: the Effect build of [`tsrs`](https://github.com/oxc-project/tsrs) that `@effect/tsgo` 0.69.0 ships. The version is pinned so an `@effect/tsgo` upgrade cannot silently move the fast pass to another tsrs build. It runs no Effect diagnostics of its own because `diagnostics` stays `false` in `tsconfig.json`; Oxlint owns those rules. The patched `tsc` on TypeScript 7.0.2 remains authoritative for ordinary TypeScript errors. Effect quick fixes, refactors, and completions remain in the `@effect/tsgo` language service.
+`pnpm run prepare` runs `effect-tsgo patch --typescript --oxlint --tsrs`, patching the installed `tsrs`, `oxlint` (native binding + config declarations), and `typescript` binaries in place with `@effect/tsgo`.
 
-`lint:check` routes Oxlint's type-aware rules, including the `effecttsgo` rules, through `effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta`, so type-aware linting runs on tsrs's port of `tsgolint` (`tsrs --lint`) instead of `tsgolint`. The `tsrs` version is pinned for the same reason. `oxlint-tsgolint` stays installed for editors and plain `oxlint` runs; `--tsrs-lint` does not use it, and the tsgolint profiling variables (`OXLINT_TSGOLINT_TRACE`, `_CPU`, `_HEAP`, `_ALLOCS`) do not apply in that mode. Run `pnpm run lint:check` rather than plain `oxlint` when validating, so the Effect rules actually execute.
+`pnpm run typecheck` runs `tsrs --noEmit --fast`: the Effect-patched [`tsrs`](https://github.com/oxc-project/tsrs) Rust port of TypeScript 7.1 RC installed as a direct devDependency (pinned to match `@effect/tsgo`). It runs no Effect diagnostics of its own because `diagnostics` stays `false` in `tsconfig.json`; Oxlint owns those rules, while Effect quick fixes, refactors, and completions remain in the patched `tsrs` language server (`.vscode/settings.json` points `js/ts.tsdk.path` at `./node_modules/tsrs/tsdk`). `pnpm run typecheck:tsc` stays available to cross-check against Go `tsc`.
+
+`lint` and `lint:check` run `TSRS_FAST=1 effect-tsgo oxlint` with `--type-check --type-aware`. Because `oxlint-tsgolint` is removed and `tsrs` is installed, both `effect-tsgo oxlint` and patched plain `oxlint` (including `oxc.oxc-vscode`) route all type-aware rules — including `effecttsgo/*` — directly through the Effect-patched `tsrs` linter (`tsrs --lint`). Go `tsgolint` profiling variables (`OXLINT_TSGOLINT_TRACE`, `_CPU`, `_HEAP`, `_ALLOCS`) do not apply. Run `pnpm run lint:check` when validating.
 
 ### Testing
 
