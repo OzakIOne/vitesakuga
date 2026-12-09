@@ -1,8 +1,9 @@
 import * as React from "react";
+import { css } from "src/styles/css";
 
 import {
   classToken,
-  cn,
+  cx,
   useChakraProps,
   type ChakraStyleProps,
 } from "./ui-utils";
@@ -15,15 +16,23 @@ type TextProps = {
 type HeadingSize = "4xl" | "3xl" | "2xl" | "xl" | "lg" | "md" | "sm" | "xs";
 
 const HEADING_SIZES = {
-  "4xl": "text-4xl",
-  "3xl": "text-3xl",
-  "2xl": "text-2xl",
-  xl: "text-2xl",
-  lg: "text-xl",
-  md: "text-lg",
-  sm: "text-base",
-  xs: "text-sm",
+  "4xl": css.class({ fontSize: "4xl", lineHeight: "2.5rem" }),
+  "3xl": css.class({ fontSize: "3xl", lineHeight: "2.25rem" }),
+  "2xl": css.class({ fontSize: "2xl", lineHeight: "2rem" }),
+  xl: css.class({ fontSize: "2xl", lineHeight: "2rem" }),
+  lg: css.class({ fontSize: "xl", lineHeight: "1.75rem" }),
+  md: css.class({ fontSize: "lg", lineHeight: "1.75rem" }),
+  sm: css.class({ fontSize: "base", lineHeight: "1.5rem" }),
+  xs: css.class({ fontSize: "sm", lineHeight: "1.25rem" }),
 } satisfies Record<HeadingSize, string>;
+
+const headingBalanceClass = css.class({
+  textWrap: "balance",
+});
+
+const linkClass = css.class({
+  _hover: { textDecoration: "underline" },
+});
 
 export function Text({ as = "p", ...props }: TextProps) {
   const { className, style, rest } = useChakraProps(props);
@@ -32,7 +41,7 @@ export function Text({ as = "p", ...props }: TextProps) {
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <Component
-      className={cn(className)}
+      className={cx(className)}
       style={style}
       {...(rest as React.HTMLAttributes<HTMLElement>)}
     />
@@ -53,8 +62,8 @@ export function Heading({
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <Component
-      className={cn(
-        "text-balance",
+      className={cx(
+        headingBalanceClass,
         classToken(HEADING_SIZES, size, "xl"),
         className,
       )}
@@ -80,7 +89,7 @@ export function Link({ children, ...props }: LinkProps) {
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <a
-      className={cn("hover:underline", className)}
+      className={cx(linkClass, className)}
       style={style}
       {...(rest as React.HTMLAttributes<HTMLAnchorElement>)}
     >

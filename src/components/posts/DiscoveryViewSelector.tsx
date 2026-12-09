@@ -11,6 +11,21 @@ import {
   DISCOVERY_VIEW_ORDER,
 } from "src/lib/posts/discovery";
 import type { DiscoveryView } from "src/lib/posts/posts.schema";
+import { css } from "src/styles/css";
+
+const fieldsetClass = css.class({
+  margin: 0,
+  borderWidth: 0,
+  padding: 0,
+});
+
+const optionButtonClass = css.class({
+  cursor: "pointer",
+  _disabled: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
+});
 
 type DiscoveryViewSelectorProps = {
   fromRoute: RegisteredRouter["routesByPath"][keyof RegisteredRouter["routesByPath"]]["fullPath"];
@@ -24,7 +39,7 @@ export function DiscoveryViewSelector({
   const navigate = useNavigate({ from: fromRoute });
   const { user } = useRouteContext({ from: "__root__" });
   return (
-    <fieldset className="m-0 border-0 p-0">
+    <fieldset className={fieldsetClass}>
       <Text as="legend" fontSize="xs" fontWeight="bold" mb={1}>
         Browse Posts
       </Text>
@@ -38,7 +53,7 @@ export function DiscoveryViewSelector({
           return (
             <button
               aria-pressed={view === option}
-              className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className={optionButtonClass}
               disabled={needsLogin}
               key={option}
               onClick={() => {

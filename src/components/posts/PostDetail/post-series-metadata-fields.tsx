@@ -2,6 +2,29 @@ import { trim } from "effect/String";
 import { Field, Input } from "src/components/ui/field";
 import { NumberInput } from "src/components/ui/number-input";
 import type { SeriesSourceType } from "src/lib/posts/posts.schema";
+import { css } from "src/styles/css";
+
+const sourceTypeSelectClass = css.class({
+  width: "full",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontSize: "sm",
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const seriesNumbersGridClass = css.class({
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: 4,
+});
 
 export type SeriesDraft = {
   animeTitle: string;
@@ -118,7 +141,7 @@ export const PostSeriesMetadataFields = ({
           Source type
         </Field.Label>
         <select
-          className="border-tone-300 dark:border-tone-600 dark:bg-tone-800 w-full rounded-md border bg-white px-3 py-2 text-sm"
+          className={sourceTypeSelectClass}
           disabled={disabled}
           id={`${idPrefix}-source-type-edit`}
           onChange={(event) => {
@@ -132,8 +155,7 @@ export const PostSeriesMetadataFields = ({
         </select>
       </Field.Root>
     )}
-    {/* Literal class needed: Tailwind can't see dynamic grid-cols values. */}
-    <div className="grid grid-cols-2 gap-4">
+    <div className={seriesNumbersGridClass}>
       <SeriesNumberField
         disabled={disabled}
         id={`${idPrefix}-season-edit`}

@@ -4,6 +4,9 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
+import { yumcssExtractVite } from "yumcss/vite";
+
+import { css } from "./src/styles/css.ts";
 
 export default defineConfig({
   optimizeDeps: {
@@ -25,6 +28,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    yumcssExtractVite(css),
     tanstackStart({
       dev: { ssrStyles: { enabled: false } },
       router: { routeFileIgnorePattern: "\\.test\\.tsx?$" },
@@ -38,6 +42,7 @@ export default defineConfig({
     exclude: ["e2e/**", "node_modules/**", "dist/**"],
     include: ["src/**/*.browser.test.tsx"],
     name: "browser",
+    setupFiles: ["src/test/browser-setup.ts"],
     browser: {
       enabled: true,
       headless: true,

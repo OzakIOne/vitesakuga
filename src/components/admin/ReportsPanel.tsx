@@ -8,6 +8,16 @@ import { Text } from "src/components/ui/typography";
 import { Heading } from "src/components/ui/typography";
 import { REPORT_REASON_LABELS } from "src/lib/db/schema/sakuga.utils";
 import { useModerationOverview } from "src/lib/moderation/moderation.hooks";
+import { css } from "src/styles/css";
+
+const retryButtonClass = css.class({
+  marginTop: 3,
+});
+
+const postLinkClass = css.class({
+  color: "$accent-600",
+  textDecoration: "underline",
+});
 
 const reportReasonLabel = (reason: string): string => {
   switch (reason) {
@@ -40,7 +50,7 @@ export function ReportsPanel() {
               Refresh the queue and try again.
             </Alert.Description>
             <Button
-              className="mt-3"
+              className={retryButtonClass}
               onClick={() => void overview.refetch()}
               size="sm"
             >
@@ -77,7 +87,7 @@ export function ReportsPanel() {
         >
           <Stack gap={0}>
             <Link
-              className="text-accent-600 underline"
+              className={postLinkClass}
               params={{ postId: String(report.postId) }}
               to="/posts/$postId"
             >

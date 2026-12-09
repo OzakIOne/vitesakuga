@@ -2,12 +2,14 @@ import fs from "fs";
 import path from "node:path";
 
 import { DevToolsVite } from "@effect/ui-devtools/node";
-import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig, type Plugin } from "vite";
+import { yumcssExtractVite } from "yumcss/vite";
+
+import { css } from "./src/styles/css.ts";
 
 const wasmPath = path.resolve(
   import.meta.dirname,
@@ -153,7 +155,7 @@ export default defineConfig(({ command }) => ({
       ? [DevToolsVite.plugin({ dispatch: true, port: 4775 })]
       : []),
     copyFilePlugin(),
-    tailwindcss(),
+    yumcssExtractVite(css),
     tanstackStart({
       // TanStack Start's dev-styles middleware is skipped in `--mode test`
       // (see dev-server-plugin `isTest` gate) while SSR still emits the

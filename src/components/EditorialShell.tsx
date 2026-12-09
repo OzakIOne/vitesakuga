@@ -1,4 +1,39 @@
 import type { ReactNode } from "react";
+import { css } from "src/styles/css";
+
+const shellClass = css.class({
+  marginInline: "auto",
+  maxWidth: "3xl",
+  paddingInline: 5,
+  paddingBlock: 12,
+  sm: { paddingBlock: 20 },
+});
+
+const headerClass = css.class({
+  marginBottom: 12,
+});
+
+const eyebrowClass = css.class({
+  marginBottom: 3,
+  fontSize: "sm",
+  fontWeight: "medium",
+  color: "$accent-600",
+  _dark: { color: "$accent-400" },
+});
+
+const titleClass = css.class({
+  fontSize: "4xl",
+  fontWeight: "bold",
+  letterSpacing: "tight",
+  sm: { fontSize: "5xl" },
+});
+
+const descriptionClass = css.class({
+  marginTop: 4,
+  fontSize: "lg",
+  color: "$tone-600",
+  _dark: { color: "$tone-400" },
+});
 
 type EditorialShellProps = {
   eyebrow: string;
@@ -14,17 +49,11 @@ export function EditorialShell({
   title,
 }: EditorialShellProps) {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-12 sm:py-20">
-      <header className="mb-12">
-        <p className="text-accent-600 dark:text-accent-400 mb-3 text-sm font-medium">
-          {eyebrow}
-        </p>
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          {title}
-        </h1>
-        <p className="text-tone-600 dark:text-tone-400 mt-4 text-lg">
-          {description}
-        </p>
+    <div className={shellClass}>
+      <header className={headerClass}>
+        <p className={eyebrowClass}>{eyebrow}</p>
+        <h1 className={titleClass}>{title}</h1>
+        <p className={descriptionClass}>{description}</p>
       </header>
       {children}
     </div>

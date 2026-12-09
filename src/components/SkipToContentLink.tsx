@@ -1,4 +1,44 @@
+import { css } from "src/styles/css";
+
 const MAIN_CONTENT_ID = "main-content";
+
+const skipLinkClass = css.class({
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: 0,
+  margin: "-1px",
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+  borderWidth: 0,
+  _focus: {
+    position: "fixed",
+    top: 2,
+    left: 2,
+    zIndex: "50",
+    width: "auto",
+    height: "auto",
+    margin: 0,
+    paddingInline: 3,
+    paddingBlock: 2,
+    overflow: "visible",
+    clipPath: "none",
+    whiteSpace: "normal",
+    borderRadius: "sm",
+    backgroundColor: "$white",
+    color: "$tone-900",
+    fontSize: "sm",
+    fontWeight: "medium",
+    boxShadow: "md",
+  },
+  _dark: {
+    _focus: {
+      backgroundColor: "$tone-900",
+      color: "$tone-100",
+    },
+  },
+});
 
 export function SkipToContentLink() {
   const focusMainContent = () => {
@@ -7,7 +47,7 @@ export function SkipToContentLink() {
 
   return (
     <a
-      className="focus:text-tone-900 dark:focus:bg-tone-900 dark:focus:text-tone-100 sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
+      className={skipLinkClass}
       href={`#${MAIN_CONTENT_ID}`}
       onClick={focusMainContent}
     >

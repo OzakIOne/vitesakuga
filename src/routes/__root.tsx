@@ -42,6 +42,9 @@ import { useUnreadNotificationCount } from "src/lib/notifications/notifications.
 import { ServerFnsProvider } from "src/lib/server-fns.context";
 import { defaultServerFns } from "src/lib/server-fns.defaults";
 import { usersKeys } from "src/lib/users/users.queries";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
+import { srOnlyClass } from "src/styles/primitives";
 import { seo } from "src/utils/seo";
 
 import appCss from "src/styles/app.css?url";
@@ -118,10 +121,104 @@ export const Route = createRootRouteWithContext<{
   notFoundComponent: () => <NotFound />,
 });
 
-const NAV_LINK_CLASS =
-  "rounded px-2 py-1 text-sm font-medium text-tone-700 transition-colors hover:bg-tone-100 hover:text-tone-950 focus-visible:ring-2 focus-visible:ring-accent-500/50 focus-visible:outline-none dark:text-tone-300 dark:hover:bg-tone-800 dark:hover:text-white";
-const ACTIVE_NAV_LINK_CLASS =
-  "bg-accent-50 text-accent-700 dark:bg-accent-950 dark:text-accent-300";
+const navLinkClass = css.class({
+  borderRadius: "sm",
+  paddingInline: 2,
+  paddingBlock: 1,
+  fontSize: "sm",
+  fontWeight: "medium",
+  color: "$tone-700",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-100",
+    color: "$tone-950",
+  },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+  },
+  _dark: {
+    color: "$tone-300",
+    _hover: {
+      backgroundColor: "$tone-800",
+      color: "$white",
+    },
+  },
+});
+
+const activeNavLinkClass = css.class({
+  backgroundColor: "$accent-50",
+  color: "$accent-700",
+  _dark: {
+    backgroundColor: "$accent-950",
+    color: "$accent-300",
+  },
+});
+
+const primaryNavLinkClass = css.class({
+  display: "inline-flex",
+  whiteSpace: "nowrap",
+});
+
+const secondaryNavLinkClass = css.class({
+  display: "none",
+  whiteSpace: "nowrap",
+  md: {
+    display: "inline-flex",
+  },
+});
+
+const notificationsNavLinkClass = css.class({
+  position: "relative",
+  display: "none",
+  alignItems: "center",
+  gap: 1,
+  whiteSpace: "nowrap",
+  md: {
+    display: "inline-flex",
+  },
+});
+
+const menuItemLabelClass = css.class({
+  flex: "1 1 0%",
+});
+
+const headerClass = css.class({
+  position: "sticky",
+  top: 0,
+  zIndex: "10",
+  borderBottomWidth: "1px",
+  borderBottomStyle: "solid",
+  borderBottomColor: "$tone-200",
+  backgroundColor: "$white/95",
+  backdropFilter: "blur(8px)",
+  _dark: {
+    borderBottomColor: "$tone-800",
+    backgroundColor: "$tone-950/95",
+  },
+});
+
+const navBarClass = css.class({
+  minHeight: 14,
+  flexWrap: "wrap",
+  paddingInline: 3,
+});
+
+const nowrapClass = css.class({
+  whiteSpace: "nowrap",
+});
+
+const mainClass = css.class({
+  minHeight: "calc(100dvh - 4rem)",
+});
+
+const suspendedNoticeWrapperClass = css.class({
+  marginInline: "auto",
+  maxWidth: "7xl",
+  paddingInline: 3,
+  paddingTop: 3,
+});
 
 /**
  * Header inbox link with an unread badge. Polls lightly only while the
@@ -132,8 +229,16 @@ function NotificationsLink() {
 
   return (
     <Link
-      activeProps={{ className: ACTIVE_NAV_LINK_CLASS }}
-      className={`${NAV_LINK_CLASS} relative inline-flex items-center gap-1 whitespace-nowrap`}
+      activeProps={{
+        className: cx(
+          navLinkClass,
+          notificationsNavLinkClass,
+          activeNavLinkClass,
+        ),
+      }}
+      inactiveProps={{
+        className: cx(navLinkClass, notificationsNavLinkClass),
+      }}
       to="/notifications"
     >
       Inbox
@@ -167,7 +272,7 @@ function ThemeMenuItems() {
           value={`theme-${value}`}
         >
           {icon}
-          <span className="flex-1">{label}</span>
+          <span className={menuItemLabelClass}>{label}</span>
           <ClientOnly>
             {theme === value && <LuCheck aria-hidden="true" />}
           </ClientOnly>
@@ -212,55 +317,81 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <body>
           <Provider>
             <SkipToContentLink />
-            <header className="border-tone-200 dark:border-tone-800 dark:bg-tone-950/95 sticky top-0 z-10 border-b bg-white/95 backdrop-blur">
+            <header className={headerClass}>
               <nav aria-label="Main">
-                <Center
-                  className="min-h-14 flex-wrap px-3 [&>a]:hidden md:[&>a]:inline-flex [&>a:first-child]:inline-flex"
-                  gap={1}
-                  py={2}
-                >
+                <Center className={navBarClass} gap={1} py={2}>
                   <Link
                     activeOptions={{ exact: true }}
                     activeProps={{
-                      className: ACTIVE_NAV_LINK_CLASS,
+                      className: cx(
+                        navLinkClass,
+                        primaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
                     }}
-                    className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                    inactiveProps={{
+                      className: cx(navLinkClass, primaryNavLinkClass),
+                    }}
                     to="/"
                   >
                     Home
                   </Link>{" "}
                   <Link
                     activeProps={{
-                      className: ACTIVE_NAV_LINK_CLASS,
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
                     }}
-                    className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/posts"
                   >
                     Posts
                   </Link>{" "}
                   <Link
                     activeProps={{
-                      className: ACTIVE_NAV_LINK_CLASS,
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
                     }}
-                    className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/random"
                   >
                     Random post
                   </Link>{" "}
                   <Link
                     activeProps={{
-                      className: ACTIVE_NAV_LINK_CLASS,
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
                     }}
-                    className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/users"
                   >
                     Users
                   </Link>{" "}
                   <Link
                     activeProps={{
-                      className: ACTIVE_NAV_LINK_CLASS,
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
                     }}
-                    className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/playlists"
                   >
                     Playlists
@@ -268,10 +399,16 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                   {ctx.user && (
                     <Link
                       activeProps={{
-                        className: ACTIVE_NAV_LINK_CLASS,
+                        className: cx(
+                          navLinkClass,
+                          secondaryNavLinkClass,
+                          activeNavLinkClass,
+                        ),
+                      }}
+                      inactiveProps={{
+                        className: cx(navLinkClass, secondaryNavLinkClass),
                       }}
                       to="/account/playlists"
-                      className={`${NAV_LINK_CLASS} whitespace-nowrap`}
                     >
                       My Playlists
                     </Link>
@@ -280,10 +417,16 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                   {ctx.user && isStaff && (
                     <Link
                       activeProps={{
-                        className: ACTIVE_NAV_LINK_CLASS,
+                        className: cx(
+                          navLinkClass,
+                          secondaryNavLinkClass,
+                          activeNavLinkClass,
+                        ),
+                      }}
+                      inactiveProps={{
+                        className: cx(navLinkClass, secondaryNavLinkClass),
                       }}
                       to="/admin"
-                      className={`${NAV_LINK_CLASS} whitespace-nowrap`}
                     >
                       Admin
                     </Link>
@@ -291,9 +434,15 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                   {showUploadLink && (
                     <Link
                       activeProps={{
-                        className: ACTIVE_NAV_LINK_CLASS,
+                        className: cx(
+                          navLinkClass,
+                          secondaryNavLinkClass,
+                          activeNavLinkClass,
+                        ),
                       }}
-                      className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                      inactiveProps={{
+                        className: cx(navLinkClass, secondaryNavLinkClass),
+                      }}
                       to="/upload"
                     >
                       Upload
@@ -301,30 +450,60 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                   )}{" "}
                   <Link
                     activeProps={{
-                      className: ACTIVE_NAV_LINK_CLASS,
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
                     }}
-                    className={`${NAV_LINK_CLASS} whitespace-nowrap`}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/convert"
                   >
                     Convert video
                   </Link>{" "}
                   <Link
-                    activeProps={{ className: ACTIVE_NAV_LINK_CLASS }}
-                    className={`${NAV_LINK_CLASS} hidden whitespace-nowrap md:inline`}
+                    activeProps={{
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
+                    }}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/news"
                   >
                     News
                   </Link>{" "}
                   <Link
-                    activeProps={{ className: ACTIVE_NAV_LINK_CLASS }}
-                    className={`${NAV_LINK_CLASS} hidden whitespace-nowrap md:inline`}
+                    activeProps={{
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
+                    }}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/wiki"
                   >
                     Wiki
                   </Link>{" "}
                   <Link
-                    activeProps={{ className: ACTIVE_NAV_LINK_CLASS }}
-                    className={`${NAV_LINK_CLASS} hidden whitespace-nowrap md:inline`}
+                    activeProps={{
+                      className: cx(
+                        navLinkClass,
+                        secondaryNavLinkClass,
+                        activeNavLinkClass,
+                      ),
+                    }}
+                    inactiveProps={{
+                      className: cx(navLinkClass, secondaryNavLinkClass),
+                    }}
                     to="/help"
                   >
                     Help
@@ -336,7 +515,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                           <Button
                             size="xs"
                             variant="ghost"
-                            className="whitespace-nowrap"
+                            className={nowrapClass}
                           >
                             Dev Tools
                           </Button>
@@ -374,8 +553,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                     {ctx.user ? (
                       <>
                         <Link
-                          activeProps={{ className: ACTIVE_NAV_LINK_CLASS }}
-                          className={NAV_LINK_CLASS}
+                          activeProps={{
+                            className: cx(navLinkClass, activeNavLinkClass),
+                          }}
+                          inactiveProps={{ className: navLinkClass }}
                           to="/account"
                         >
                           Account
@@ -387,14 +568,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                     ) : (
                       <>
                         <Link
-                          className={NAV_LINK_CLASS}
+                          className={navLinkClass}
                           search={redirectSearch}
                           to="/login"
                         >
                           Login
                         </Link>{" "}
                         <Link
-                          className={NAV_LINK_CLASS}
+                          className={navLinkClass}
                           search={redirectSearch}
                           to="/signup"
                         >
@@ -517,12 +698,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                 </Center>
               </nav>
             </header>
-            <main
-              className="min-h-[calc(100dvh-4rem)]"
-              id="main-content"
-              tabIndex={-1}
-            >
-              <div className="mx-auto max-w-7xl px-3 pt-3">
+            <main className={mainClass} id="main-content" tabIndex={-1}>
+              <div className={suspendedNoticeWrapperClass}>
                 <SuspendedAccountNotice />
               </div>
               {children}
@@ -530,7 +707,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <div
               aria-atomic="true"
               aria-live="polite"
-              className="sr-only"
+              className={srOnlyClass}
               id="route-announcer"
             />
             <ClientOnly fallback={null}>

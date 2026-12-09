@@ -15,7 +15,6 @@ import {
   TABS_TRIGGER_BASE,
   TABS_TRIGGER_SELECTED,
 } from "src/components/ui/tabs";
-import { cn } from "src/components/ui/ui-utils";
 import { ContributorProfile } from "src/components/users/ContributorProfile";
 import { UserErrorComponent } from "src/components/users/UserError";
 import { usePostsInfiniteScroll } from "src/lib/posts/posts.hooks";
@@ -25,6 +24,7 @@ import {
   contributorProfileQueryOptions,
   userPostsInfiniteQueryOptions,
 } from "src/lib/users/users.query-options";
+import { cx } from "src/styles/cx";
 import { seo } from "src/utils/seo";
 
 export const Route = createFileRoute("/users/$id")({
@@ -118,9 +118,11 @@ function UserLayoutComponent() {
             <Link
               activeOptions={{ exact: true }}
               activeProps={{
-                className: cn(TABS_TRIGGER_BASE, TABS_TRIGGER_SELECTED),
+                className: cx(TABS_TRIGGER_BASE, TABS_TRIGGER_SELECTED),
               }}
-              className={TABS_TRIGGER_BASE}
+              inactiveProps={{
+                className: TABS_TRIGGER_BASE,
+              }}
               params={{ id }}
               resetScroll={false}
               to="/users/$id"
@@ -129,9 +131,11 @@ function UserLayoutComponent() {
             </Link>
             <Link
               activeProps={{
-                className: cn(TABS_TRIGGER_BASE, TABS_TRIGGER_SELECTED),
+                className: cx(TABS_TRIGGER_BASE, TABS_TRIGGER_SELECTED),
               }}
-              className={TABS_TRIGGER_BASE}
+              inactiveProps={{
+                className: TABS_TRIGGER_BASE,
+              }}
               params={{ id }}
               resetScroll={false}
               to="/users/$id/playlists"

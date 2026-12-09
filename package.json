@@ -80,7 +80,6 @@
     "@xstate/react": "^7.0.0-beta.1",
     "better-auth": "1.7.30",
     "check-password-strength": "3.0.0",
-    "cn": "^0.5.2",
     "drizzle-orm": "1.0.0-rc.6",
     "effect": "4.2.1",
     "kysely": "^0.29.9",
@@ -96,7 +95,8 @@
     "react-qr-code": "^2.2.0",
     "sanitize-html": "^2.18.2",
     "xstate": "^6.0.0-beta.12",
-    "yet-another-react-lightbox": "^3.33.1"
+    "yet-another-react-lightbox": "^3.33.1",
+    "yumcss": "^0.0.0"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
@@ -111,8 +111,6 @@
     "@electric-sql/pglite": "^0.6.3",
     "@oxlint/plugins": "1.97.0",
     "@playwright/test": "^1.65.2",
-    "@shadcn/lint": "^0.2.5",
-    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/eslint-plugin-query": "^5.108.7",
     "@tanstack/eslint-plugin-router": "^1.163.0",
@@ -131,6 +129,7 @@
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/ui": "5.1.2",
+    "@yumcss/lint-plugin": "^0.0.0",
     "alchemy": "2.0.0-beta.88",
     "dotenv": "^18.0.10",
     "drizzle-kit": "1.0.0-rc.6",
@@ -143,7 +142,6 @@
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "playwright": "1.65.2",
-    "tailwindcss": "^4.3.5",
     "tsrs": "7.1.0-rc.2",
     "typescript": "^7.0.2",
     "varlock": "^1.26.0",

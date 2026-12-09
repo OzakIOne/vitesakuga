@@ -13,7 +13,49 @@ import { useLogin, useSocialLogin } from "src/lib/auth/auth.hooks";
 import type { LoginInput } from "src/lib/auth/auth.hooks";
 import { useTurnstile } from "src/lib/auth/useTurnstile";
 import { envClient } from "src/lib/env/client";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const authPageClass = css.class({
+  display: "flex",
+  minHeight: "calc(100dvh - 8rem)",
+  width: "100%",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 4,
+});
+
+const authFormClass = css.class({
+  width: 80,
+  maxWidth: "100%",
+});
+
+const authHeadingClass = css.class({
+  marginBottom: 6,
+});
+
+const authBodyClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+});
+
+const authFieldsClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 5,
+});
+
+const hiddenClass = css.class({
+  display: "none",
+});
+
+const socialGridClass = css.class({
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: 4,
+});
 
 export const Route = createFileRoute("/(auth)/login")({
   component: LoginForm,
@@ -86,13 +128,13 @@ function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] w-full flex-col items-center justify-center p-4">
-      <form className="w-80 max-w-full" onSubmit={handleSubmit}>
-        <Heading as="h1" className="mb-6" size="xl">
+    <div className={authPageClass}>
+      <form className={authFormClass} onSubmit={handleSubmit}>
+        <Heading as="h1" className={authHeadingClass} size="xl">
           Sign In
         </Heading>
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-5">
+        <div className={authBodyClass}>
+          <div className={authFieldsClass}>
             <Field.Root id="email" required>
               <Field.Label>
                 Email <Field.RequiredIndicator />
@@ -127,7 +169,7 @@ function LoginForm() {
             />
 
             {/* Invisible Turnstile widget mount point (no-op without sitekey). */}
-            <div className="hidden" ref={containerRef} />
+            <div className={hiddenClass} ref={containerRef} />
           </div>
           {serverError && (
             <Alert.Root ref={errorRef} status="error" tabIndex={-1}>
@@ -140,7 +182,7 @@ function LoginForm() {
               </Alert.Content>
             </Alert.Root>
           )}
-          <div className="grid grid-cols-2 gap-4">
+          <div className={socialGridClass}>
             <Button
               disabled={socialLoading}
               onClick={() => void handleSocialLogin("github")}

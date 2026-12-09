@@ -1,27 +1,82 @@
 import * as React from "react";
+import { css } from "src/styles/css";
 
 import {
   asDivProps,
-  cn,
+  cx,
   useChakraProps,
   type ChakraStyleProps,
 } from "./ui-utils";
 
 type BoxProps = React.HTMLAttributes<HTMLDivElement> & ChakraStyleProps;
 
-function mapTemplateColumns(value: string): string {
-  const str = value;
-  if (str === "1fr") return "grid-cols-1";
-  if (str.startsWith("repeat(")) {
-    const match = str.match(/^repeat\((\d+)/);
-    if (match) return `grid-cols-${match[1]}`;
-  }
-  return `grid-cols-[${str.replaceAll(" ", "_")}]`;
+const GRID_COLS_BASE = {
+  "1": css.class({ gridTemplateColumns: "repeat(1, minmax(0, 1fr))" }),
+  "2": css.class({ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }),
+  "3": css.class({ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }),
+  "4": css.class({ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }),
+  "5": css.class({ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }),
+} satisfies Record<string, string>;
+
+const GRID_COLS_SM = {
+  "1": css.class({ sm: { gridTemplateColumns: "repeat(1, minmax(0, 1fr))" } }),
+  "2": css.class({ sm: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }),
+  "3": css.class({ sm: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } }),
+  "4": css.class({ sm: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" } }),
+  "5": css.class({ sm: { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" } }),
+} satisfies Record<string, string>;
+
+const GRID_COLS_MD = {
+  "1": css.class({ md: { gridTemplateColumns: "repeat(1, minmax(0, 1fr))" } }),
+  "2": css.class({ md: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }),
+  "3": css.class({ md: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } }),
+  "4": css.class({ md: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" } }),
+  "5": css.class({ md: { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" } }),
+} satisfies Record<string, string>;
+
+const GRID_COLS_LG = {
+  "1": css.class({ lg: { gridTemplateColumns: "repeat(1, minmax(0, 1fr))" } }),
+  "2": css.class({ lg: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }),
+  "3": css.class({ lg: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } }),
+  "4": css.class({ lg: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" } }),
+  "5": css.class({ lg: { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" } }),
+} satisfies Record<string, string>;
+
+const GRID_COLS_XL = {
+  "1": css.class({ xl: { gridTemplateColumns: "repeat(1, minmax(0, 1fr))" } }),
+  "2": css.class({ xl: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }),
+  "3": css.class({ xl: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } }),
+  "4": css.class({ xl: { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" } }),
+  "5": css.class({ xl: { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" } }),
+} satisfies Record<string, string>;
+
+const GRID_COLS_BY_BP = {
+  base: GRID_COLS_BASE,
+  sm: GRID_COLS_SM,
+  md: GRID_COLS_MD,
+  lg: GRID_COLS_LG,
+  xl: GRID_COLS_XL,
+} satisfies Record<string, Record<string, string>>;
+
+function lookupGridCol(
+  byBp: Record<string, Record<string, string>>,
+  bp: string,
+  count: string,
+): string | undefined {
+  return byBp[bp]?.[count];
+}
+
+function parseColumnCount(value: string): string | undefined {
+  if (value === "1fr") return "1";
+  const match = value.match(/^repeat\((\d+)/);
+  if (match) return match[1];
+  if (/^\d+$/.test(value)) return value;
+  return undefined;
 }
 
 export function Box(props: BoxProps) {
   const { className, style, rest } = useChakraProps(props);
-  return <div className={cn(className)} style={style} {...asDivProps(rest)} />;
+  return <div className={cx(className)} style={style} {...asDivProps(rest)} />;
 }
 
 export function Flex(props: BoxProps) {
@@ -29,7 +84,7 @@ export function Flex(props: BoxProps) {
     ...props,
     display: "flex",
   });
-  return <div className={cn(className)} style={style} {...asDivProps(rest)} />;
+  return <div className={cx(className)} style={style} {...asDivProps(rest)} />;
 }
 
 export function Center(props: BoxProps) {
@@ -39,7 +94,7 @@ export function Center(props: BoxProps) {
     alignItems: "center",
     justifyContent: "center",
   });
-  return <div className={cn(className)} style={style} {...asDivProps(rest)} />;
+  return <div className={cx(className)} style={style} {...asDivProps(rest)} />;
 }
 
 export function Container(props: BoxProps) {
@@ -51,7 +106,7 @@ export function Container(props: BoxProps) {
     px: "4",
     w: "full",
   });
-  return <div className={cn(className)} style={style} {...asDivProps(rest)} />;
+  return <div className={cx(className)} style={style} {...asDivProps(rest)} />;
 }
 
 type StackProps = BoxProps;
@@ -73,7 +128,7 @@ export function Stack({
     gap,
     justifyContent: justify,
   });
-  return <div className={cn(className)} style={style} {...asDivProps(rest)} />;
+  return <div className={cx(className)} style={style} {...asDivProps(rest)} />;
 }
 
 export function HStack({ gap = 2, align = "center", ...props }: StackProps) {
@@ -92,6 +147,26 @@ function isResponsiveColumns(
   return typeof value === "object" && value !== null;
 }
 
+function mapResponsiveGridColumns(value: ResponsiveColumns | undefined) {
+  if (value === undefined) {
+    return { className: "", inlineTemplateColumns: undefined };
+  }
+  if (isResponsiveColumns(value)) {
+    const classes: string[] = [];
+    for (const [bp, v] of Object.entries(value)) {
+      const count = parseColumnCount(String(v));
+      const hit = count ? lookupGridCol(GRID_COLS_BY_BP, bp, count) : undefined;
+      if (hit) classes.push(hit);
+    }
+    return { className: cx(classes), inlineTemplateColumns: undefined };
+  }
+  const str = String(value);
+  const count = parseColumnCount(str);
+  const hit = count ? lookupGridCol(GRID_COLS_BY_BP, "base", count) : undefined;
+  if (hit) return { className: hit, inlineTemplateColumns: undefined };
+  return { className: "", inlineTemplateColumns: str };
+}
+
 export function Grid(
   props: BoxProps & { templateColumns?: ResponsiveColumns },
 ) {
@@ -100,14 +175,14 @@ export function Grid(
     ...restProps,
     display: "grid",
   });
-  const templateClasses = mapResponsiveColumns(
-    templateColumns,
-    mapTemplateColumns,
-  );
+  const mapped = mapResponsiveGridColumns(templateColumns);
+  const mergedStyle = mapped.inlineTemplateColumns
+    ? { gridTemplateColumns: mapped.inlineTemplateColumns, ...style }
+    : style;
   return (
     <div
-      className={cn(templateClasses, className)}
-      style={style}
+      className={cx(mapped.className, className)}
+      style={mergedStyle}
       {...asDivProps(rest)}
     />
   );
@@ -121,44 +196,21 @@ export function SimpleGrid({
   columns,
   ...props
 }: BoxProps & { columns?: ResponsiveColumns }) {
-  const columnClasses = mapResponsiveColumns(columns, (v) => {
-    const n = String(v);
-    if (n.includes(" ")) {
-      return n
-        .split(" ")
-        .map((part) => mapTemplateColumns(part))
-        .join(" ");
-    }
-    return `grid-cols-${n}`;
-  });
+  const mapped = mapResponsiveGridColumns(columns);
   const { className, style, rest } = useChakraProps({
     ...props,
     display: "grid",
   });
+  const mergedStyle = mapped.inlineTemplateColumns
+    ? { gridTemplateColumns: mapped.inlineTemplateColumns, ...style }
+    : style;
   return (
     <div
-      className={cn(columnClasses, className)}
-      style={style}
+      className={cx(mapped.className, className)}
+      style={mergedStyle}
       {...asDivProps(rest)}
     />
   );
-}
-
-function mapResponsiveColumns(
-  value: ResponsiveColumns | undefined,
-  makeClass: (v: string) => string,
-): string {
-  if (isResponsiveColumns(value)) {
-    const classes: string[] = [];
-    for (const [bp, v] of Object.entries(value)) {
-      const mapped = makeClass(String(v));
-      if (bp === "base") classes.push(mapped);
-      else classes.push(`${bp}:${mapped}`);
-    }
-    return cn(classes);
-  }
-  if (value === undefined) return "";
-  return makeClass(String(value));
 }
 
 export function Wrap(props: BoxProps) {
@@ -168,7 +220,7 @@ export function Wrap(props: BoxProps) {
     flexWrap: "wrap",
     gap: 2,
   });
-  return <div className={cn(className)} style={style} {...asDivProps(rest)} />;
+  return <div className={cx(className)} style={style} {...asDivProps(rest)} />;
 }
 
 export function Group({
@@ -182,11 +234,7 @@ export function Group({
   });
   return (
     <div
-      className={cn(
-        attached &&
-          "[&>button]:first:rounded-l-md [&>button]:last:rounded-r-md [&>button:not(:first-child)]:rounded-l-none [&>button:not(:last-child)]:rounded-r-none [&>input]:first:rounded-l-md [&>input]:last:rounded-r-md [&>input:not(:first-child)]:rounded-l-none [&>input:not(:last-child)]:rounded-r-none",
-        className,
-      )}
+      className={cx(attached && "attached-group", className)}
       style={style}
       {...asDivProps(rest)}
     />

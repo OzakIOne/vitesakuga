@@ -19,6 +19,7 @@ import {
 import { HomeEvents, HomeMessage } from "src/features/effect-ui/home-messages";
 import { HomeRoute } from "src/features/effect-ui/routes";
 import { MAX_SEARCH_QUERY_LENGTH } from "src/lib/search/search-limits";
+import { css } from "src/styles/css";
 
 export { HomeEvents, HomeMessage } from "src/features/effect-ui/home-messages";
 export type {
@@ -65,8 +66,408 @@ const HomeDef = Html.component({
   },
 });
 
-const secondaryButtonClass =
-  "cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800";
+const secondaryButtonClass = css.class({
+  cursor: "pointer",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  paddingInline: 3,
+  paddingBlock: 1.5,
+  fontSize: "sm",
+  fontWeight: "medium",
+  color: "$tone-700",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-50",
+  },
+  _active: {
+    transform: "scale(0.98)",
+  },
+  _dark: {
+    borderColor: "$tone-700",
+    color: "$tone-200",
+    _hover: {
+      backgroundColor: "$tone-800",
+    },
+  },
+});
+
+const statusBoxClass = css.class({
+  borderRadius: "md",
+  backgroundColor: "$tone-50",
+  padding: 4,
+  _dark: {
+    backgroundColor: "$tone-900",
+  },
+});
+
+const statusTitleClass = css.class({
+  fontWeight: "semibold",
+  color: "$tone-900",
+  _dark: {
+    color: "$tone-100",
+  },
+});
+
+const statusDescriptionClass = css.class({
+  marginTop: 1,
+  fontSize: "sm",
+  color: "$tone-600",
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const mutedTextClass = css.class({
+  fontSize: "sm",
+  color: "$tone-600",
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const popularTagsListClass = css.class({
+  display: "flex",
+  listStyleType: "none",
+  flexWrap: "wrap",
+  gap: 2,
+  padding: 0,
+});
+
+const popularTagPillClass = css.class({
+  cursor: "pointer",
+  borderRadius: "full",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 3,
+  paddingBlock: 1,
+  fontSize: "sm",
+  color: "$tone-700",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-50",
+  },
+  _active: {
+    transform: "scale(0.98)",
+  },
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-900",
+    color: "$tone-200",
+    _hover: {
+      backgroundColor: "$tone-800",
+    },
+  },
+});
+
+const savedSearchErrorClass = css.class({
+  marginBottom: 2,
+  fontSize: "sm",
+  color: "$danger-600",
+});
+
+const savedSearchesListClass = css.class({
+  display: "flex",
+  listStyleType: "none",
+  flexDirection: "column",
+  gap: 2,
+  padding: 0,
+});
+
+const savedSearchRowClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 2,
+});
+
+const deleteButtonClass = css.class({
+  cursor: "pointer",
+  borderRadius: "md",
+  paddingInline: 2,
+  paddingBlock: 1,
+  fontSize: "sm",
+  color: "$danger-600",
+  _hover: {
+    backgroundColor: "$danger-50",
+  },
+});
+
+const actionsRowClass = css.class({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 2,
+});
+
+const dialogStackClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 3,
+  padding: 4,
+});
+
+const dialogHeadingClass = css.class({
+  fontSize: "lg",
+  fontWeight: "semibold",
+});
+
+const dialogInputClass = css.class({
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  paddingInline: 3,
+  paddingBlock: 2,
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-950",
+  },
+});
+
+const errorTextClass = css.class({
+  fontSize: "sm",
+  color: "$danger-600",
+});
+
+const dialogFooterClass = css.class({
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 2,
+});
+
+const dialogSubmitButtonClass = css.class({
+  cursor: "pointer",
+  borderRadius: "md",
+  backgroundColor: "$tone-900",
+  paddingInline: 3,
+  paddingBlock: 1.5,
+  fontSize: "sm",
+  fontWeight: "semibold",
+  color: "$white",
+  _disabled: {
+    opacity: 0.5,
+  },
+  _dark: {
+    backgroundColor: "$white",
+    color: "$tone-900",
+  },
+});
+
+const dialogCloseRowClass = css.class({
+  display: "flex",
+  justifyContent: "flex-end",
+});
+
+const tagFilterSectionClass = css.class({
+  marginTop: 4,
+  width: "full",
+  maxWidth: "xl",
+});
+
+const sectionHeadingClass = css.class({
+  marginBottom: 3,
+  fontSize: "sm",
+  fontWeight: "semibold",
+  color: "$tone-700",
+  _dark: {
+    color: "$tone-300",
+  },
+});
+
+const comboboxRootClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+});
+
+const comboboxChipsClass = css.class({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 1,
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  padding: 1,
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-950",
+  },
+});
+
+const comboboxChipClass = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 1,
+  borderRadius: "sm",
+  backgroundColor: "$tone-100",
+  paddingInline: 2,
+  paddingBlock: 0.5,
+  fontSize: "sm",
+  _dark: {
+    backgroundColor: "$tone-800",
+  },
+});
+
+const comboboxChipRemoveClass = css.class({
+  cursor: "pointer",
+  color: "$tone-500",
+});
+
+const comboboxInputClass = css.class({
+  minWidth: "10rem",
+  flex: "1 1 0%",
+  backgroundColor: "transparent",
+  paddingInline: 1,
+  paddingBlock: 0.5,
+  fontSize: "sm",
+  outlineStyle: "none",
+});
+
+const comboboxPopupClass = css.class({
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  padding: 1,
+  boxShadow: "sm",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-900",
+  },
+});
+
+const comboboxEmptyClass = css.class({
+  paddingInline: 2,
+  paddingBlock: 1,
+  fontSize: "sm",
+  color: "$tone-500",
+});
+
+const comboboxItemClass = css.class({
+  cursor: "pointer",
+  borderRadius: "sm",
+  paddingInline: 2,
+  paddingBlock: 1,
+  textAlign: "left",
+  fontSize: "sm",
+  _hover: {
+    backgroundColor: "$tone-100",
+  },
+  _dark: {
+    _hover: {
+      backgroundColor: "$tone-800",
+    },
+  },
+});
+
+const homeContainerClass = css.class({
+  marginInline: "auto",
+  display: "flex",
+  minHeight: "calc(100vh - 4rem)",
+  width: "full",
+  flexDirection: "column",
+  alignItems: "center",
+  paddingInline: 4,
+  paddingTop: 16,
+  md: {
+    paddingTop: 24,
+  },
+});
+
+const homeHeadingClass = css.class({
+  marginBottom: 6,
+  textAlign: "center",
+  fontSize: "4xl",
+  fontWeight: "bold",
+  letterSpacing: "tight",
+  color: "$tone-900",
+  _dark: {
+    color: "$tone-100",
+  },
+  md: {
+    fontSize: "5xl",
+  },
+});
+
+const searchFormClass = css.class({
+  display: "flex",
+  width: "full",
+  maxWidth: "xl",
+  alignItems: "flex-end",
+  gap: 2,
+});
+
+const searchInputClass = css.class({
+  width: "full",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontSize: "base",
+  color: "$tone-900",
+  _placeholder: {
+    color: "$tone-500",
+  },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineOffset: "2px",
+    outlineColor: "$accent-600",
+  },
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-950",
+    color: "$tone-100",
+  },
+});
+
+const searchSubmitButtonClass = css.class({
+  cursor: "pointer",
+  borderRadius: "md",
+  backgroundColor: "$tone-900",
+  paddingInline: 4,
+  paddingBlock: 2,
+  fontSize: "sm",
+  fontWeight: "semibold",
+  color: "$white",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-700",
+  },
+  _active: {
+    transform: "scale(0.98)",
+  },
+  _dark: {
+    backgroundColor: "$white",
+    color: "$tone-900",
+    _hover: {
+      backgroundColor: "$tone-200",
+    },
+  },
+});
+
+const saveActionsContainerClass = css.class({
+  marginTop: 3,
+  width: "full",
+  maxWidth: "xl",
+});
+
+const popularTagsSectionClass = css.class({
+  marginTop: 4,
+  width: "full",
+  maxWidth: "md",
+});
 
 const popularTagsView = (
   h: Html.H<HomeMessageType>,
@@ -78,36 +479,26 @@ const popularTagsView = (
   AsyncResult.match(result, {
     onFailure: () =>
       h.div
-        .class("rounded-md bg-gray-50 p-4 dark:bg-gray-900")
+        .class(statusBoxClass)
         .children(
-          h.p
-            .class("font-semibold text-gray-900 dark:text-gray-100")
-            .children("Tags are unavailable"),
-          h.p
-            .class("mt-1 text-sm text-gray-600 dark:text-gray-400")
-            .children("Try reloading the page."),
+          h.p.class(statusTitleClass).children("Tags are unavailable"),
+          h.p.class(statusDescriptionClass).children("Try reloading the page."),
         ),
     onInitial: () =>
       h.div
-        .class("rounded-md bg-gray-50 p-4 dark:bg-gray-900")
-        .children(
-          h.p
-            .class("text-sm text-gray-600 dark:text-gray-400")
-            .children("Loading tags…"),
-        ),
+        .class(statusBoxClass)
+        .children(h.p.class(mutedTextClass).children("Loading tags…")),
     onSuccess: ({ value: popularTags }) =>
       popularTags.length === 0
         ? h.div
-            .class("rounded-md bg-gray-50 p-4 dark:bg-gray-900")
+            .class(statusBoxClass)
             .children(
+              h.p.class(statusTitleClass).children("No tags found"),
               h.p
-                .class("font-semibold text-gray-900 dark:text-gray-100")
-                .children("No tags found"),
-              h.p
-                .class("mt-1 text-sm text-gray-600 dark:text-gray-400")
+                .class(statusDescriptionClass)
                 .children("Tags will appear as posts are added."),
             )
-        : h.ul.class("flex list-none flex-wrap gap-2 p-0").children(
+        : h.ul.class(popularTagsListClass).children(
             popularTags.map((tag) =>
               h.li.key(String(tag.id)).children(
                 h.a
@@ -115,9 +506,7 @@ const popularTagsView = (
                   .on("click", HomeMessage.ClickedTag({ name: tag.name }), {
                     preventDefault: true,
                   })
-                  .class(
-                    "cursor-pointer rounded-full border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 active:scale-[0.98] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800",
-                  )
+                  .class(popularTagPillClass)
                   .children(`${tag.name} (${tag.postCount})`),
               ),
             ),
@@ -131,29 +520,20 @@ const savedSearchesList = (
 ) =>
   h.div.children(
     error !== null &&
-      h.p
-        .attr("role", "alert")
-        .class("mb-2 text-sm text-red-600")
-        .children(error),
+      h.p.attr("role", "alert").class(savedSearchErrorClass).children(error),
     AsyncResult.match(result, {
       onFailure: () =>
-        h.p
-          .class("text-sm text-gray-600 dark:text-gray-400")
-          .children("Saved searches are unavailable."),
+        h.p.class(mutedTextClass).children("Saved searches are unavailable."),
       onInitial: () =>
-        h.p
-          .class("text-sm text-gray-600 dark:text-gray-400")
-          .children("Loading saved searches…"),
+        h.p.class(mutedTextClass).children("Loading saved searches…"),
       onSuccess: ({ value: savedSearches }) =>
         savedSearches.length === 0
-          ? h.p
-              .class("text-sm text-gray-600 dark:text-gray-400")
-              .children("No saved searches yet.")
-          : h.ul.class("flex list-none flex-col gap-2 p-0").children(
+          ? h.p.class(mutedTextClass).children("No saved searches yet.")
+          : h.ul.class(savedSearchesListClass).children(
               savedSearches.map((savedSearch) =>
                 h.li
                   .key(String(savedSearch.id))
-                  .class("flex items-center justify-between gap-2")
+                  .class(savedSearchRowClass)
                   .children(
                     h.button
                       .attr("type", "button")
@@ -173,9 +553,7 @@ const savedSearchesList = (
                     h.button
                       .attr("type", "button")
                       .attr("aria-label", `Delete ${savedSearch.name}`)
-                      .class(
-                        "cursor-pointer rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-50",
-                      )
+                      .class(deleteButtonClass)
                       .on(
                         "click",
                         HomeMessage.ClickedDeleteSavedSearch({
@@ -205,7 +583,7 @@ const saveSearchActions = (
             .attr("href", "/login")
             .class(secondaryButtonClass)
             .children("Log in to save")
-        : h.div.class("flex flex-wrap items-center gap-2").children(
+        : h.div.class(actionsRowClass).children(
             Button(h, {
               props: { type: "button" },
               onPress: HomeMessage.OpenedSavedSearches(),
@@ -237,10 +615,10 @@ const saveSearchDialog = (
     .on("cancel", HomeMessage.ClosedSaveSearch())
     .children(
       h.form
-        .class("flex flex-col gap-3 p-4")
+        .class(dialogStackClass)
         .on("submit", HomeMessage.SubmittedSaveSearch())
         .children(
-          h.h2.class("text-lg font-semibold").children("Save this search"),
+          h.h2.class(dialogHeadingClass).children("Save this search"),
           Input(h, {
             props: { value: model.saveName },
             onUpdate: ({ value }) =>
@@ -248,15 +626,13 @@ const saveSearchDialog = (
           })
             .attr("aria-label", "Saved search name")
             .attr("placeholder", "My favorite action scenes")
-            .class(
-              "rounded-md border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-950",
-            ),
+            .class(dialogInputClass),
           model.saveError !== null &&
             h.p
               .attr("role", "alert")
-              .class("text-sm text-red-600")
+              .class(errorTextClass)
               .children(model.saveError),
-          h.div.class("flex justify-end gap-2").children(
+          h.div.class(dialogFooterClass).children(
             Button(h, {
               props: { type: "button" },
               onPress: HomeMessage.ClosedSaveSearch(),
@@ -264,9 +640,7 @@ const saveSearchDialog = (
               .class(secondaryButtonClass)
               .children("Cancel"),
             Button(h, { props: { type: "submit" } })
-              .class(
-                "cursor-pointer rounded-md bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-gray-900",
-              )
+              .class(dialogSubmitButtonClass)
               .children(model.savePending ? "Saving…" : "Save"),
           ),
         ),
@@ -285,10 +659,10 @@ const savedSearchesDialog = (
     .modal(model.savedDialogOpen)
     .on("cancel", HomeMessage.ClosedSavedSearches())
     .children(
-      h.div.class("flex flex-col gap-3 p-4").children(
-        h.h2.class("text-lg font-semibold").children("Saved searches"),
+      h.div.class(dialogStackClass).children(
+        h.h2.class(dialogHeadingClass).children("Saved searches"),
         savedSearchesList(h, result, model.savedSearchError),
-        h.div.class("flex justify-end").children(
+        h.div.class(dialogCloseRowClass).children(
           Button(h, {
             props: { type: "button" },
             onPress: HomeMessage.ClosedSavedSearches(),
@@ -319,10 +693,8 @@ const tagFilterView = (
     return Schema.is(tagListSchema)(value) ? [...value] : [value];
   };
 
-  return h.section.class("mt-4 w-full max-w-xl").children(
-    h.h2
-      .class("mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300")
-      .children("Filter by Tags"),
+  return h.section.class(tagFilterSectionClass).children(
+    h.h2.class(sectionHeadingClass).children("Filter by Tags"),
     Combobox(h, {
       props: {
         filter: "contains",
@@ -346,68 +718,50 @@ const tagFilterView = (
         Settled: () => undefined,
       },
       view: (combobox) =>
-        h.div.class("flex flex-col gap-2").children(
-          combobox
-            .chips(
-              h.div.class(
-                "flex flex-wrap items-center gap-1 rounded-md border border-gray-300 bg-white p-1 dark:border-gray-700 dark:bg-gray-950",
-              ),
-            )
-            .children(
-              ...combobox.selectedItems.map(({ label, value }) =>
-                combobox
-                  .chip({
-                    element: h.div.class(
-                      "inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-sm dark:bg-gray-800",
-                    ),
-                    value,
-                  })
-                  .children(
-                    label,
-                    combobox
-                      .chipRemove({
-                        element: h.button
-                          .attr("type", "button")
-                          .attr("aria-label", `Remove ${label}`)
-                          .class("cursor-pointer text-gray-500"),
-                        value,
-                      })
-                      .children("×"),
-                  ),
-              ),
-              combobox.input(
-                h.input
-                  .attr("aria-label", "Filter by tags")
-                  .attr("placeholder", "Select tags to filter…")
-                  .class(
-                    "min-w-40 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none",
-                  ),
+        h.div.class(comboboxRootClass).children(
+          combobox.chips(h.div.class(comboboxChipsClass)).children(
+            ...combobox.selectedItems.map(({ label, value }) =>
+              combobox
+                .chip({
+                  element: h.div.class(comboboxChipClass),
+                  value,
+                })
+                .children(
+                  label,
+                  combobox
+                    .chipRemove({
+                      element: h.button
+                        .attr("type", "button")
+                        .attr("aria-label", `Remove ${label}`)
+                        .class(comboboxChipRemoveClass),
+                      value,
+                    })
+                    .children("×"),
+                ),
+            ),
+            combobox.input(
+              h.input
+                .attr("aria-label", "Filter by tags")
+                .attr("placeholder", "Select tags to filter…")
+                .class(comboboxInputClass),
+            ),
+          ),
+          model.tagPickerOpen &&
+            combobox.popup(h.div.class(comboboxPopupClass)).children(
+              combobox
+                .empty(h.div.class(comboboxEmptyClass))
+                .children("No tags found"),
+              combobox.list(h.div).children(
+                ...combobox.items.map(({ label, value }) =>
+                  combobox
+                    .item({
+                      element: h.div.class(comboboxItemClass),
+                      value,
+                    })
+                    .children(label),
+                ),
               ),
             ),
-          model.tagPickerOpen &&
-            combobox
-              .popup(
-                h.div.class(
-                  "rounded-md border border-gray-300 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-900",
-                ),
-              )
-              .children(
-                combobox
-                  .empty(h.div.class("px-2 py-1 text-sm text-gray-500"))
-                  .children("No tags found"),
-                combobox.list(h.div).children(
-                  ...combobox.items.map(({ label, value }) =>
-                    combobox
-                      .item({
-                        element: h.div.class(
-                          "cursor-pointer rounded px-2 py-1 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800",
-                        ),
-                        value,
-                      })
-                      .children(label),
-                  ),
-                ),
-              ),
         ),
     }),
   );
@@ -424,61 +778,45 @@ const homeView = HomeDef.view((h, model) => {
     },
   );
 
-  return h.div
-    .class(
-      "mx-auto flex min-h-[calc(100vh-4rem)] w-full flex-col items-center px-4 pt-16 md:pt-24",
-    )
-    .children(
-      h.h1
-        .class(
-          "mb-6 text-center text-4xl font-bold tracking-tight text-gray-900 dark:text-gray-100 md:text-5xl",
-        )
-        .children("Find the moment you remember."),
-      h.form
-        .attr("aria-label", "Search posts")
-        .attr("role", "search")
-        .class("flex w-full max-w-xl items-end gap-2")
-        .on("submit", HomeMessage.SubmittedSearch())
-        .children(
-          Input(h, {
-            props: { value: model.queryDraft },
-            onUpdate: ({ value }) =>
-              HomeMessage.UpdatedSearchQuery({ query: value }),
-          })
-            .attr("id", "search-input")
-            .attr("aria-label", "Search posts")
-            .attr("type", "search")
-            .attr("placeholder", "One piece...")
-            .attr("maxlength", String(MAX_SEARCH_QUERY_LENGTH))
-            .class(
-              "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100",
-            ),
-          Button(h, {
-            props: { type: "button" },
-            onPress: HomeMessage.SubmittedSearch(),
-          })
-            .class(
-              "cursor-pointer rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-gray-700 active:scale-[0.98] dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200",
-            )
-            .children("Search"),
-        ),
-      h.div
-        .class("mt-3 w-full max-w-xl")
-        .children(saveSearchActions(h, h.queries.session)),
-      tagFilterView(h, model, allTagItems),
-      h.section
-        .class("mt-4 w-full max-w-md")
-        .children(
-          h.h2
-            .class(
-              "mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300",
-            )
-            .children("Popular Tags"),
-          popularTagsView(h, h.queries.popularTags),
-        ),
-      saveSearchDialog(h, model),
-      savedSearchesDialog(h, model, h.queries.savedSearches),
-    );
+  return h.div.class(homeContainerClass).children(
+    h.h1.class(homeHeadingClass).children("Find the moment you remember."),
+    h.form
+      .attr("aria-label", "Search posts")
+      .attr("role", "search")
+      .class(searchFormClass)
+      .on("submit", HomeMessage.SubmittedSearch())
+      .children(
+        Input(h, {
+          props: { value: model.queryDraft },
+          onUpdate: ({ value }) =>
+            HomeMessage.UpdatedSearchQuery({ query: value }),
+        })
+          .attr("id", "search-input")
+          .attr("aria-label", "Search posts")
+          .attr("type", "search")
+          .attr("placeholder", "One piece...")
+          .attr("maxlength", String(MAX_SEARCH_QUERY_LENGTH))
+          .class(searchInputClass),
+        Button(h, {
+          props: { type: "button" },
+          onPress: HomeMessage.SubmittedSearch(),
+        })
+          .class(searchSubmitButtonClass)
+          .children("Search"),
+      ),
+    h.div
+      .class(saveActionsContainerClass)
+      .children(saveSearchActions(h, h.queries.session)),
+    tagFilterView(h, model, allTagItems),
+    h.section
+      .class(popularTagsSectionClass)
+      .children(
+        h.h2.class(sectionHeadingClass).children("Popular Tags"),
+        popularTagsView(h, h.queries.popularTags),
+      ),
+    saveSearchDialog(h, model),
+    savedSearchesDialog(h, model, h.queries.savedSearches),
+  );
 });
 
 export const HomePage = HomeDef.make({

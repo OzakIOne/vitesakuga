@@ -47,7 +47,167 @@ import type {
   PlaylistPostsTableHandle,
   PlaylistPostTableRow,
 } from "src/lib/playlists/use-playlist-manager";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
 import { formatDateUtc } from "src/utils/date-format";
+
+const dragHandleClass = css.class({
+  cursor: "grab",
+  touchAction: "none",
+  borderRadius: "sm",
+  padding: 1,
+  color: "$tone-400",
+  _hover: { color: "$tone-600" },
+  _active: { cursor: "grabbing" },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/40",
+  },
+  _dark: {
+    _hover: { color: "$tone-300" },
+  },
+});
+
+const dragIconClass = css.class({
+  height: 4,
+  width: 4,
+});
+
+const thumbnailClass = css.class({
+  height: 12,
+  width: 20,
+  flexShrink: 0,
+  borderRadius: "sm",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  objectFit: "contain",
+  _dark: { borderColor: "$tone-700" },
+});
+
+const minWidthZeroClass = css.class({
+  minWidth: 0,
+});
+
+const tableRowClass = css.class({
+  position: "absolute",
+  top: "var(--row-top)",
+  left: 0,
+  display: "flex",
+  width: "full",
+  transform: "var(--row-transform)",
+  borderBottomWidth: "1px",
+  borderBottomStyle: "solid",
+  borderColor: "$tone-100",
+  backgroundColor: "$white",
+  transition: "all",
+  _hover: { backgroundColor: "$tone-50" },
+  _last: { borderBottomWidth: 0 },
+  _dark: {
+    borderColor: "$tone-800",
+    backgroundColor: "$tone-900",
+    _hover: { backgroundColor: "$tone-800/60" },
+  },
+});
+
+const tableRowDraggingClass = css.class({
+  zIndex: "10",
+  opacity: 0.6,
+  boxShadow: "lg",
+});
+
+const tableCellClass = css.class({
+  display: "flex",
+  width: "var(--cell-width)",
+  minWidth: "var(--cell-min-width)",
+  flex: "var(--cell-flex)",
+  alignItems: "center",
+  overflow: "hidden",
+  paddingInline: 3,
+  paddingBlock: 2,
+});
+
+const scrollRegionClass = css.class({
+  height: "full",
+  overflow: "auto",
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+  },
+  _dark: { borderColor: "$tone-700" },
+});
+
+const tableClass = css.class({
+  display: "grid",
+  width: "full",
+  fontSize: "sm",
+});
+
+const tableHeadClass = css.class({
+  position: "sticky",
+  top: 0,
+  zIndex: "10",
+  display: "grid",
+  backgroundColor: "$tone-50",
+  _dark: { backgroundColor: "$tone-800" },
+});
+
+const headerRowClass = css.class({
+  display: "flex",
+  width: "full",
+});
+
+const headerCellClass = css.class({
+  display: "flex",
+  width: "var(--column-width)",
+  minWidth: "var(--column-min-width)",
+  flex: "var(--column-flex)",
+  alignItems: "center",
+  overflow: "hidden",
+  borderBottomWidth: "1px",
+  borderBottomStyle: "solid",
+  borderColor: "$tone-200",
+  paddingInline: 3,
+  paddingBlock: 2.5,
+  textAlign: "left",
+  fontWeight: "medium",
+  color: "$tone-700",
+  _dark: {
+    borderColor: "$tone-700",
+    color: "$tone-200",
+  },
+});
+
+const headerLabelClass = css.class({
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+});
+
+const tableBodyClass = css.class({
+  position: "relative",
+  display: "grid",
+  height: "var(--table-height)",
+});
+
+const fetchingRowClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingBlock: 3,
+});
+
+const endOfListClass = css.class({
+  paddingBlock: 3,
+  textAlign: "center",
+});
 
 type PlaylistPostsTableProps = {
   manager: PlaylistPostsTableHandle;
@@ -99,11 +259,11 @@ function RowDragHandle() {
       {...attributes}
       {...listeners}
       aria-label={title ? `Drag to reorder ${title}` : "Drag to reorder post"}
-      className="text-tone-400 hover:text-tone-600 focus-visible:ring-accent-500/40 dark:hover:text-tone-300 cursor-grab touch-none rounded p-1 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing"
+      className={dragHandleClass}
       ref={setActivatorNodeRef}
       type="button"
     >
-      <LuGripVertical aria-hidden="true" className="h-4 w-4" />
+      <LuGripVertical aria-hidden="true" className={dragIconClass} />
     </button>
   );
 }
@@ -173,12 +333,12 @@ const columns = columnHelper.columns([
           {item.thumbnailKey && (
             <Image
               alt=""
-              className="border-tone-200 dark:border-tone-700 h-12 w-20 shrink-0 rounded border object-contain"
+              className={thumbnailClass}
               src={assetUrl(item.thumbnailKey)}
             />
           )}
           <Link
-            className="min-w-0"
+            className={minWidthZeroClass}
             params={{ postId: String(item.postId) }}
             to="/posts/$postId"
           >
@@ -214,7 +374,11 @@ const columns = columnHelper.columns([
         return <Text color="gray.400">—</Text>;
       }
       return (
-        <Link className="min-w-0" params={{ id: item.userId }} to="/users/$id">
+        <Link
+          className={minWidthZeroClass}
+          params={{ id: item.userId }}
+          to="/users/$id"
+        >
           <Text fontSize="sm" lineClamp={1}>
             {item.userName}
           </Text>
@@ -298,9 +462,7 @@ function PlaylistRow({
   return (
     <RowDragContext.Provider value={dragContext}>
       <tr
-        className={`border-tone-100 hover:bg-tone-50 dark:border-tone-800 dark:bg-tone-900 dark:hover:bg-tone-800/60 absolute [top:var(--row-top)] left-0 flex w-full [transform:var(--row-transform)] border-b bg-white transition last:border-0 ${
-          isDragging ? "z-10 opacity-60 shadow-lg" : ""
-        }`}
+        className={cx(tableRowClass, isDragging && tableRowDraggingClass)}
         data-index={virtualRow.index}
         ref={rowRef}
         style={rowStyle}
@@ -313,11 +475,7 @@ function PlaylistRow({
             "--cell-width": grow ? "auto" : `${cell.column.getSize()}px`,
           };
           return (
-            <td
-              className="flex [width:var(--cell-width)] [min-width:var(--cell-min-width)] min-w-0 [flex:var(--cell-flex)] items-center overflow-hidden px-3 py-2"
-              key={cell.id}
-              style={cellStyle}
-            >
+            <td className={tableCellClass} key={cell.id} style={cellStyle}>
               <FlexRender cell={cell} />
             </td>
           );
@@ -418,7 +576,7 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
   return (
     <section
       aria-label="Playlist posts"
-      className="border-tone-200 dark:border-tone-700 focus-visible:ring-accent-500/50 h-full overflow-auto rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+      className={scrollRegionClass}
       ref={scrollRef}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable data table must be keyboard focusable
       tabIndex={0}
@@ -428,10 +586,10 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
         onDragEnd={handleDragEnd}
         sensors={sensors}
       >
-        <table aria-label="Playlist posts" className="grid w-full text-sm">
-          <thead className="bg-tone-50 dark:bg-tone-800 sticky top-0 z-10 grid">
+        <table aria-label="Playlist posts" className={tableClass}>
+          <thead className={tableHeadClass}>
             {table.getHeaderGroups().map((group) => (
-              <tr className="flex w-full" key={group.id}>
+              <tr className={headerRowClass} key={group.id}>
                 {group.headers.map((header) => {
                   const grow = header.column.columnDef.meta?.grow ?? false;
                   const headerStyle: CSSVariableProperties = {
@@ -445,11 +603,11 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
                   };
                   return (
                     <th
-                      className="border-tone-200 text-tone-700 dark:border-tone-700 dark:text-tone-200 flex [width:var(--column-width)] [min-width:var(--column-min-width)] [flex:var(--column-flex)] items-center overflow-hidden border-b px-3 py-2.5 text-left font-medium"
+                      className={headerCellClass}
                       key={header.id}
                       style={headerStyle}
                     >
-                      <span className="min-w-0 truncate">
+                      <span className={headerLabelClass}>
                         {header.isPlaceholder ? null : (
                           <FlexRender header={header} />
                         )}
@@ -460,10 +618,7 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
               </tr>
             ))}
           </thead>
-          <tbody
-            className="relative grid h-(--table-height)"
-            style={tableStyle}
-          >
+          <tbody className={tableBodyClass} style={tableStyle}>
             <SortableContext
               items={sortableIds}
               strategy={verticalListSortingStrategy}
@@ -486,12 +641,12 @@ export function PlaylistPostsTable({ manager }: PlaylistPostsTableProps) {
         </table>
       </DndContext>
       {isFetchingNextPage && (
-        <div className="flex items-center justify-center py-3">
+        <div className={fetchingRowClass}>
           <Spinner size="sm" />
         </div>
       )}
       {!hasNextPage && tableRows.length > 0 && (
-        <div className="py-3 text-center">
+        <div className={endOfListClass}>
           <Text color="gray.500" fontSize="sm">
             End of playlist
           </Text>

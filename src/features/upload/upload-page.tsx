@@ -40,6 +40,114 @@ import {
 } from "src/lib/posts/posts.schema";
 import { usePostsFns } from "src/lib/server-fns.context";
 import { useUploadForm } from "src/lib/upload/useUploadForm";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
+
+const darkMutedTextClass = css.class({
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const darkSelectedPostBoxClass = css.class({
+  _dark: {
+    backgroundColor: "$accent-900/30",
+  },
+});
+
+const twoColGridClass = css.class({
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+});
+
+const fiveColGridClass = css.class({
+  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+});
+
+const imageGridClass = css.class({
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  md: {
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  },
+});
+
+const fieldsetClass = css.class({
+  margin: 0,
+  borderWidth: 0,
+  padding: 0,
+});
+
+const dropzoneIconClass = css.class({
+  color: "$neutral-tone-400",
+  height: 5,
+  width: 5,
+});
+
+const cameraIconClass = css.class({
+  marginRight: 2,
+});
+
+const thumbnailButtonBaseClass = css.class({
+  display: "block",
+  cursor: "pointer",
+  overflow: "hidden",
+  borderRadius: "md",
+  borderWidth: "4px",
+  borderStyle: "solid",
+  padding: 0,
+  transition: "colors",
+  transitionDuration: "200ms",
+});
+
+const thumbnailButtonSelectedClass = css.class({
+  borderColor: "$accent-500",
+});
+
+const thumbnailButtonUnselectedClass = css.class({
+  borderColor: "transparent",
+  _hover: {
+    borderColor: "$tone-300",
+  },
+  _dark: {
+    _hover: {
+      borderColor: "$tone-600",
+    },
+  },
+});
+
+const thumbnailImageClass = css.class({
+  display: "block",
+  width: "full",
+});
+
+const imagePreviewClass = css.class({
+  aspectRatio: "1 / 1",
+  width: "full",
+  objectFit: "contain",
+});
+
+const truncateClass = css.class({
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+});
+
+const darkDangerBoxClass = css.class({
+  _dark: {
+    backgroundColor: "$danger-950/30",
+  },
+});
+
+const validationErrorListClass = css.class({
+  color: "$danger-700",
+  marginTop: 1,
+  listStyleType: "disc",
+  paddingLeft: 5,
+  fontSize: "sm",
+});
+
+const fullWidthClass = css.class({
+  width: "full",
+});
 
 type MetaNumberFieldProps = {
   field: AnyFieldApi;
@@ -376,7 +484,7 @@ export const UploadPage = () => {
                   numericId > 0 &&
                   !postById && (
                     <Text
-                      className="dark:text-tone-400"
+                      className={darkMutedTextClass}
                       color="gray.500"
                       fontSize="sm"
                       mt={2}
@@ -388,7 +496,7 @@ export const UploadPage = () => {
                   <Box
                     bg="blue.50"
                     borderRadius="md"
-                    className="dark:bg-accent-900/30"
+                    className={darkSelectedPostBoxClass}
                     mt={2}
                     p={2}
                   >
@@ -412,7 +520,7 @@ export const UploadPage = () => {
                     shows the selected title; the hint below confirms the id. */}
                 {field.state.value && selectedPost && (
                   <Text
-                    className="dark:text-tone-400"
+                    className={darkMutedTextClass}
                     color="gray.500"
                     fontSize="sm"
                     mt={2}
@@ -428,8 +536,7 @@ export const UploadPage = () => {
         <Box mb={6}>
           {/* Videos identify anime source material (season/episode); image
               posts identify manga source material (volume/chapter). */}
-          {/* Literal class needed: Tailwind can't see dynamic grid-cols values. */}
-          <Grid className="grid-cols-2" gap={4}>
+          <Grid className={twoColGridClass} gap={4}>
             {mediaKind === "image" ? (
               <>
                 <form.form.Field name="volumeNumber">
@@ -494,7 +601,7 @@ export const UploadPage = () => {
         </Box>
 
         <Box mb={6}>
-          <fieldset className="m-0 border-0 p-0">
+          <fieldset className={fieldsetClass}>
             <Text as="legend" fontSize="sm" fontWeight="medium">
               Post type
             </Text>
@@ -551,7 +658,7 @@ export const UploadPage = () => {
                       {!video.videoFile && (
                         <>
                           <FileUpload.Dropzone minHeight="32">
-                            <LuUpload className="text-neutral-tone-400 h-5 w-5" />
+                            <LuUpload className={dropzoneIconClass} />
                             <FileUpload.DropzoneContent>
                               <Box>Drag and drop files here</Box>
                               <Box color="fg.muted">.mp4, .mov, .mkv</Box>
@@ -591,24 +698,25 @@ export const UploadPage = () => {
                                 size="sm"
                                 variant="outline"
                               >
-                                <LuCamera className="mr-2" />
+                                <LuCamera className={cameraIconClass} />
                                 Capture Current Frame
                               </Button>
                             </HStack>
                           </Box>
                           {video.thumbnails.length > 0 && (
-                            <Grid className="grid-cols-5" gap={2}>
+                            <Grid className={fiveColGridClass} gap={2}>
                               {video.thumbnails.map((thumb, index) => {
                                 const isSelected =
                                   video.selectedThumbnailIndex === index;
                                 return (
                                   <button
                                     aria-pressed={isSelected}
-                                    className={
+                                    className={cx(
+                                      thumbnailButtonBaseClass,
                                       isSelected
-                                        ? "border-accent-500 block cursor-pointer overflow-hidden rounded-md border-4 p-0 transition-colors duration-200"
-                                        : "hover:border-tone-300 dark:hover:border-tone-600 block cursor-pointer overflow-hidden rounded-md border-4 border-transparent p-0 transition-colors duration-200"
-                                    }
+                                        ? thumbnailButtonSelectedClass
+                                        : thumbnailButtonUnselectedClass,
+                                    )}
                                     key={thumb.url}
                                     onClick={() => {
                                       video.selectThumbnail(index);
@@ -617,7 +725,7 @@ export const UploadPage = () => {
                                   >
                                     <Image
                                       alt={`Thumbnail ${index + 1}`}
-                                      className="block w-full"
+                                      className={thumbnailImageClass}
                                       src={thumb.url}
                                     />
                                   </button>
@@ -677,7 +785,7 @@ export const UploadPage = () => {
                     <FileUpload.HiddenInput id="image-upload" />
                     {imageFiles.length < MAX_IMAGES_PER_POST && (
                       <FileUpload.Dropzone minHeight="32">
-                        <LuImage className="text-neutral-tone-400 h-5 w-5" />
+                        <LuImage className={dropzoneIconClass} />
                         <FileUpload.DropzoneContent>
                           <Box>Drag and drop images here</Box>
                           <Box color="fg.muted">
@@ -690,7 +798,7 @@ export const UploadPage = () => {
                     )}
                   </FileUpload.Root>
                   {imageFiles.length > 0 && (
-                    <Grid className="grid-cols-2 md:grid-cols-3" gap={3} mt={3}>
+                    <Grid className={imageGridClass} gap={3} mt={3}>
                       {imageFiles.map((file, index) => {
                         const isDefaultThumbnail = index === 0;
                         const previewUrl = imagePreviewUrlFor(file);
@@ -709,12 +817,12 @@ export const UploadPage = () => {
                             {previewUrl && (
                               <Image
                                 alt={"Preview of " + file.name}
-                                className="aspect-square w-full object-contain"
+                                className={imagePreviewClass}
                                 src={previewUrl}
                               />
                             )}
                             <Text
-                              className="truncate"
+                              className={truncateClass}
                               fontSize="sm"
                               mt={2}
                               title={file.name}
@@ -775,14 +883,14 @@ export const UploadPage = () => {
                       aria-live="polite"
                       bg="red.50"
                       borderRadius="md"
-                      className="dark:bg-danger-950/30"
+                      className={darkDangerBoxClass}
                       mt={3}
                       p={3}
                     >
                       <Text color="red.700" fontSize="sm" fontWeight="medium">
                         Some images were not added:
                       </Text>
-                      <ul className="text-danger-700 mt-1 list-disc pl-5 text-sm">
+                      <ul className={validationErrorListClass}>
                         {imageValidationErrors.map(({ fileKey, message }) => (
                           <li key={fileKey}>{message}</li>
                         ))}
@@ -817,7 +925,7 @@ export const UploadPage = () => {
                   : imageFiles.length === 0)
               }
               loading={isFormSubmitting === true || form.isSubmitting === true}
-              className="w-full"
+              className={fullWidthClass}
               type="submit"
             >
               {isFormSubmitting || form.isSubmitting

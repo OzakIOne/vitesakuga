@@ -3,10 +3,16 @@ import type { ReactNode } from "react";
 import { Button } from "src/components/ui/button";
 import { Box, Stack } from "src/components/ui/layout";
 import { Heading, Text } from "src/components/ui/typography";
+import { css } from "src/styles/css";
+
+const notFoundBoxClass = css.class({
+  marginInline: "auto",
+  maxWidth: "lg",
+});
 
 export function NotFound({ children }: { children?: ReactNode }) {
   return (
-    <Box className="mx-auto max-w-lg" p={8} textAlign="center">
+    <Box className={notFoundBoxClass} p={8} textAlign="center">
       <Heading as="h1" mb={3} size="2xl">
         Page not found
       </Heading>

@@ -14,12 +14,77 @@ import {
 } from "src/lib/post-edits/post-edits.schema";
 import { MIN_TEXT_LENGTH } from "src/lib/posts/posts.schema";
 import type { fetchPostDetail } from "src/lib/posts/posts.service";
+import { css } from "src/styles/css";
 
 import {
   PostSeriesMetadataFields,
   toSeriesDraft,
   type SeriesDraft,
 } from "./post-series-metadata-fields";
+
+const dialogContentClass = css.class({
+  maxHeight: "90vh",
+  overflowY: "auto",
+});
+
+const reviewContainerClass = css.class({
+  overflow: "hidden",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  fontSize: "sm",
+  _dark: {
+    borderColor: "$tone-700",
+  },
+});
+
+const reviewHeaderRowClass = css.class({
+  display: "grid",
+  gridTemplateColumns: "minmax(7rem, 0.7fr) 1fr 1fr",
+  gap: 2,
+  backgroundColor: "$tone-50",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontWeight: "medium",
+  _dark: {
+    backgroundColor: "$tone-800",
+  },
+});
+
+const reviewRowClass = css.class({
+  display: "grid",
+  gridTemplateColumns: "minmax(7rem, 0.7fr) 1fr 1fr",
+  gap: 2,
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderTopColor: "$tone-200",
+  paddingInline: 3,
+  paddingBlock: 2,
+  _dark: {
+    borderTopColor: "$tone-700",
+  },
+});
+
+const reviewLabelClass = css.class({
+  fontWeight: "medium",
+});
+
+const reviewCurrentValueClass = css.class({
+  color: "$danger-700",
+  overflowWrap: "break-word",
+  _dark: {
+    color: "$danger-300",
+  },
+});
+
+const reviewSuggestedValueClass = css.class({
+  color: "$success-700",
+  overflowWrap: "break-word",
+  _dark: {
+    color: "$success-300",
+  },
+});
 
 type Post = Awaited<ReturnType<typeof fetchPostDetail>>["post"];
 
@@ -152,7 +217,7 @@ export function PostEditSuggestionDialog({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content className="max-h-[90vh] overflow-y-auto" maxW="xl">
+          <Dialog.Content className={dialogContentClass} maxW="xl">
             <Dialog.Header>
               <Dialog.Title>Suggest an edit</Dialog.Title>
               <Dialog.CloseTrigger onClick={onCancel} />
@@ -229,24 +294,21 @@ export function PostEditSuggestionDialog({
                       No changes yet.
                     </Text>
                   ) : (
-                    <div className="border-tone-200 dark:border-tone-700 overflow-hidden rounded-md border text-sm">
-                      <div className="bg-tone-50 dark:bg-tone-800 grid grid-cols-[minmax(7rem,0.7fr)_1fr_1fr] gap-2 px-3 py-2 font-medium">
+                    <div className={reviewContainerClass}>
+                      <div className={reviewHeaderRowClass}>
                         <span>Field</span>
                         <span>Current</span>
                         <span>Suggested</span>
                       </div>
                       {changedFields.map((key) => (
-                        <div
-                          className="border-tone-200 dark:border-tone-700 grid grid-cols-[minmax(7rem,0.7fr)_1fr_1fr] gap-2 border-t px-3 py-2"
-                          key={key}
-                        >
-                          <span className="font-medium">
+                        <div className={reviewRowClass} key={key}>
+                          <span className={reviewLabelClass}>
                             {FIELD_LABELS[key]}
                           </span>
-                          <span className="text-danger-700 dark:text-danger-300 break-words">
+                          <span className={reviewCurrentValueClass}>
                             {displayValue(original[key])}
                           </span>
-                          <span className="text-success-700 dark:text-success-300 break-words">
+                          <span className={reviewSuggestedValueClass}>
                             {displayValue(draft[key])}
                           </span>
                         </div>

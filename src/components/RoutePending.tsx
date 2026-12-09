@@ -1,8 +1,18 @@
+import { css } from "src/styles/css";
+
 import { CardGridSkeleton } from "./LoadingSkeletons";
+
+const sectionClass = css.class({
+  marginInline: "auto",
+  width: "full",
+  maxWidth: "5xl",
+  paddingInline: 4,
+  paddingBlock: 8,
+});
 
 export function RoutePending() {
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-8">
+    <section className={sectionClass}>
       <CardGridSkeleton count={6} />
     </section>
   );

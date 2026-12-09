@@ -2,7 +2,106 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { EditorialShell } from "src/components/EditorialShell";
 import { EmptyState } from "src/components/EmptyState";
 import { wikiArticles, wikiCategories } from "src/lib/wiki/wiki";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const wikiListClass = css.class({
+  borderTopWidth: "1px",
+  borderBottomWidth: "1px",
+  borderTopStyle: "solid",
+  borderBottomStyle: "solid",
+  borderTopColor: "$tone-200",
+  borderBottomColor: "$tone-200",
+  _dark: {
+    borderTopColor: "$tone-800",
+    borderBottomColor: "$tone-800",
+  },
+});
+
+const wikiCategorySectionClass = css.class({
+  paddingBlock: 8,
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderTopColor: "$tone-200",
+  _dark: {
+    borderTopColor: "$tone-800",
+  },
+  _first: {
+    borderTopWidth: 0,
+  },
+});
+
+const wikiCategoryHeadingClass = css.class({
+  fontSize: "sm",
+  fontWeight: "semibold",
+  letterSpacing: "wide",
+  textTransform: "uppercase",
+  color: "$tone-500",
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const wikiArticleClass = css.class({
+  marginTop: 5,
+  _first: {
+    marginTop: 6,
+  },
+});
+
+const wikiArticleHeadingClass = css.class({
+  fontSize: "2xl",
+  fontWeight: "semibold",
+  letterSpacing: "tight",
+});
+
+const wikiArticleTitleLinkClass = css.class({
+  borderRadius: "sm",
+  _hover: {
+    color: "$accent-600",
+  },
+  _dark: {
+    _hover: {
+      color: "$accent-400",
+    },
+  },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+    outlineOffset: 1,
+  },
+});
+
+const wikiArticleSummaryClass = css.class({
+  marginTop: 2,
+  lineHeight: "1.75rem",
+  color: "$tone-600",
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const readArticleLinkClass = css.class({
+  marginTop: 3,
+  display: "inline-block",
+  borderRadius: "sm",
+  fontSize: "sm",
+  fontWeight: "medium",
+  color: "$accent-600",
+  _dark: {
+    color: "$accent-400",
+  },
+  _hover: {
+    textDecoration: "underline",
+  },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+    outlineOffset: 1,
+  },
+});
 
 export const Route = createFileRoute("/wiki/")({
   head: () => ({
@@ -28,30 +127,30 @@ function WikiPage() {
           title="No wiki articles yet"
         />
       ) : (
-        <div className="divide-tone-200 border-tone-200 dark:divide-tone-800 dark:border-tone-800 divide-y border-y">
+        <div className={wikiListClass}>
           {wikiCategories().map((category) => (
-            <section key={category} aria-label={category} className="py-8">
-              <h2 className="text-tone-500 dark:text-tone-400 text-sm font-semibold tracking-wide uppercase">
-                {category}
-              </h2>
+            <section
+              key={category}
+              aria-label={category}
+              className={wikiCategorySectionClass}
+            >
+              <h2 className={wikiCategoryHeadingClass}>{category}</h2>
               {wikiArticles
                 .filter((article) => article.category === category)
                 .map((article) => (
-                  <article key={article.slug} className="mt-5 first:mt-6">
-                    <h3 className="text-2xl font-semibold tracking-tight">
+                  <article key={article.slug} className={wikiArticleClass}>
+                    <h3 className={wikiArticleHeadingClass}>
                       <Link
-                        className="hover:text-accent-600 focus-visible:outline-accent-500 dark:hover:text-accent-400 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+                        className={wikiArticleTitleLinkClass}
                         to="/wiki/$slug"
                         params={{ slug: article.slug }}
                       >
                         {article.title}
                       </Link>
                     </h3>
-                    <p className="text-tone-600 dark:text-tone-400 mt-2 leading-7">
-                      {article.summary}
-                    </p>
+                    <p className={wikiArticleSummaryClass}>{article.summary}</p>
                     <Link
-                      className="text-accent-600 dark:text-accent-400 mt-3 inline-block rounded-sm text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+                      className={readArticleLinkClass}
                       to="/wiki/$slug"
                       params={{ slug: article.slug }}
                       aria-label={`Read article: ${article.title}`}

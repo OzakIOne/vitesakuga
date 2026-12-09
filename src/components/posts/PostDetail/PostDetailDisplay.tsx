@@ -25,6 +25,21 @@ import type { Tag } from "src/lib/posts/posts.schema";
 import type { fetchPostDetail } from "src/lib/posts/posts.service";
 import type { fetchSeriesHub } from "src/lib/posts/posts.service";
 import type { SeriesNavigation } from "src/lib/posts/series-hubs";
+import { css } from "src/styles/css";
+
+const editFormClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+});
+
+const titleInputClass = css.class({
+  height: "auto",
+  paddingInline: 2,
+  paddingBlock: 1,
+  fontSize: "2xl",
+  fontWeight: "bold",
+});
 
 type PostDetailDisplayProps = {
   post: Awaited<ReturnType<typeof fetchPostDetail>>["post"];
@@ -166,11 +181,11 @@ export function PostDetailDisplay({
     <VStack align="stretch" gap={4}>
       <Box border="1px" borderRadius="md" p={4} shadow="md">
         {isEditing && canEditPost ? (
-          <div className="space-y-4">
+          <div className={editFormClass}>
             <Input
               aria-label="Post title"
               autoFocus
-              className="h-auto px-2 py-1 text-2xl font-bold"
+              className={titleInputClass}
               disabled={updatePostMutation.isPending}
               onChange={(e) => {
                 dispatchEdit({ type: "updateTitle", title: e.target.value });

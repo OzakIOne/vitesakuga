@@ -4,6 +4,25 @@ import { Button } from "src/components/ui/button";
 import { Alert } from "src/components/ui/feedback";
 import { Box, Stack } from "src/components/ui/layout";
 import { Heading, Text } from "src/components/ui/typography";
+import { css } from "src/styles/css";
+
+const containerClass = css.class({
+  marginInline: "auto",
+  maxWidth: "lg",
+});
+
+const devAlertClass = css.class({
+  marginBottom: 6,
+});
+
+const devAlertBodyClass = css.class({
+  minWidth: 0,
+});
+
+const devAlertDescriptionClass = css.class({
+  overflowWrap: "break-word",
+  whiteSpace: "pre-wrap",
+});
 
 export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
   const router = useRouter();
@@ -17,7 +36,7 @@ export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
   // `createHandler` in src/lib/server-fn.handler.ts).
 
   return (
-    <Box className="mx-auto max-w-lg" p={8}>
+    <Box className={containerClass} p={8}>
       <Heading as="h1" mb={3} size="2xl">
         Something went wrong
       </Heading>
@@ -25,12 +44,12 @@ export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
         The page could not be loaded. Try again, or return to a working page.
       </Text>
       {import.meta.env.DEV && (
-        <Alert.Root className="mb-6" status="error">
+        <Alert.Root className={devAlertClass} status="error">
           <Alert.Content>
             <Alert.Indicator status="error" />
-            <div className="min-w-0">
+            <div className={devAlertBodyClass}>
               <Alert.Title>Development details</Alert.Title>
-              <Alert.Description className="break-words whitespace-pre-wrap">
+              <Alert.Description className={devAlertDescriptionClass}>
                 {String(error)}
               </Alert.Description>
             </div>

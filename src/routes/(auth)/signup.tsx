@@ -25,7 +25,72 @@ import { signUpSchema } from "src/lib/auth/auth.schemas";
 import { useTurnstile } from "src/lib/auth/useTurnstile";
 import { toStandardSchemaV1Strict } from "src/lib/effect/schema.utils";
 import { envClient } from "src/lib/env/client";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const authPageClass = css.class({
+  display: "flex",
+  minHeight: "calc(100dvh - 8rem)",
+  width: "100%",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 4,
+});
+
+const authCardClass = css.class({
+  width: 80,
+  maxWidth: "100%",
+});
+
+const authHeadingClass = css.class({
+  marginBottom: 6,
+});
+
+const stackGap6Class = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+});
+
+const stackGap5Class = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 5,
+});
+
+const stackGap4Class = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+});
+
+const stackGap2Class = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+});
+
+const verificationCopyClass = css.class({
+  marginTop: 2,
+  fontSize: "sm",
+  color: "$tone-600",
+  _dark: {
+    color: "$tone-300",
+  },
+});
+
+const hiddenClass = css.class({
+  display: "none",
+});
+
+const socialGridClass = css.class({
+  display: "grid",
+  gap: 4,
+  sm: {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+});
 
 export const Route = createFileRoute("/(auth)/signup")({
   component: SignupForm,
@@ -100,21 +165,21 @@ function SignupForm() {
 
   if (verificationEmail) {
     return (
-      <div className="flex min-h-[calc(100dvh-8rem)] w-full flex-col items-center justify-center p-4">
-        <div className="w-80 max-w-full">
-          <div className="flex flex-col gap-5">
+      <div className={authPageClass}>
+        <div className={authCardClass}>
+          <div className={stackGap5Class}>
             <div>
               <Heading as="h1" size="lg">
                 Check your email
               </Heading>
-              <p className="text-tone-600 dark:text-tone-300 mt-2 text-sm">
+              <p className={verificationCopyClass}>
                 We sent a six-digit verification code to {verificationEmail}.
                 Enter it here to finish creating your account.
               </p>
             </div>
 
             <form
-              className="flex flex-col gap-4"
+              className={stackGap4Class}
               onSubmit={(event) => {
                 event.preventDefault();
                 setServerError("");
@@ -167,7 +232,7 @@ function SignupForm() {
               </Alert.Root>
             )}
 
-            <div className="flex flex-col gap-2">
+            <div className={stackGap2Class}>
               <Button
                 disabled={resendEmailVerification.isPending}
                 onClick={() => {
@@ -205,19 +270,19 @@ function SignupForm() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] w-full flex-col items-center justify-center p-4">
+    <div className={authPageClass}>
       <form
-        className="w-80 max-w-full"
+        className={authCardClass}
         onSubmit={(e) => {
           e.preventDefault();
           void form.handleSubmit();
         }}
       >
-        <Heading as="h1" className="mb-6" size="xl">
+        <Heading as="h1" className={authHeadingClass} size="xl">
           Create Account
         </Heading>
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-5">
+        <div className={stackGap6Class}>
+          <div className={stackGap5Class}>
             <form.Field name="name">
               {(field) => (
                 <>
@@ -361,7 +426,7 @@ function SignupForm() {
             </form.Subscribe>
 
             {/* Invisible Turnstile widget mount point (no-op without sitekey). */}
-            <div className="hidden" ref={containerRef} />
+            <div className={hiddenClass} ref={containerRef} />
           </div>
           {serverError && (
             <Alert.Root ref={errorRef} status="error" tabIndex={-1}>
@@ -374,7 +439,7 @@ function SignupForm() {
               </Alert.Content>
             </Alert.Root>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={socialGridClass}>
             <Button
               disabled={signUpMutation.isPending}
               onClick={() =>

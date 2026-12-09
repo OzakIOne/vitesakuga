@@ -24,7 +24,6 @@ minimumReleaseAgeExclude:
   - '@effect/tsgo-win32-arm64@0.67.1 || 0.69.0 || 0.76.2'
   - '@effect/tsgo-win32-x64@0.67.1 || 0.69.0 || 0.76.2'
   - '@tanstack/markdown@0.0.14'
-  - '@shadcn/lint@0.1.0'
   - '@effect/opentelemetry@4.1.2'
   - effect@4.1.2
   - '@alchemy.run/cloudflare@2.0.0-beta.85'

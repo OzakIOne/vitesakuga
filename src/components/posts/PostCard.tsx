@@ -22,7 +22,48 @@ import { useCapabilities } from "src/lib/auth/capabilities.context";
 import type { PostWithVotes } from "src/lib/db/schema";
 import { formatEpisodeInfo } from "src/lib/posts/episode-info";
 import type { PostsSearchParams } from "src/lib/posts/posts.schema";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
 import { formatDateUtc } from "src/utils/date-format";
+
+const cardWrapperClass = css.class({
+  position: "relative",
+});
+
+const cardLinkClass = css.class({
+  display: "flex",
+  height: "full",
+  flexDirection: "column",
+  gap: 2,
+  borderRadius: "lg",
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+  },
+});
+
+const thumbnailBoxClass = css.class({
+  backgroundColor: "$tone-100",
+  _dark: {
+    backgroundColor: "$tone-900",
+  },
+});
+
+const tabularNumsClass = css.class({
+  fontVariantNumeric: "tabular-nums",
+});
+
+const voteIconClass = css.class({
+  marginRight: 1,
+  display: "inline",
+});
+
+const cardMenuContainerClass = css.class({
+  position: "absolute",
+  top: 2,
+  right: 2,
+});
 
 type PostListProps = {
   post: PostWithVotes;
@@ -121,10 +162,10 @@ function PostCardMenu({ post }: { post: PostWithVotes }) {
 function PostCardComponent({ post, searchParams }: PostListProps) {
   const episodeInfo = formatEpisodeInfo(post);
   return (
-    <Box className="relative" h="full">
+    <Box className={cardWrapperClass} h="full">
       <Link
         aria-label={post.title}
-        className="group focus-visible:ring-accent-500/50 flex h-full flex-col gap-2 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+        className={cx("group", cardLinkClass)}
         params={{ postId: String(post.id) }}
         to="/posts/$postId"
         {...(searchParams ? { search: searchParams } : {})}
@@ -135,7 +176,7 @@ function PostCardComponent({ post, searchParams }: PostListProps) {
           }}
           aspectRatio="16 / 9"
           borderRadius="lg"
-          className="bg-tone-100 dark:bg-tone-900"
+          className={thumbnailBoxClass}
           overflow="hidden"
           transitionDuration="200ms"
           transitionProperty="filter"
@@ -175,19 +216,19 @@ function PostCardComponent({ post, searchParams }: PostListProps) {
               {formatDateUtc(post.createdAt)}
             </Text>
             <HStack gap={3}>
-              <Text className="tabular-nums" color="gray.500" fontSize="xs">
-                <LuThumbsUp aria-hidden className="mr-1 inline" />
+              <Text className={tabularNumsClass} color="gray.500" fontSize="xs">
+                <LuThumbsUp aria-hidden className={voteIconClass} />
                 {post.likes}
               </Text>
-              <Text className="tabular-nums" color="gray.500" fontSize="xs">
-                <LuThumbsDown aria-hidden className="mr-1 inline" />
+              <Text className={tabularNumsClass} color="gray.500" fontSize="xs">
+                <LuThumbsDown aria-hidden className={voteIconClass} />
                 {post.dislikes}
               </Text>
             </HStack>
           </VStack>
         </VStack>
       </Link>
-      <div className="absolute top-2 right-2">
+      <div className={cardMenuContainerClass}>
         <PostCardMenu post={post} />
       </div>
     </Box>

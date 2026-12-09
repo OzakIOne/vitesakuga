@@ -2,6 +2,90 @@ import { Portal } from "@ark-ui/react";
 import { useSyncExternalStore } from "react";
 import { CloseButton } from "src/components/ui/button";
 import { Dialog } from "src/components/ui/overlay";
+import { css } from "src/styles/css";
+
+const keyBadgeClass = css.class({
+  backgroundColor: "$tone-100",
+  borderRadius: "sm",
+  paddingInline: 1.5,
+  paddingBlock: 0.5,
+  fontFamily: "mono",
+  fontSize: "sm",
+  _dark: { backgroundColor: "$tone-800" },
+});
+
+const backdropClass = css.class({
+  position: "fixed",
+  inset: 0,
+  zIndex: "50",
+  backgroundColor: "$black/50",
+});
+
+const positionerClass = css.class({
+  position: "fixed",
+  inset: 0,
+  zIndex: "50",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 4,
+});
+
+const contentClass = css.class({
+  maxWidth: "sm",
+});
+
+const tableClass = css.class({
+  width: "full",
+  fontSize: "sm",
+});
+
+const headRowClass = css.class({
+  borderBottomWidth: "1px",
+  borderBottomStyle: "solid",
+  borderColor: "$tone-200",
+  textAlign: "left",
+  _dark: { borderColor: "$tone-700" },
+});
+
+const thClass = css.class({
+  paddingBottom: 2,
+  fontWeight: "medium",
+});
+
+const thRightClass = css.class({
+  paddingBottom: 2,
+  textAlign: "right",
+  fontWeight: "medium",
+});
+
+const bodyRowClass = css.class({
+  borderBottomWidth: "1px",
+  borderBottomStyle: "solid",
+  borderColor: "$tone-100",
+  _dark: { borderColor: "$tone-800" },
+  _last: { borderBottomWidth: 0 },
+});
+
+const tdClass = css.class({
+  paddingBlock: 2,
+});
+
+const tdRightClass = css.class({
+  paddingBlock: 2,
+  textAlign: "right",
+});
+
+const keySequenceClass = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 1,
+});
+
+const thenSeparatorClass = css.class({
+  marginInline: 0.5,
+  fontSize: "xs",
+});
 
 type Shortcut = {
   id: string;
@@ -50,11 +134,7 @@ function getShortcuts(modKey: string): Shortcut[] {
 }
 
 function KeyBadge({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="bg-tone-100 dark:bg-tone-800 rounded px-1.5 py-0.5 font-mono text-sm">
-      {children}
-    </span>
-  );
+  return <span className={keyBadgeClass}>{children}</span>;
 }
 
 export function KeyboardShortcutsDialog({
@@ -66,9 +146,9 @@ export function KeyboardShortcutsDialog({
   return (
     <Dialog.Root onOpenChange={onOpenChange} open={open}>
       <Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Positioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <Dialog.Content className="max-w-sm">
+        <Dialog.Backdrop className={backdropClass} />
+        <Dialog.Positioner className={positionerClass}>
+          <Dialog.Content className={contentClass}>
             <Dialog.Header>
               <Dialog.Title>Keyboard Shortcuts</Dialog.Title>
               <Dialog.CloseTrigger asChild>
@@ -76,37 +156,29 @@ export function KeyboardShortcutsDialog({
               </Dialog.CloseTrigger>
             </Dialog.Header>
             <Dialog.Body>
-              <table className="w-full text-sm">
+              <table className={tableClass}>
                 <thead>
-                  <tr className="border-tone-200 dark:border-tone-700 border-b text-left">
-                    <th className="pb-2 font-medium">Shortcut</th>
-                    <th className="pb-2 text-right font-medium">Action</th>
+                  <tr className={headRowClass}>
+                    <th className={thClass}>Shortcut</th>
+                    <th className={thRightClass}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shortcuts.map((shortcut) => (
-                    <tr
-                      className="border-tone-100 dark:border-tone-800 border-b last:border-0"
-                      key={shortcut.id}
-                    >
-                      <td className="py-2">
-                        <span className="inline-flex items-center gap-1">
+                    <tr className={bodyRowClass} key={shortcut.id}>
+                      <td className={tdClass}>
+                        <span className={keySequenceClass}>
                           {shortcut.keys.map((key, i) => (
-                            <span
-                              className="inline-flex items-center gap-1"
-                              key={key}
-                            >
+                            <span className={keySequenceClass} key={key}>
                               <KeyBadge>{key}</KeyBadge>
                               {i < shortcut.keys.length - 1 && (
-                                <span className="mx-0.5 text-xs">then</span>
+                                <span className={thenSeparatorClass}>then</span>
                               )}
                             </span>
                           ))}
                         </span>
                       </td>
-                      <td className="py-2 text-right">
-                        {shortcut.description}
-                      </td>
+                      <td className={tdRightClass}>{shortcut.description}</td>
                     </tr>
                   ))}
                 </tbody>

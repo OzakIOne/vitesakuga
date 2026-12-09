@@ -3,7 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SeriesHub } from "src/components/posts/SeriesHub";
 import { Box } from "src/components/ui/layout";
 import { seriesHubQuery } from "src/lib/posts/posts.query-options";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const seriesContainerClass = css.class({
+  marginInline: "auto",
+  maxWidth: "1600px",
+});
 
 export const Route = createFileRoute("/series/$seriesTitle")({
   component: SeriesHubRoute,
@@ -20,7 +26,7 @@ function SeriesHubRoute() {
   const { data } = useSuspenseQuery(seriesHubQuery(seriesTitle));
 
   return (
-    <Box className="mx-auto max-w-[1600px]" p={4} w="full">
+    <Box className={seriesContainerClass} p={4} w="full">
       <SeriesHub data={data} />
     </Box>
   );

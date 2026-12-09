@@ -14,7 +14,16 @@ import { playlistsQueryDetailInfinite } from "src/lib/playlists/playlists.query-
 import { usePlaylistManager } from "src/lib/playlists/use-playlist-manager";
 import { rethrowRouteDataError } from "src/lib/router/not-found";
 import { parsePositiveIntegerRouteParam } from "src/lib/router/route-params";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const playlistViewportClass = css.class({
+  height: "calc(100dvh - 4rem)",
+});
+
+const minHeightZeroClass = css.class({
+  minHeight: 0,
+});
 
 export const Route = createFileRoute("/account_/playlists/$playlistId")({
   component: ManagePlaylistContent,
@@ -100,7 +109,7 @@ function ManagePlaylistContent() {
       direction="column"
       overflow="hidden"
       p={4}
-      className="h-[calc(100dvh_-_4rem)]"
+      className={playlistViewportClass}
     >
       <VStack align="start" gap={2} mb={6}>
         <Heading as="h1" size="2xl">
@@ -252,16 +261,26 @@ function ManagePlaylistContent() {
         )}
       </HStack>
 
-      <Box className="min-h-0" display="flex" direction="column" flex={1}>
+      <Box
+        className={minHeightZeroClass}
+        display="flex"
+        direction="column"
+        flex={1}
+      >
         {rows.length === 0 ? (
-          <Box className="min-h-0" display="flex" flex={1}>
+          <Box className={minHeightZeroClass} display="flex" flex={1}>
             <EmptyState
               description="Add posts by ID to start building this playlist."
               title="This playlist is empty"
             />
           </Box>
         ) : (
-          <Box className="min-h-0" display="flex" direction="column" flex={1}>
+          <Box
+            className={minHeightZeroClass}
+            display="flex"
+            direction="column"
+            flex={1}
+          >
             {!manager.canReorder && (
               <Text color="gray.500" fontSize="xs" mb={2}>
                 Scroll to the end of the playlist to enable drag &amp; drop

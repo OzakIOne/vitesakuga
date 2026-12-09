@@ -10,8 +10,26 @@ import { Field, Input } from "src/components/ui/field";
 import { Box, Group, Wrap } from "src/components/ui/layout";
 import { Heading } from "src/components/ui/typography";
 import type { PostsSearchParams } from "src/lib/posts/posts.schema";
+import { css } from "src/styles/css";
 
 import { SaveSearchDialog, SavedSearchesDialog } from "./SavedSearchDialogs";
+
+const tagTriggerButtonClass = css.class({
+  width: "full",
+  justifyContent: "space-between",
+});
+
+const removeTagButtonClass = css.class({
+  cursor: "pointer",
+  borderRadius: "sm",
+  transition: "colors",
+  _hover: { color: "$danger-500" },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$danger-500/40",
+  },
+});
 
 const LazySearchBoxTagCombobox = lazy(() =>
   import("./SearchBoxTagCombobox").then((module) => ({
@@ -221,7 +239,7 @@ export function SearchBox({
               <Suspense
                 fallback={
                   <Button
-                    className="w-full justify-between"
+                    className={tagTriggerButtonClass}
                     disabled
                     size="sm"
                     variant="outline"
@@ -237,7 +255,7 @@ export function SearchBox({
               </Suspense>
             ) : (
               <Button
-                className="w-full justify-between"
+                className={tagTriggerButtonClass}
                 onClick={() => setIsTagComboboxActive(true)}
                 size="sm"
                 variant="outline"
@@ -261,7 +279,7 @@ export function SearchBox({
                   {tag}
                   <button
                     aria-label={`Remove tag ${tag}`}
-                    className="hover:text-danger-500 focus-visible:ring-danger-500/40 cursor-pointer rounded transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className={removeTagButtonClass}
                     onClick={() => {
                       handleRemoveTag(tag);
                     }}

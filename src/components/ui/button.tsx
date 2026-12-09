@@ -1,5 +1,7 @@
 import * as React from "react";
 import { LuX } from "react-icons/lu";
+import { css } from "src/styles/css";
+import { srOnlyClass } from "src/styles/primitives";
 
 import {
   PALETTE_GHOST,
@@ -10,7 +12,7 @@ import {
 } from "./palette";
 import {
   classToken,
-  cn,
+  cx,
   Slot,
   useChakraProps,
   type ChakraStyleProps,
@@ -21,21 +23,90 @@ type Variant = "solid" | "outline" | "ghost" | "subtle";
 type Size = "xs" | "sm" | "md" | "lg";
 
 const SIZES = {
-  xs: "h-6 px-2 text-xs",
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-5 text-base",
+  xs: css.class({
+    height: 6,
+    paddingInline: 2,
+    fontSize: "xs",
+    lineHeight: "1rem",
+  }),
+  sm: css.class({
+    height: 8,
+    paddingInline: 3,
+    fontSize: "sm",
+    lineHeight: "1.25rem",
+  }),
+  md: css.class({
+    height: 10,
+    paddingInline: 4,
+    fontSize: "sm",
+    lineHeight: "1.25rem",
+  }),
+  lg: css.class({
+    height: 12,
+    paddingInline: 5,
+    fontSize: "base",
+    lineHeight: "1.5rem",
+  }),
 } satisfies Record<Size, string>;
 
 const ICON_SIZES = {
-  xs: "h-6 w-6 text-xs",
-  sm: "h-8 w-8 text-sm",
-  md: "h-10 w-10 text-base",
-  lg: "h-12 w-12 text-lg",
+  xs: css.class({ height: 6, width: 6, fontSize: "xs", lineHeight: "1rem" }),
+  sm: css.class({
+    height: 8,
+    width: 8,
+    fontSize: "sm",
+    lineHeight: "1.25rem",
+  }),
+  md: css.class({
+    height: 10,
+    width: 10,
+    fontSize: "base",
+    lineHeight: "1.5rem",
+  }),
+  lg: css.class({
+    height: 12,
+    width: 12,
+    fontSize: "lg",
+    lineHeight: "1.75rem",
+  }),
 } satisfies Record<Size, string>;
 
-const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50";
+const BASE = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 2,
+  borderRadius: "md",
+  fontWeight: "medium",
+  whiteSpace: "nowrap",
+  userSelect: "none",
+  transition: "colors",
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineOffset: "2px",
+  },
+  _disabled: {
+    pointerEvents: "none",
+    opacity: 0.5,
+  },
+});
+
+const spinnerBaseClass = css.class({
+  display: "inline-block",
+  flexShrink: 0,
+  animation: "spin 1s linear infinite",
+  borderRadius: "full",
+  borderStyle: "solid",
+  borderColor: "currentColor",
+  borderTopColor: "transparent",
+});
+
+const SPINNER_SIZES = {
+  xs: css.class({ height: 3, width: 3, borderWidth: "1px" }),
+  md: css.class({ height: 4, width: 4, borderWidth: "2px" }),
+  lg: css.class({ height: 8, width: 8, borderWidth: "4px" }),
+};
 
 export type ButtonProps = {
   variant?: Variant;
@@ -68,22 +139,18 @@ function buttonClasses({
     ghost: PALETTE_GHOST[palette],
     subtle: PALETTE_SUBTLE[palette],
   }[variant];
-  return cn(BASE, classToken(SIZES, size, "md"), variantClasses);
+  return cx(BASE, classToken(SIZES, size, "md"), variantClasses);
 }
 
 function Spinner({ size = "sm" }: { size?: string }) {
-  const border =
-    size === "xs" ? "border" : size === "lg" ? "border-4" : "border-2";
-  const box = size === "xs" ? "h-3 w-3" : size === "lg" ? "h-8 w-8" : "h-4 w-4";
+  const sizeClass =
+    size === "xs"
+      ? SPINNER_SIZES.xs
+      : size === "lg"
+        ? SPINNER_SIZES.lg
+        : SPINNER_SIZES.md;
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "inline-block shrink-0 animate-spin rounded-full border-current border-t-transparent",
-        border,
-        box,
-      )}
-    />
+    <span aria-hidden="true" className={cx(spinnerBaseClass, sizeClass)} />
   );
 }
 
@@ -101,7 +168,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const { className, style, rest } = useChakraProps(props);
-  const classes = cn(
+  const classes = cx(
     buttonClasses({ colorPalette, colorScheme, size, variant }),
     className,
   );
@@ -109,7 +176,7 @@ export function Button({
   const content = loading ? (
     <>
       <Spinner size={size} />
-      {!loadingText && <span className="sr-only">Loading: </span>}
+      {!loadingText && <span className={srOnlyClass}>Loading: </span>}
       {loadingText ?? children}
     </>
   ) : (
@@ -194,7 +261,7 @@ export function IconButton({
       aria-busy={loading || undefined}
       aria-disabled={loading || undefined}
       aria-label={ariaLabel}
-      className={cn(
+      className={cx(
         BASE,
         classToken(ICON_SIZES, size, "md"),
         variantClasses,

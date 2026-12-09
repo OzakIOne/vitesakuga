@@ -11,6 +11,7 @@ import { Alert, Progress } from "src/components/ui/feedback";
 import { Box, Container, Flex } from "src/components/ui/layout";
 import { Combobox, FileUpload, Slider } from "src/components/ui/overlay";
 import { Heading, Link, Text } from "src/components/ui/typography";
+import { css } from "src/styles/css";
 import type { AnyActorRef } from "xstate";
 
 import {
@@ -25,8 +26,59 @@ import type { BoundaryPolicy, CopyMode } from "./convert-machine";
 
 type ActorLike = Pick<AnyActorRef, "getSnapshot" | "subscribe">;
 
-const SELECT_CLASS =
-  "w-full rounded-md border border-tone-300 bg-white px-3 py-2 text-sm text-tone-900 dark:border-tone-600 dark:bg-tone-800 dark:text-tone-100";
+const SELECT_CLASS = css.class({
+  width: "full",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontSize: "sm",
+  color: "$tone-900",
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    color: "$tone-100",
+  },
+});
+
+const uploadIconClass = css.class({
+  color: "$tone-500",
+  marginBottom: 2,
+  height: 6,
+  width: 6,
+});
+
+const scissorsIconClass = css.class({
+  height: 5,
+  width: 5,
+});
+
+const previewAudioClass = css.class({
+  marginBottom: 4,
+  width: "full",
+});
+
+const previewVideoClass = css.class({
+  marginBottom: 4,
+  maxHeight: 64,
+  width: "full",
+  borderRadius: "lg",
+});
+
+const resultVideoClass = css.class({
+  marginTop: 4,
+  maxHeight: 64,
+  width: "full",
+  borderRadius: "lg",
+});
+
+const resultAudioClass = css.class({
+  marginTop: 4,
+  width: "full",
+});
 
 function formatTimestamp(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -209,7 +261,7 @@ export const ConvertPage = () => {
             >
               <FileUpload.HiddenInput />
               <FileUpload.Dropzone>
-                <LuUpload className="text-tone-500 mb-2 h-6 w-6" />
+                <LuUpload className={uploadIconClass} />
                 <FileUpload.DropzoneContent>
                   <Text>Drag and drop files here</Text>
                   <Text color="gray.500" fontSize="sm">
@@ -224,7 +276,7 @@ export const ConvertPage = () => {
           {file && hasDuration && duration !== null && (
             <Box borderRadius="md" mb={4} p={4} shadow="sm">
               <Flex align="center" gap={2} mb={3}>
-                <LuScissors aria-hidden className="h-5 w-5" />
+                <LuScissors aria-hidden className={scissorsIconClass} />
                 <Heading as="h2" size="sm">
                   Trim range
                 </Heading>
@@ -233,14 +285,14 @@ export const ConvertPage = () => {
               {previewUrl &&
                 (isAudioFile ? (
                   <audio
-                    className="mb-4 w-full"
+                    className={previewAudioClass}
                     controls
                     preload="metadata"
                     src={previewUrl}
                   />
                 ) : (
                   <video
-                    className="mb-4 max-h-64 w-full rounded-lg"
+                    className={previewVideoClass}
                     controls
                     preload="metadata"
                     src={previewUrl}
@@ -548,12 +600,16 @@ export const ConvertPage = () => {
                     </Text>
                   ) : outputHasVideo ? (
                     <video
-                      className="mt-4 max-h-64 w-full rounded-lg"
+                      className={resultVideoClass}
                       controls
                       src={downloadUrl}
                     />
                   ) : (
-                    <audio className="mt-4 w-full" controls src={downloadUrl} />
+                    <audio
+                      className={resultAudioClass}
+                      controls
+                      src={downloadUrl}
+                    />
                   )}
                 </Alert.Description>
               </Alert.Content>

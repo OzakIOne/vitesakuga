@@ -1,17 +1,76 @@
 import { Tabs as ArkTabs } from "@ark-ui/react";
 import * as React from "react";
+import { css } from "src/styles/css";
 
-import { cn, useChakraProps, type ChakraStyleProps } from "./ui-utils";
+import { cx, useChakraProps, type ChakraStyleProps } from "./ui-utils";
 
-export const TABS_LIST_BASE =
-  "inline-flex items-center gap-1 rounded-lg border border-tone-200 bg-tone-100/60 p-1 dark:border-tone-700 dark:bg-tone-800/60";
+export const TABS_LIST_BASE = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 1,
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$tone-100/60",
+  padding: 1,
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-800/60",
+  },
+});
 
-export const TABS_TRIGGER_BASE =
-  "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-tone-600 outline-none transition-colors hover:bg-tone-200/70 hover:text-tone-900 focus-visible:ring-2 focus-visible:ring-accent-500 data-[selected=true]:bg-white data-[selected=true]:text-tone-900 data-[selected=true]:shadow-sm dark:text-tone-400 dark:hover:bg-tone-700/70 dark:hover:text-tone-100 dark:data-[selected=true]:bg-tone-900 dark:data-[selected=true]:text-tone-100";
+export const TABS_TRIGGER_BASE = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 2,
+  borderRadius: "md",
+  paddingInline: 4,
+  paddingBlock: 2,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  fontWeight: "medium",
+  color: "$tone-600",
+  outlineStyle: "none",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-200/70",
+    color: "$tone-900",
+  },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500",
+  },
+  _selected: {
+    backgroundColor: "$white",
+    color: "$tone-900",
+    boxShadow: "sm",
+  },
+  _dark: {
+    color: "$tone-400",
+    _hover: {
+      backgroundColor: "$tone-700/70",
+      color: "$tone-100",
+    },
+    _selected: {
+      backgroundColor: "$tone-900",
+      color: "$tone-100",
+    },
+  },
+});
 
 /** Selected-state styles, for non-Ark tab-like links (e.g. routed tabs). */
-export const TABS_TRIGGER_SELECTED =
-  "bg-white text-tone-900 shadow-sm dark:bg-tone-900 dark:text-tone-100";
+export const TABS_TRIGGER_SELECTED = css.class({
+  backgroundColor: "$white",
+  color: "$tone-900",
+  boxShadow: "sm",
+  _dark: {
+    backgroundColor: "$tone-900",
+    color: "$tone-100",
+  },
+});
 
 export const Tabs = {
   Root: (
@@ -21,7 +80,7 @@ export const Tabs = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTabs.Root
-        className={cn(className)}
+        className={cx(className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTabs.Root>)}
       />
@@ -34,7 +93,7 @@ export const Tabs = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTabs.List
-        className={cn(TABS_LIST_BASE, className)}
+        className={cx(TABS_LIST_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTabs.List>)}
       />
@@ -47,7 +106,7 @@ export const Tabs = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTabs.Trigger
-        className={cn(TABS_TRIGGER_BASE, className)}
+        className={cx(TABS_TRIGGER_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTabs.Trigger>)}
       />
@@ -60,7 +119,7 @@ export const Tabs = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTabs.Content
-        className={cn(className)}
+        className={cx(className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTabs.Content>)}
       />
@@ -73,7 +132,7 @@ export const Tabs = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTabs.Indicator
-        className={cn(className)}
+        className={cx(className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTabs.Indicator>)}
       />

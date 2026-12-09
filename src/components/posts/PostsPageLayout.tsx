@@ -9,6 +9,7 @@ import type {
   PostsSearchParams,
   VideoMetadata,
 } from "src/lib/posts/posts.schema";
+import { css } from "src/styles/css";
 
 import { SearchBox } from "../search/SearchBox";
 import { PopularTagsSection } from "../tags/PopularTagsSection";
@@ -17,6 +18,53 @@ import { VideoMetadataList } from "../videos/VideoMetadataList";
 import { DiscoverySummary } from "./DiscoverySummary";
 import { DiscoveryViewSelector } from "./DiscoveryViewSelector";
 import { PostFilters } from "./PostFilters";
+
+const pageWrapperClass = css.class({
+  padding: 3,
+  lg: {
+    padding: 4,
+  },
+});
+
+const layoutGridClass = css.class({
+  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+  gap: 3,
+  lg: {
+    gridTemplateColumns: "1fr 3fr",
+    gap: 6,
+  },
+});
+
+const sidebarStackClass = css.class({
+  lg: {
+    gap: 4,
+  },
+});
+
+const mobileOnlyCardClass = css.class({
+  lg: {
+    display: "none",
+  },
+});
+
+const collapsibleTriggerClass = css.class({
+  display: "flex",
+  width: "full",
+  cursor: "pointer",
+  alignItems: "center",
+  justifyContent: "space-between",
+});
+
+const activeBadgeClass = css.class({
+  marginInlineStart: 2,
+});
+
+const collapsibleContentClass = css.class({
+  lg: {
+    marginTop: 0,
+    display: "block",
+  },
+});
 
 type RegisteredRoutes =
   RegisteredRouter["routesByPath"][keyof RegisteredRouter["routesByPath"]]["fullPath"];
@@ -116,13 +164,10 @@ export function PostsPageLayout({
     selectedTags.length > 0 || popularTags.length > 0 || !isPostDetail;
 
   return (
-    <Box className="p-3 lg:p-4" w="full">
-      <Grid
-        className="grid-cols-1 gap-3 lg:grid-cols-[1fr_3fr] lg:gap-6"
-        w="full"
-      >
+    <Box className={pageWrapperClass} w="full">
+      <Grid className={layoutGridClass} w="full">
         <GridItem>
-          <VStack align="stretch" className="lg:gap-4" gap={3}>
+          <VStack align="stretch" className={sidebarStackClass} gap={3}>
             <Box border="1px" borderRadius="md" p={4} shadow="md">
               <SearchBox
                 appliedTags={selectedTags}
@@ -142,15 +187,19 @@ export function PostsPageLayout({
                 <Box
                   border="1px"
                   borderRadius="md"
-                  className="lg:hidden"
+                  className={mobileOnlyCardClass}
                   p={3}
                   shadow="md"
                 >
-                  <Collapsible.Trigger className="flex w-full cursor-pointer items-center justify-between">
+                  <Collapsible.Trigger className={collapsibleTriggerClass}>
                     <Text fontSize="sm" fontWeight="bold">
                       Filters & Popular Tags
                       {selectedTags.length > 0 && (
-                        <Badge className="ms-2" colorScheme="blue" size="xs">
+                        <Badge
+                          className={activeBadgeClass}
+                          colorScheme="blue"
+                          size="xs"
+                        >
                           {selectedTags.length} active
                         </Badge>
                       )}
@@ -158,8 +207,8 @@ export function PostsPageLayout({
                     <CollapseArrow />
                   </Collapsible.Trigger>
                 </Box>
-                <Collapsible.Content className="lg:mt-0 lg:block">
-                  <VStack align="stretch" className="lg:gap-4" gap={3}>
+                <Collapsible.Content className={collapsibleContentClass}>
+                  <VStack align="stretch" className={sidebarStackClass} gap={3}>
                     {sidebarCards}
                   </VStack>
                 </Collapsible.Content>

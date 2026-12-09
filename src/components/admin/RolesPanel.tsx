@@ -18,6 +18,47 @@ import {
   useSetUserRole,
 } from "src/lib/moderation/moderation.hooks";
 import type { AccountModerationEvent } from "src/lib/moderation/moderation.service";
+import { css } from "src/styles/css";
+
+const roleSelectClass = css.class({
+  height: 8,
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 2,
+  fontSize: "sm",
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const historyListClass = css.class({
+  marginTop: 2,
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+});
+
+const historyItemClass = css.class({
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderColor: "$tone-200",
+  paddingBlock: 2,
+  _dark: { borderColor: "$tone-700" },
+});
+
+const eventSummaryClass = css.class({
+  fontSize: "sm",
+});
+
+const eventMetaClass = css.class({
+  fontSize: "xs",
+  color: "$tone-600",
+  _dark: { color: "$tone-300" },
+});
 
 const ASSIGNABLE_ROLES = ["novice", "uploader", "moderator", "admin"] as const;
 
@@ -149,7 +190,7 @@ export function RolesPanel() {
             size="sm"
           />
           <select
-            className="border-tone-300 dark:border-tone-600 dark:bg-tone-800 h-8 rounded-md border bg-white px-2 text-sm"
+            className={roleSelectClass}
             aria-label="Role"
             defaultValue="uploader"
             name="role"
@@ -187,13 +228,10 @@ export function RolesPanel() {
           )}
         {accountModerationEvents.isSuccess &&
           accountModerationEvents.data.length > 0 && (
-            <ul className="mt-2 space-y-2">
+            <ul className={historyListClass}>
               {EffectArray.map(accountModerationEvents.data, (event) => (
-                <li
-                  className="border-tone-200 dark:border-tone-700 border-t py-2"
-                  key={event.id}
-                >
-                  <p className="text-sm">
+                <li className={historyItemClass} key={event.id}>
+                  <p className={eventSummaryClass}>
                     {accountLabel(
                       event.actorName,
                       event.actorUserId,
@@ -201,7 +239,7 @@ export function RolesPanel() {
                     )}{" "}
                     {eventDescription(event)}
                   </p>
-                  <p className="text-tone-600 dark:text-tone-300 text-xs">
+                  <p className={eventMetaClass}>
                     <time dateTime={event.createdAt}>{event.createdAt}</time>
                     {event.reason !== null && ` · ${event.reason}`}
                   </p>

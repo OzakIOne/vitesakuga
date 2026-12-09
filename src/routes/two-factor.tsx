@@ -17,7 +17,88 @@ import {
   useVerifyBackupCode,
   useVerifyTotp,
 } from "src/lib/auth/two-factor.hooks";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const twoFactorPageClass = css.class({
+  display: "flex",
+  minHeight: "calc(100dvh - 8rem)",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingInline: 4,
+  paddingBlock: 8,
+  sm: {
+    paddingInline: 8,
+  },
+});
+
+const twoFactorCardClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+  width: "100%",
+  maxWidth: "md",
+  borderRadius: "2xl",
+  paddingInline: 8,
+  paddingBlock: 12,
+  sm: {
+    paddingInline: 12,
+    paddingBlock: 14,
+  },
+});
+
+const headerBlockClass = css.class({
+  textAlign: "center",
+});
+
+const shieldIconClass = css.class({
+  marginInline: "auto",
+  marginBottom: 4,
+  color: "$accent-600",
+});
+
+const verifyFormClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 5,
+});
+
+const checkboxSelfStartClass = css.class({
+  alignSelf: "flex-start",
+});
+
+const fullWidthClass = css.class({
+  width: "100%",
+});
+
+const switchModeButtonClass = css.class({
+  width: "100%",
+  textAlign: "center",
+  fontSize: "sm",
+  color: "$accent-600",
+  _dark: {
+    color: "$accent-400",
+  },
+  _hover: {
+    textDecoration: "underline",
+  },
+});
+
+const errorTextClass = css.class({
+  textAlign: "center",
+  fontSize: "sm",
+  color: "$danger-600",
+  _dark: {
+    color: "$danger-400",
+  },
+});
+
+const backLinkClass = css.class({
+  _hover: {
+    textDecoration: "underline",
+  },
+});
 
 export const Route = createFileRoute("/two-factor")({
   beforeLoad: ({ context }) => {
@@ -76,12 +157,12 @@ function TwoFactorVerifyPage() {
   };
 
   return (
-    <Box className="flex min-h-[calc(100dvh-8rem)] flex-col items-center justify-center px-4 py-8 sm:px-8">
-      <div className="w-full max-w-md space-y-8 rounded-2xl px-8 py-12 sm:px-12 sm:py-14">
-        <div className="text-center">
+    <Box className={twoFactorPageClass}>
+      <div className={twoFactorCardClass}>
+        <div className={headerBlockClass}>
           <LuShieldCheck
             aria-hidden="true"
-            className="text-accent-600 mx-auto mb-4"
+            className={shieldIconClass}
             size={36}
           />
           <Heading as="h1" size="lg">
@@ -94,7 +175,7 @@ function TwoFactorVerifyPage() {
           </Text>
         </div>
 
-        <form className="space-y-5" onSubmit={handleSubmit}>
+        <form className={verifyFormClass} onSubmit={handleSubmit}>
           <Field.Root id="verification-code" required>
             <Field.Label>
               {mode === "totp" ? "Authenticator code" : "Backup code"}
@@ -121,6 +202,7 @@ function TwoFactorVerifyPage() {
 
           <Checkbox.Root
             checked={trustDevice}
+            className={checkboxSelfStartClass}
             onCheckedChange={(details) =>
               setTrustDevice(details.checked === true)
             }
@@ -133,7 +215,7 @@ function TwoFactorVerifyPage() {
           </Checkbox.Root>
 
           <Button
-            className="w-full"
+            className={fullWidthClass}
             colorPalette="blue"
             disabled={!code || isPending}
             type="submit"
@@ -142,7 +224,7 @@ function TwoFactorVerifyPage() {
           </Button>
 
           <button
-            className="text-accent-600 dark:text-accent-400 w-full text-center text-sm hover:underline"
+            className={switchModeButtonClass}
             onClick={() => {
               setMode(mode === "totp" ? "backup-code" : "totp");
               setCode("");
@@ -156,17 +238,14 @@ function TwoFactorVerifyPage() {
           </button>
 
           {error && (
-            <p
-              className="text-danger-600 dark:text-danger-400 text-center text-sm"
-              role="alert"
-            >
+            <p className={errorTextClass} role="alert">
               {error}
             </p>
           )}
         </form>
 
         <Text color="gray.400" fontSize="sm" textAlign="center">
-          <Link className="hover:underline" to="/login">
+          <Link className={backLinkClass} to="/login">
             Back to login
           </Link>
         </Text>

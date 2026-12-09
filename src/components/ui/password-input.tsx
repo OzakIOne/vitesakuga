@@ -5,9 +5,91 @@ import { passwordStrength } from "check-password-strength";
 import * as React from "react";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 import { PASSWORD_STRENGTH_OPTIONS } from "src/lib/auth/password-policy";
+import { css } from "src/styles/css";
+import { srOnlyClass } from "src/styles/primitives";
 
 import { INPUT_BASE, INPUT_SIZES } from "./field";
-import { cn } from "./ui-utils";
+import { cx } from "./ui-utils";
+
+const passwordRootClass = css.class({
+  position: "relative",
+  width: "full",
+});
+
+const passwordInputEndPaddingClass = css.class({
+  paddingInlineEnd: 10,
+});
+
+const visibilityTriggerClass = css.class({
+  color: "$tone-700",
+  position: "absolute",
+  top: "50%",
+  right: 1,
+  display: "flex",
+  height: 8,
+  width: 8,
+  transform: "translateY(-50%)",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "md",
+  transition: "colors",
+  _hover: { backgroundColor: "$tone-100" },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$tone-400/40",
+    outlineOffset: "2px",
+  },
+  _disabled: {
+    pointerEvents: "none",
+    opacity: 0.5,
+  },
+  _dark: {
+    color: "$tone-300",
+    _hover: { backgroundColor: "$tone-700" },
+  },
+});
+
+const strengthMeterClass = css.class({
+  display: "flex",
+  width: "full",
+  flexDirection: "column",
+  gap: 1,
+});
+
+const strengthBarClass = css.class({
+  display: "flex",
+  width: "full",
+  gap: 1,
+});
+
+const strengthSegmentBaseClass = css.class({
+  height: 1,
+  flex: "1 1 0%",
+  borderRadius: "sm",
+});
+
+const strengthSegmentEmptyClass = css.class({
+  backgroundColor: "$tone-200",
+  _dark: { backgroundColor: "$tone-700" },
+});
+
+const strengthLowClass = css.class({
+  backgroundColor: "$danger-500",
+});
+
+const strengthMediumClass = css.class({
+  backgroundColor: "$warning-500",
+});
+
+const strengthHighClass = css.class({
+  backgroundColor: "$success-500",
+});
+
+const strengthLabelClass = css.class({
+  fontSize: "xs",
+  lineHeight: "1rem",
+});
 
 type PasswordVisibilityProps = {
   defaultVisible?: boolean;
@@ -48,7 +130,7 @@ export function PasswordInput({ ref, ...props }: PasswordInputProps) {
       autoComplete={
         autoComplete as "current-password" | "new-password" | undefined
       }
-      className={cn("relative w-full", rootProps?.className)}
+      className={cx(passwordRootClass, rootProps?.className)}
       defaultVisible={defaultVisible}
       disabled={disabled}
       invalid={invalid}
@@ -62,12 +144,17 @@ export function PasswordInput({ ref, ...props }: PasswordInputProps) {
       <ArkPasswordInput.Control>
         <ArkPasswordInput.Input
           {...rest}
-          className={cn(INPUT_BASE, INPUT_SIZES["md"], "pe-10", className)}
+          className={cx(
+            INPUT_BASE,
+            INPUT_SIZES["md"],
+            passwordInputEndPaddingClass,
+            className,
+          )}
           ref={ref}
         />
         <ArkPasswordInput.VisibilityTrigger
           aria-label="Toggle password visibility"
-          className="text-tone-700 hover:bg-tone-100 focus-visible:ring-tone-400/40 dark:text-tone-300 dark:hover:bg-tone-700 absolute top-1/2 right-1 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+          className={visibilityTriggerClass}
         >
           <ArkPasswordInput.Indicator fallback={visibilityIcon.on}>
             {visibilityIcon.off}
@@ -132,44 +219,44 @@ export function PasswordStrengthMeter({
   ref,
   ...props
 }: PasswordStrengthMeterProps) {
-  const { max = 4, value, label, ...rest } = props;
+  const { max = 4, value, label, className, ...rest } = props;
   const percent = (value / max) * 100;
   const { colorClass, label: defaultLabel } = getColorPalette(percent);
   const accessibleLabel = label ?? defaultLabel;
 
   return (
-    <div className="flex w-full flex-col gap-1" ref={ref} {...rest}>
+    <div className={cx(strengthMeterClass, className)} ref={ref} {...rest}>
       <meter
         aria-label={`Password strength: ${accessibleLabel}`}
         aria-valuetext={accessibleLabel}
-        className="sr-only"
+        className={srOnlyClass}
         low={max * 0.33}
         max={max}
         optimum={max}
         value={value}
       />
-      <div aria-hidden="true" className="flex w-full gap-1">
+      <div aria-hidden="true" className={strengthBarClass}>
         {Array.from({ length: max }).map((_, index) => (
           <div
-            className={cn(
-              "h-1 flex-1 rounded-sm bg-tone-200 dark:bg-tone-700",
-              index < value ? colorClass : undefined,
+            className={cx(
+              strengthSegmentBaseClass,
+              index < value ? colorClass : strengthSegmentEmptyClass,
             )}
             key={index}
           />
         ))}
       </div>
-      {label && <div className="text-xs">{accessibleLabel}</div>}
+      {label && <div className={strengthLabelClass}>{accessibleLabel}</div>}
     </div>
   );
 }
 
 function getColorPalette(percent: number) {
   if (percent < 33) {
-    return { colorClass: "bg-danger-500", label: "Low" };
+    return { colorClass: strengthLowClass, label: "Low" };
   }
   if (percent < 66) {
-    return { colorClass: "bg-warning-500", label: "Medium" };
+    return { colorClass: strengthMediumClass, label: "Medium" };
   }
-  return { colorClass: "bg-success-500", label: "High" };
+  return { colorClass: strengthHighClass, label: "High" };
 }

@@ -4,7 +4,6 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "quoteProps": "as-needed",
   "sortImports": true,
-  "sortTailwindcss": true,
   "ignorePatterns": [
     ".alchemy/",
     "routeTree.gen.ts",

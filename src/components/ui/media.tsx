@@ -1,9 +1,10 @@
 import { Avatar as ArkAvatar } from "@ark-ui/react";
 import * as React from "react";
+import { css } from "src/styles/css";
 
 import {
   classToken,
-  cn,
+  cx,
   useChakraProps,
   type ChakraStyleProps,
 } from "./ui-utils";
@@ -21,7 +22,7 @@ export function Image({
   return (
     <img
       alt={alt ?? ""}
-      className={cn(className)}
+      className={cx(className)}
       decoding={decoding}
       loading={loading}
       style={style}
@@ -33,13 +34,90 @@ export function Image({
 type AvatarSize = "2xl" | "xl" | "lg" | "md" | "sm" | "xs";
 
 const AVATAR_SIZES = {
-  "2xl": "h-24 w-24 text-4xl",
-  xl: "h-16 w-16 text-2xl",
-  lg: "h-12 w-12 text-xl",
-  md: "h-10 w-10 text-lg",
-  sm: "h-8 w-8 text-base",
-  xs: "h-6 w-6 text-xs",
+  "2xl": css.class({
+    height: 24,
+    width: 24,
+    fontSize: "4xl",
+    lineHeight: "2.5rem",
+  }),
+  xl: css.class({
+    height: 16,
+    width: 16,
+    fontSize: "2xl",
+    lineHeight: "2rem",
+  }),
+  lg: css.class({
+    height: 12,
+    width: 12,
+    fontSize: "xl",
+    lineHeight: "1.75rem",
+  }),
+  md: css.class({
+    height: 10,
+    width: 10,
+    fontSize: "lg",
+    lineHeight: "1.75rem",
+  }),
+  sm: css.class({
+    height: 8,
+    width: 8,
+    fontSize: "base",
+    lineHeight: "1.5rem",
+  }),
+  xs: css.class({ height: 6, width: 6, fontSize: "xs", lineHeight: "1rem" }),
 } satisfies Record<AvatarSize, string>;
+
+const avatarRootClass = css.class({
+  position: "relative",
+  display: "inline-flex",
+  flexShrink: 0,
+  overflow: "hidden",
+  borderRadius: "full",
+  backgroundColor: "$tone-200",
+});
+
+const avatarImageClass = css.class({
+  height: "full",
+  width: "full",
+  objectFit: "cover",
+});
+
+const avatarFallbackClass = css.class({
+  display: "flex",
+  height: "full",
+  width: "full",
+  alignItems: "center",
+  justifyContent: "center",
+  backgroundColor: "$tone-200",
+  fontWeight: "medium",
+  color: "$tone-700",
+  _dark: {
+    backgroundColor: "$tone-700",
+    color: "$tone-200",
+  },
+});
+
+const avatarGroupClass = css.class({
+  display: "flex",
+  alignItems: "center",
+});
+
+const cardRootClass = css.class({
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  boxShadow: "sm",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const cardBodyClass = css.class({
+  padding: 4,
+});
 
 export const Avatar = {
   Root: (
@@ -51,8 +129,8 @@ export const Avatar = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkAvatar.Root
-        className={cn(
-          "relative inline-flex shrink-0 overflow-hidden rounded-full bg-tone-200",
+        className={cx(
+          avatarRootClass,
           classToken(AVATAR_SIZES, size, "md"),
           className,
         )}
@@ -74,7 +152,7 @@ export const Avatar = {
     return (
       <ArkAvatar.Image
         alt={alt ?? ""}
-        className={cn("h-full w-full object-cover", className)}
+        className={cx(avatarImageClass, className)}
         src={src || undefined}
         style={style}
         {...others}
@@ -89,10 +167,7 @@ export const Avatar = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkAvatar.Fallback
-        className={cn(
-          "flex h-full w-full items-center justify-center bg-tone-200 font-medium text-tone-700 dark:bg-tone-700 dark:text-tone-200",
-          className,
-        )}
+        className={cx(avatarFallbackClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkAvatar.Fallback>)}
       />
@@ -107,7 +182,7 @@ export function AvatarGroup(
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <div
-      className={cn("flex items-center -space-x-2", className)}
+      className={cx("avatar-group", avatarGroupClass, className)}
       style={style}
       {...(rest as React.HTMLAttributes<HTMLDivElement>)}
     />
@@ -120,10 +195,7 @@ export const Card = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <div
-        className={cn(
-          "rounded-lg border border-tone-200 bg-white shadow-sm dark:border-tone-700 dark:bg-tone-800",
-          className,
-        )}
+        className={cx(cardRootClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -134,7 +206,7 @@ export const Card = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <div
-        className={cn("p-4", className)}
+        className={cx(cardBodyClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />

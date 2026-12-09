@@ -1,5 +1,11 @@
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { Field } from "src/components/ui/field";
+import { css } from "src/styles/css";
+
+const errorTextClass = css.class({
+  fontSize: "sm",
+  overflowWrap: "break-word",
+});
 
 export function FieldInfo({ field }: { field: AnyFieldApi }) {
   const errors: string[] = [];
@@ -22,7 +28,7 @@ export function FieldInfo({ field }: { field: AnyFieldApi }) {
   return (
     <>
       {errors.length > 0 ? (
-        <Field.ErrorText className="text-sm break-words" role="alert">
+        <Field.ErrorText className={errorTextClass} role="alert">
           {errors.join(", ")}
         </Field.ErrorText>
       ) : null}

@@ -5,6 +5,14 @@ import { Popover } from "src/components/ui/overlay";
 import { Text } from "src/components/ui/typography";
 import type { VideoMetadata } from "src/lib/posts/posts.schema";
 import { getVideoMetadataRows } from "src/lib/posts/video-metadata";
+import { css } from "src/styles/css";
+
+const settingsTextClass = css.class({
+  maxHeight: 48,
+  overflowY: "auto",
+  overflowWrap: "break-word",
+  whiteSpace: "pre-wrap",
+});
 
 export function VideoMetadataList({ metadata }: { metadata: VideoMetadata }) {
   return (
@@ -25,7 +33,7 @@ export function VideoMetadataList({ metadata }: { metadata: VideoMetadata }) {
                     <Popover.Content maxW="sm">
                       <Popover.Arrow />
                       <Popover.Body>
-                        <Text className="max-h-48 overflow-y-auto break-words whitespace-pre-wrap">
+                        <Text className={settingsTextClass}>
                           {row.settings}
                         </Text>
                       </Popover.Body>

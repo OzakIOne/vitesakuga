@@ -10,7 +10,18 @@ import {
   useMarkNotificationRead,
   useNotifications,
 } from "src/lib/notifications/notifications.hooks";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const retryButtonClass = css.class({
+  marginTop: 3,
+});
+
+const notificationLinkClass = css.class({
+  _hover: {
+    textDecoration: "underline",
+  },
+});
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: async ({ context }) => {
@@ -102,7 +113,7 @@ function NotificationsPage() {
                   Refresh the inbox and try again.
                 </Alert.Description>
                 <Button
-                  className="mt-3"
+                  className={retryButtonClass}
                   onClick={() => void inbox.refetch()}
                   size="sm"
                 >
@@ -129,7 +140,7 @@ function NotificationsPage() {
               <HStack align="start" justify="space-between">
                 {row.postId !== null ? (
                   <Link
-                    className="hover:underline"
+                    className={notificationLinkClass}
                     params={{ postId: String(row.postId) }}
                     to="/posts/$postId"
                   >

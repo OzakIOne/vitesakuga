@@ -13,11 +13,616 @@ import {
 } from "@ark-ui/react";
 import * as React from "react";
 import { LuCheck, LuChevronDown, LuX } from "react-icons/lu";
+import { css } from "src/styles/css";
 
-import { cn, useChakraProps, type ChakraStyleProps } from "./ui-utils";
+import { cx, useChakraProps, type ChakraStyleProps } from "./ui-utils";
 
-const DIALOG_CONTENT_BASE =
-  "relative z-50 w-full max-w-md overscroll-contain rounded-lg border border-tone-200 bg-white p-6 shadow-xl dark:border-tone-700 dark:bg-tone-900 dark:text-tone-100";
+const fullWidthClass = css.class({
+  width: "full",
+});
+
+const z50Class = css.class({
+  zIndex: "50",
+});
+
+const DIALOG_CONTENT_BASE = css.class({
+  position: "relative",
+  zIndex: "50",
+  width: "full",
+  maxWidth: "md",
+  overscrollBehavior: "contain",
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  padding: 6,
+  boxShadow: "xl",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-900",
+    color: "$tone-100",
+  },
+});
+
+const dialogBackdropClass = css.class({
+  position: "fixed",
+  inset: 0,
+  zIndex: "50",
+  backgroundColor: "$black/50",
+});
+
+const dialogPositionerClass = css.class({
+  position: "fixed",
+  inset: 0,
+  zIndex: "50",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 4,
+});
+
+const dialogHeaderClass = css.class({
+  marginBottom: 4,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 4,
+});
+
+const dialogTitleClass = css.class({
+  fontSize: "lg",
+  lineHeight: "1.75rem",
+  fontWeight: "semibold",
+});
+
+const dialogDescriptionClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  color: "$tone-600",
+  _dark: { color: "$tone-300" },
+});
+
+const bodyTextClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  color: "$tone-700",
+  _dark: { color: "$tone-300" },
+});
+
+const dialogFooterClass = css.class({
+  marginTop: 4,
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 2,
+});
+
+const dialogCloseTriggerClass = css.class({
+  position: "absolute",
+  top: 4,
+  right: 4,
+  borderRadius: "sm",
+  padding: 1,
+  color: "$tone-500",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-100",
+    color: "$tone-700",
+  },
+  _dark: {
+    _hover: { backgroundColor: "$tone-800" },
+  },
+});
+
+const menuContentClass = css.class({
+  minWidth: "11rem",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  padding: 1,
+  boxShadow: "lg",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const menuItemClass = css.class({
+  display: "flex",
+  cursor: "pointer",
+  alignItems: "center",
+  gap: 2,
+  borderRadius: "sm",
+  paddingInline: 2,
+  paddingBlock: 1.5,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  outlineStyle: "none",
+  transition: "colors",
+  _hover: { backgroundColor: "$tone-100" },
+  _highlighted: { backgroundColor: "$tone-100" },
+  _dark: {
+    _hover: { backgroundColor: "$tone-700" },
+    _highlighted: { backgroundColor: "$tone-700" },
+  },
+});
+
+const menuSeparatorClass = css.class({
+  backgroundColor: "$tone-200",
+  marginBlock: 1,
+  height: "px",
+  _dark: { backgroundColor: "$tone-700" },
+});
+
+const popoverContentClass = css.class({
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  padding: 3,
+  boxShadow: "lg",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const popoverArrowClass = css.class({
+  color: "$tone-200",
+  _dark: { color: "$tone-700" },
+});
+
+const collapsibleTriggerClass = css.class({
+  cursor: "pointer",
+  textAlign: "left",
+});
+
+const collapsibleContentClass = css.class({
+  marginTop: 2,
+});
+
+const LIST_BASE = css.class({
+  display: "flex",
+  width: "full",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 2,
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInlineStart: 3,
+  paddingInlineEnd: 10,
+  paddingBlock: 1.5,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  boxShadow: "sm",
+  transition: "colors",
+  _focus: {
+    borderColor: "$accent-500",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/30",
+  },
+  _disabled: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    color: "$tone-100",
+  },
+});
+
+const comboboxLabelClass = css.class({
+  marginBottom: 1,
+  display: "block",
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  fontWeight: "medium",
+  color: "$tone-800",
+  _dark: { color: "$tone-200" },
+});
+
+const comboboxControlClass = css.class({
+  position: "relative",
+});
+
+const comboboxIndicatorGroupClass = css.class({
+  position: "absolute",
+  top: "50%",
+  right: 2,
+  display: "flex",
+  transform: "translateY(-50%)",
+  alignItems: "center",
+});
+
+const comboboxTriggerClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  color: "$tone-500",
+  _dark: { color: "$tone-400" },
+});
+
+const comboboxContentClass = css.class({
+  marginTop: 1,
+  maxHeight: 60,
+  width: "var(--reference-width)",
+  overflow: "auto",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  padding: 1,
+  boxShadow: "lg",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const comboboxItemGroupClass = css.class({
+  paddingBlock: 0.5,
+});
+
+const comboboxItemGroupLabelClass = css.class({
+  paddingInline: 2,
+  paddingBlock: 1,
+  fontSize: "xs",
+  lineHeight: "1rem",
+  fontWeight: "medium",
+  color: "$tone-500",
+  _dark: { color: "$tone-400" },
+});
+
+const comboboxItemClass = css.class({
+  display: "flex",
+  cursor: "pointer",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 2,
+  borderRadius: "sm",
+  paddingInline: 2,
+  paddingBlock: 1.5,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  outlineStyle: "none",
+  _hover: { backgroundColor: "$tone-100" },
+  _highlighted: { backgroundColor: "$tone-100" },
+  _dark: {
+    _hover: { backgroundColor: "$tone-700" },
+    _highlighted: { backgroundColor: "$tone-700" },
+  },
+});
+
+const comboboxItemTextClass = css.class({
+  minWidth: 0,
+  flex: "1 1 0%",
+});
+
+const comboboxItemIndicatorClass = css.class({
+  color: "$accent-600",
+  _dark: { color: "$accent-400" },
+});
+
+const comboboxEmptyClass = css.class({
+  paddingInline: 2,
+  paddingBlock: 1.5,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  color: "$tone-500",
+  _dark: { color: "$tone-400" },
+});
+
+const TAGS_CONTROL_BASE = css.class({
+  display: "flex",
+  width: "full",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 1.5,
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  padding: 1.5,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  boxShadow: "sm",
+  transition: "colors",
+  _focusWithin: {
+    borderColor: "$accent-500",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/30",
+  },
+  _disabled: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    color: "$tone-100",
+  },
+});
+
+const tagsItemClass = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+});
+
+const tagsItemPreviewClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  gap: 1,
+  borderRadius: "sm",
+  backgroundColor: "$tone-100",
+  paddingInline: 2,
+  paddingBlock: 0.5,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  _dark: { backgroundColor: "$tone-700" },
+});
+
+const tagsItemTextClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+});
+
+const tagsItemDeleteTriggerClass = css.class({
+  cursor: "pointer",
+  borderRadius: "sm",
+  padding: 0.5,
+  color: "$tone-500",
+  transition: "colors",
+  _hover: { color: "$danger-600" },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$danger-500/40",
+  },
+  _dark: {
+    color: "$tone-400",
+    _hover: { color: "$danger-400" },
+  },
+});
+
+const tagsItemInputClass = css.class({
+  width: "full",
+  borderRadius: "sm",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 1,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  outlineStyle: "none",
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const tagsInputClass = css.class({
+  minWidth: "6rem",
+  flex: "1 1 0%",
+  backgroundColor: "transparent",
+  paddingInline: 1,
+  paddingBlock: 1,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  outlineStyle: "none",
+  _placeholder: { color: "$tone-400" },
+});
+
+const tagsClearTriggerClass = css.class({
+  cursor: "pointer",
+  borderRadius: "sm",
+  padding: 1,
+  color: "$tone-500",
+  transition: "colors",
+  _hover: { color: "$danger-600" },
+  _dark: {
+    color: "$tone-400",
+    _hover: { color: "$danger-400" },
+  },
+});
+
+const sliderRootClass = css.class({
+  width: "full",
+  touchAction: "none",
+  userSelect: "none",
+});
+
+const sliderLabelClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  fontWeight: "medium",
+});
+
+const sliderValueTextClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  color: "$tone-600",
+  _dark: { color: "$tone-400" },
+});
+
+const sliderControlClass = css.class({
+  position: "relative",
+  display: "flex",
+  height: 6,
+  alignItems: "center",
+});
+
+const sliderTrackClass = css.class({
+  position: "relative",
+  height: 1.5,
+  width: "full",
+  overflow: "hidden",
+  borderRadius: "full",
+  backgroundColor: "$tone-200",
+  _dark: { backgroundColor: "$tone-700" },
+});
+
+const sliderRangeClass = css.class({
+  position: "absolute",
+  height: "full",
+  borderRadius: "full",
+  backgroundColor: "$accent-600",
+});
+
+const sliderThumbClass = css.class({
+  display: "block",
+  height: 4,
+  width: 4,
+  borderRadius: "full",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  boxShadow: "sm",
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/60",
+    outlineOffset: "2px",
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const fileUploadRootClass = css.class({
+  display: "flex",
+  width: "full",
+  flexDirection: "column",
+});
+
+const fileUploadDropzoneClass = css.class({
+  display: "flex",
+  cursor: "pointer",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 2,
+  borderRadius: "lg",
+  borderWidth: "2px",
+  borderStyle: "dashed",
+  borderColor: "$tone-300",
+  backgroundColor: "$tone-50",
+  padding: 6,
+  textAlign: "center",
+  transition: "colors",
+  _hover: {
+    borderColor: "$tone-400",
+    backgroundColor: "$tone-100",
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    _hover: {
+      borderColor: "$tone-500",
+      backgroundColor: "$tone-700",
+    },
+  },
+});
+
+const fileUploadDropzoneContentClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 1,
+});
+
+const fileUploadListClass = css.class({
+  marginTop: 2,
+  width: "full",
+});
+
+const fileUploadItemGroupClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+});
+
+const fileUploadItemClass = css.class({
+  display: "flex",
+  width: "full",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 2,
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-800",
+  },
+});
+
+const fileUploadItemMetaClass = css.class({
+  display: "flex",
+  minWidth: 0,
+  alignItems: "center",
+  gap: 2,
+});
+
+const fileUploadItemNameClass = css.class({
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  fontWeight: "medium",
+});
+
+const fileUploadItemSizeClass = css.class({
+  color: "$tone-600",
+  flexShrink: 0,
+  fontSize: "xs",
+  lineHeight: "1rem",
+  _dark: { color: "$tone-400" },
+});
+
+const fileUploadItemDeleteClass = css.class({
+  color: "$tone-500",
+  borderRadius: "sm",
+  padding: 1,
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-100",
+    color: "$danger-600",
+  },
+  _dark: {
+    color: "$tone-400",
+    _hover: {
+      backgroundColor: "$tone-700",
+      color: "$danger-400",
+    },
+  },
+});
+
+const fileUploadClearTriggerClass = css.class({
+  color: "$accent-600",
+  marginTop: 2,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  _hover: { textDecoration: "underline" },
+  _dark: { color: "$accent-400" },
+});
 
 export const Dialog = {
   Root: (props: React.ComponentProps<typeof ArkDialog.Root>) => (
@@ -34,7 +639,7 @@ export const Dialog = {
     // style; the remaining rest props spread onto the typed Ark component.
     return (
       <ArkDialog.Backdrop
-        className={cn("fixed inset-0 z-50 bg-black/50", className)}
+        className={cx(dialogBackdropClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkDialog.Backdrop>)}
       />
@@ -47,10 +652,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkDialog.Positioner
-        className={cn(
-          "fixed inset-0 z-50 flex items-center justify-center p-4",
-          className,
-        )}
+        className={cx(dialogPositionerClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkDialog.Positioner>)}
       />
@@ -63,7 +665,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkDialog.Content
-        className={cn(DIALOG_CONTENT_BASE, className)}
+        className={cx(DIALOG_CONTENT_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkDialog.Content>)}
       />
@@ -74,10 +676,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <div
-        className={cn(
-          "mb-4 flex items-center justify-between gap-4",
-          className,
-        )}
+        className={cx(dialogHeaderClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -90,7 +689,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkDialog.Title
-        className={cn("text-lg font-semibold", className)}
+        className={cx(dialogTitleClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkDialog.Title>)}
       />
@@ -104,7 +703,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkDialog.Description
-        className={cn("text-sm text-tone-600 dark:text-tone-300", className)}
+        className={cx(dialogDescriptionClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkDialog.Description>)}
       />
@@ -115,7 +714,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <div
-        className={cn("text-sm text-tone-700 dark:text-tone-300", className)}
+        className={cx(bodyTextClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -126,7 +725,7 @@ export const Dialog = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <div
-        className={cn("mt-4 flex justify-end gap-2", className)}
+        className={cx(dialogFooterClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -141,10 +740,7 @@ export const Dialog = {
     return (
       <ArkDialog.CloseTrigger
         aria-label="Close dialog"
-        className={cn(
-          "absolute top-4 right-4 rounded p-1 text-tone-500 transition-colors hover:bg-tone-100 hover:text-tone-700 dark:hover:bg-tone-800",
-          className,
-        )}
+        className={cx(dialogCloseTriggerClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkDialog.CloseTrigger>)}
       >
@@ -171,7 +767,7 @@ export const Menu = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkMenu.Positioner
-        className={cn("z-50", className)}
+        className={cx(z50Class, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkMenu.Positioner>)}
       />
@@ -184,10 +780,7 @@ export const Menu = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkMenu.Content
-        className={cn(
-          "min-w-44 rounded-md border border-tone-200 bg-white p-1 shadow-lg dark:border-tone-700 dark:bg-tone-800",
-          className,
-        )}
+        className={cx(menuContentClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkMenu.Content>)}
       />
@@ -200,20 +793,14 @@ export const Menu = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkMenu.Item
-        className={cn(
-          "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none transition-colors hover:bg-tone-100 data-[highlighted]:bg-tone-100 dark:hover:bg-tone-700 dark:data-[highlighted]:bg-tone-700",
-          className,
-        )}
+        className={cx(menuItemClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkMenu.Item>)}
       />
     );
   },
   Separator: (props: React.ComponentProps<typeof ArkMenu.Separator>) => (
-    <ArkMenu.Separator
-      className="bg-tone-200 dark:bg-tone-700 my-1 h-px"
-      {...props}
-    />
+    <ArkMenu.Separator className={menuSeparatorClass} {...props} />
   ),
 };
 
@@ -232,7 +819,7 @@ export const Popover = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkPopover.Positioner
-        className={cn("z-50", className)}
+        className={cx(z50Class, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkPopover.Positioner>)}
       />
@@ -245,17 +832,14 @@ export const Popover = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkPopover.Content
-        className={cn(
-          "rounded-md border border-tone-200 bg-white p-3 shadow-lg dark:border-tone-700 dark:bg-tone-800",
-          className,
-        )}
+        className={cx(popoverContentClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkPopover.Content>)}
       />
     );
   },
   Arrow: (props: React.ComponentProps<typeof ArkPopover.Arrow>) => (
-    <ArkPopover.Arrow className="text-tone-200 dark:text-tone-700" {...props} />
+    <ArkPopover.Arrow className={popoverArrowClass} {...props} />
   ),
   ArrowTip: ArkPopover.ArrowTip,
   Body: (props: React.HTMLAttributes<HTMLDivElement> & ChakraStyleProps) => {
@@ -263,7 +847,7 @@ export const Popover = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <div
-        className={cn("text-sm text-tone-700 dark:text-tone-300", className)}
+        className={cx(bodyTextClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -283,7 +867,7 @@ export const Collapsible = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCollapsible.Trigger
-        className={cn("cursor-pointer text-left", className)}
+        className={cx(collapsibleTriggerClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCollapsible.Trigger>)}
       />
@@ -297,7 +881,7 @@ export const Collapsible = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCollapsible.Content
-        className={cn("mt-2", className)}
+        className={cx(collapsibleContentClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCollapsible.Content>)}
       />
@@ -306,9 +890,6 @@ export const Collapsible = {
 };
 
 export { useCollapsibleContext };
-
-const LIST_BASE =
-  "flex w-full items-center justify-between gap-2 rounded-md border border-tone-300 bg-white px-3 py-1.5 text-sm shadow-sm transition-colors focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-tone-600 dark:bg-tone-800 dark:text-tone-100";
 
 export const Combobox = {
   Root: (
@@ -321,7 +902,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Root
-        className={cn("w-full", className)}
+        className={cx(fullWidthClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Root>)}
       />
@@ -340,7 +921,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.RootProvider
-        className={cn("w-full", className)}
+        className={cx(fullWidthClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.RootProvider>)}
       />
@@ -353,10 +934,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Label
-        className={cn(
-          "mb-1 block text-sm font-medium text-tone-800 dark:text-tone-200",
-          className,
-        )}
+        className={cx(comboboxLabelClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Label>)}
       />
@@ -369,7 +947,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Control
-        className={cn("relative", className)}
+        className={cx(comboboxControlClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Control>)}
       />
@@ -387,21 +965,14 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Input
-        className={cn(
-          isComposed ? undefined : LIST_BASE,
-          isComposed ? undefined : "pe-10",
-          className,
-        )}
+        className={cx(isComposed ? undefined : LIST_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Input>)}
       />
     );
   },
   IndicatorGroup: (props: React.HTMLAttributes<HTMLSpanElement>) => (
-    <span
-      className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center"
-      {...props}
-    />
+    <span className={comboboxIndicatorGroupClass} {...props} />
   ),
   ClearTrigger: (
     props: React.ComponentProps<typeof ArkCombobox.ClearTrigger> &
@@ -412,10 +983,7 @@ export const Combobox = {
     return (
       <ArkCombobox.ClearTrigger
         aria-label="Clear"
-        className={cn(
-          "flex items-center text-tone-500 dark:text-tone-400",
-          className,
-        )}
+        className={cx(comboboxTriggerClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.ClearTrigger>)}
       >
@@ -426,7 +994,7 @@ export const Combobox = {
   Trigger: (props: React.ComponentProps<typeof ArkCombobox.Trigger>) => (
     <ArkCombobox.Trigger
       aria-label="Open options"
-      className="text-tone-500 dark:text-tone-400 flex items-center"
+      className={comboboxTriggerClass}
       {...props}
     >
       <LuChevronDown />
@@ -440,7 +1008,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Positioner
-        className={cn("z-50", className)}
+        className={cx(z50Class, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Positioner>)}
       />
@@ -453,17 +1021,14 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Content
-        className={cn(
-          "mt-1 max-h-60 w-[var(--reference-width)] overflow-auto rounded-md border border-tone-200 bg-white p-1 shadow-lg dark:border-tone-700 dark:bg-tone-800",
-          className,
-        )}
+        className={cx(comboboxContentClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Content>)}
       />
     );
   },
   ItemGroup: (props: React.ComponentProps<typeof ArkCombobox.ItemGroup>) => (
-    <ArkCombobox.ItemGroup className="py-0.5" {...props} />
+    <ArkCombobox.ItemGroup className={comboboxItemGroupClass} {...props} />
   ),
   ItemGroupLabel: (
     props: React.ComponentProps<typeof ArkCombobox.ItemGroupLabel> &
@@ -473,10 +1038,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.ItemGroupLabel
-        className={cn(
-          "px-2 py-1 text-xs font-medium text-tone-500 dark:text-tone-400",
-          className,
-        )}
+        className={cx(comboboxItemGroupLabelClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.ItemGroupLabel>)}
       />
@@ -489,10 +1051,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Item
-        className={cn(
-          "flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-sm outline-none hover:bg-tone-100 data-[highlighted]:bg-tone-100 dark:hover:bg-tone-700 dark:data-[highlighted]:bg-tone-700",
-          className,
-        )}
+        className={cx(comboboxItemClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Item>)}
       />
@@ -505,7 +1064,7 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.ItemText
-        className={cn("min-w-0 flex-1", className)}
+        className={cx(comboboxItemTextClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.ItemText>)}
       />
@@ -515,7 +1074,7 @@ export const Combobox = {
     props: React.ComponentProps<typeof ArkCombobox.ItemIndicator>,
   ) => (
     <ArkCombobox.ItemIndicator
-      className="text-accent-600 dark:text-accent-400"
+      className={comboboxItemIndicatorClass}
       {...props}
     >
       <LuCheck />
@@ -528,19 +1087,13 @@ export const Combobox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkCombobox.Empty
-        className={cn(
-          "px-2 py-1.5 text-sm text-tone-500 dark:text-tone-400",
-          className,
-        )}
+        className={cx(comboboxEmptyClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCombobox.Empty>)}
       />
     );
   },
 };
-
-const TAGS_CONTROL_BASE =
-  "flex w-full flex-wrap items-center gap-1.5 rounded-md border border-tone-300 bg-white p-1.5 text-sm shadow-sm transition-colors focus-within:border-accent-500 focus-within:ring-2 focus-within:ring-accent-500/30 focus-within:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-tone-600 dark:bg-tone-800 dark:text-tone-100";
 
 export const TagsInput = {
   RootProvider: (
@@ -556,7 +1109,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.RootProvider
-        className={cn("w-full", className)}
+        className={cx(fullWidthClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.RootProvider>)}
       />
@@ -569,7 +1122,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.Control
-        className={cn(TAGS_CONTROL_BASE, className)}
+        className={cx(TAGS_CONTROL_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.Control>)}
       />
@@ -582,7 +1135,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.Item
-        className={cn("inline-flex items-center", className)}
+        className={cx(tagsItemClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.Item>)}
       />
@@ -596,10 +1149,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.ItemPreview
-        className={cn(
-          "flex items-center gap-1 rounded bg-tone-100 px-2 py-0.5 text-sm dark:bg-tone-700",
-          className,
-        )}
+        className={cx(tagsItemPreviewClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.ItemPreview>)}
       />
@@ -613,7 +1163,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.ItemText
-        className={cn("text-sm", className)}
+        className={cx(tagsItemTextClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.ItemText>)}
       />
@@ -628,10 +1178,7 @@ export const TagsInput = {
     return (
       <ArkTagsInput.ItemDeleteTrigger
         aria-label="Remove tag"
-        className={cn(
-          "cursor-pointer rounded p-0.5 text-tone-500 transition-colors hover:text-danger-600 focus-visible:ring-2 focus-visible:ring-danger-500/40 focus-visible:outline-none dark:text-tone-400 dark:hover:text-danger-400",
-          className,
-        )}
+        className={cx(tagsItemDeleteTriggerClass, className)}
         style={style}
         {...(rest as React.ComponentProps<
           typeof ArkTagsInput.ItemDeleteTrigger
@@ -649,10 +1196,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.ItemInput
-        className={cn(
-          "w-full rounded border border-tone-300 bg-white px-1 text-sm outline-none dark:border-tone-600 dark:bg-tone-800",
-          className,
-        )}
+        className={cx(tagsItemInputClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.ItemInput>)}
       />
@@ -665,10 +1209,7 @@ export const TagsInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkTagsInput.Input
-        className={cn(
-          "min-w-24 flex-1 bg-transparent px-1 py-1 text-sm outline-none placeholder:text-tone-400",
-          className,
-        )}
+        className={cx(tagsInputClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.Input>)}
       />
@@ -683,10 +1224,7 @@ export const TagsInput = {
     return (
       <ArkTagsInput.ClearTrigger
         aria-label="Clear all tags"
-        className={cn(
-          "cursor-pointer rounded p-1 text-tone-500 transition-colors hover:text-danger-600 dark:text-tone-400 dark:hover:text-danger-400",
-          className,
-        )}
+        className={cx(tagsClearTriggerClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkTagsInput.ClearTrigger>)}
       >
@@ -704,7 +1242,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.Root
-        className={cn("w-full touch-none select-none", className)}
+        className={cx(sliderRootClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.Root>)}
       />
@@ -717,7 +1255,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.Label
-        className={cn("text-sm font-medium", className)}
+        className={cx(sliderLabelClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.Label>)}
       />
@@ -730,7 +1268,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.ValueText
-        className={cn("text-sm text-tone-600 dark:text-tone-400", className)}
+        className={cx(sliderValueTextClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.ValueText>)}
       />
@@ -743,7 +1281,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.Control
-        className={cn("relative flex h-6 items-center", className)}
+        className={cx(sliderControlClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.Control>)}
       />
@@ -756,10 +1294,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.Track
-        className={cn(
-          "relative h-1.5 w-full overflow-hidden rounded-full bg-tone-200 dark:bg-tone-700",
-          className,
-        )}
+        className={cx(sliderTrackClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.Track>)}
       />
@@ -772,7 +1307,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.Range
-        className={cn("absolute h-full rounded-full bg-accent-600", className)}
+        className={cx(sliderRangeClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.Range>)}
       />
@@ -785,10 +1320,7 @@ export const Slider = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkSlider.Thumb
-        className={cn(
-          "block h-4 w-4 rounded-full border border-tone-300 bg-white shadow-sm focus-visible:ring-2 focus-visible:ring-accent-500/60 focus-visible:ring-offset-2 focus-visible:outline-none dark:border-tone-600 dark:bg-tone-800 dark:focus-visible:ring-offset-tone-900",
-          className,
-        )}
+        className={cx(sliderThumbClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkSlider.Thumb>)}
       />
@@ -805,7 +1337,7 @@ export const FileUpload = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkFileUpload.Root
-        className={cn("flex w-full flex-col", className)}
+        className={cx(fileUploadRootClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkFileUpload.Root>)}
       />
@@ -826,10 +1358,7 @@ export const FileUpload = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkFileUpload.Dropzone
-        className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-tone-300 bg-tone-50 p-6 text-center transition-colors hover:border-tone-400 hover:bg-tone-100 dark:border-tone-600 dark:bg-tone-800 dark:hover:border-tone-500 dark:hover:bg-tone-700",
-          className,
-        )}
+        className={cx(fileUploadDropzoneClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkFileUpload.Dropzone>)}
       />
@@ -842,7 +1371,7 @@ export const FileUpload = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <div
-        className={cn("flex flex-col items-center gap-1", className)}
+        className={cx(fileUploadDropzoneContentClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -861,23 +1390,25 @@ export const FileUpload = {
     const files = api.acceptedFiles;
     if (files.length === 0) return null;
     return (
-      <div className={cn("mt-2 w-full", className)} {...props}>
-        <ArkFileUpload.ItemGroup className="space-y-2">
+      <div className={cx(fileUploadListClass, className)} {...props}>
+        <ArkFileUpload.ItemGroup className={fileUploadItemGroupClass}>
           {files.map((file) => (
             <ArkFileUpload.Item
-              className="border-tone-200 dark:border-tone-700 dark:bg-tone-800 flex w-full items-center justify-between gap-2 rounded-md border bg-white px-3 py-2 text-sm"
+              className={fileUploadItemClass}
               file={file}
               key={file.name}
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <ArkFileUpload.ItemName className="truncate font-medium" />
+              <span className={fileUploadItemMetaClass}>
+                <ArkFileUpload.ItemName className={fileUploadItemNameClass} />
                 {showSize && (
-                  <ArkFileUpload.ItemSizeText className="text-tone-600 dark:text-tone-400 shrink-0 text-xs" />
+                  <ArkFileUpload.ItemSizeText
+                    className={fileUploadItemSizeClass}
+                  />
                 )}
               </span>
               <ArkFileUpload.ItemDeleteTrigger
                 aria-label={`Remove ${file.name}`}
-                className="text-tone-500 hover:bg-tone-100 hover:text-danger-600 dark:text-tone-400 dark:hover:bg-tone-700 dark:hover:text-danger-400 rounded p-1 transition-colors"
+                className={fileUploadItemDeleteClass}
               >
                 <LuX />
               </ArkFileUpload.ItemDeleteTrigger>
@@ -885,7 +1416,7 @@ export const FileUpload = {
           ))}
         </ArkFileUpload.ItemGroup>
         {clearable && (
-          <ArkFileUpload.ClearTrigger className="text-accent-600 dark:text-accent-400 mt-2 text-sm hover:underline">
+          <ArkFileUpload.ClearTrigger className={fileUploadClearTriggerClass}>
             Clear all
           </ArkFileUpload.ClearTrigger>
         )}

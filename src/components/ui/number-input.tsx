@@ -1,11 +1,92 @@
 import { NumberInput as ArkNumberInput } from "@ark-ui/react";
 import * as React from "react";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
+import { css } from "src/styles/css";
 
-import { cn, useChakraProps, type ChakraStyleProps } from "./ui-utils";
+import { cx, useChakraProps, type ChakraStyleProps } from "./ui-utils";
 
-const TRIGGER_BASE =
-  "flex w-9 cursor-pointer items-center justify-center rounded-md border border-tone-300 bg-white text-tone-500 shadow-sm transition-colors hover:bg-tone-100 focus-visible:ring-2 focus-visible:ring-accent-500/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-tone-600 dark:bg-tone-800 dark:hover:bg-tone-700";
+const TRIGGER_BASE = css.class({
+  display: "flex",
+  width: 9,
+  cursor: "pointer",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  color: "$tone-500",
+  boxShadow: "sm",
+  transition: "colors",
+  _hover: { backgroundColor: "$tone-100" },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/30",
+  },
+  _disabled: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    _hover: { backgroundColor: "$tone-700" },
+  },
+});
+
+const rootClass = css.class({
+  width: "full",
+});
+
+const labelClass = css.class({
+  marginBottom: 1,
+  display: "block",
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  fontWeight: "medium",
+  color: "$tone-800",
+  _dark: { color: "$tone-200" },
+});
+
+const controlClass = css.class({
+  display: "flex",
+  alignItems: "stretch",
+  gap: 1,
+});
+
+const inputClass = css.class({
+  minWidth: 0,
+  flex: "1 1 0%",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  color: "$tone-900",
+  boxShadow: "sm",
+  transition: "colors",
+  _focus: {
+    borderColor: "$accent-500",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/30",
+  },
+  _disabled: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    color: "$tone-100",
+  },
+});
 
 export const NumberInput = {
   Root: (
@@ -15,7 +96,7 @@ export const NumberInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkNumberInput.Root
-        className={cn("w-full", className)}
+        className={cx(rootClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkNumberInput.Root>)}
       />
@@ -28,10 +109,7 @@ export const NumberInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkNumberInput.Label
-        className={cn(
-          "mb-1 block text-sm font-medium text-tone-800 dark:text-tone-200",
-          className,
-        )}
+        className={cx(labelClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkNumberInput.Label>)}
       />
@@ -45,7 +123,7 @@ export const NumberInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkNumberInput.Control
-        className={cn("flex items-stretch gap-1", className)}
+        className={cx(controlClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkNumberInput.Control>)}
       />
@@ -58,10 +136,7 @@ export const NumberInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkNumberInput.Input
-        className={cn(
-          "min-w-0 flex-1 rounded-md border border-tone-300 bg-white px-3 py-2 text-sm text-tone-900 shadow-sm transition-colors focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-tone-600 dark:bg-tone-800 dark:text-tone-100",
-          className,
-        )}
+        className={cx(inputClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkNumberInput.Input>)}
       />
@@ -75,7 +150,7 @@ export const NumberInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkNumberInput.IncrementTrigger
-        className={cn(TRIGGER_BASE, className)}
+        className={cx(TRIGGER_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<
           typeof ArkNumberInput.IncrementTrigger
@@ -93,7 +168,7 @@ export const NumberInput = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component at the call site.
     return (
       <ArkNumberInput.DecrementTrigger
-        className={cn(TRIGGER_BASE, className)}
+        className={cx(TRIGGER_BASE, className)}
         style={style}
         {...(rest as React.ComponentProps<
           typeof ArkNumberInput.DecrementTrigger

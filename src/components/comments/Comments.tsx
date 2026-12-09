@@ -24,7 +24,15 @@ import type { fetchComments } from "src/lib/comments/comments.service";
 import { useCommentDraft } from "src/lib/comments/useCommentDraft";
 import { deTokenizeForEditing } from "src/lib/mentions/mentions";
 import { useCommentsFns } from "src/lib/server-fns.context";
+import { css } from "src/styles/css";
 import { formatDateUtc } from "src/utils/date-format";
+
+const authorLinkClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  gap: 2,
+  _hover: { textDecoration: "underline" },
+});
 
 type CommentsProps = {
   postId: number;
@@ -206,7 +214,7 @@ function CommentItem({
         <HStack align="center" justify="space-between">
           <HStack align="center" gap={2}>
             <Link
-              className="flex items-center gap-2 hover:underline"
+              className={authorLinkClass}
               params={{ id: comment.userId }}
               to="/users/$id"
             >

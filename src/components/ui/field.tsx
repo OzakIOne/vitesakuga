@@ -1,13 +1,47 @@
 import { Checkbox as ArkCheckbox, Field as ArkField } from "@ark-ui/react";
 import * as React from "react";
 import { LuCheck } from "react-icons/lu";
+import { css } from "src/styles/css";
 
 import {
   classToken,
-  cn,
+  cx,
   useChakraProps,
   type ChakraStyleProps,
 } from "./ui-utils";
+
+const fieldRootClass = css.class({
+  display: "flex",
+  width: "full",
+  flexDirection: "column",
+  gap: 1.5,
+});
+
+const fieldLabelClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  fontWeight: "medium",
+  color: "$tone-800",
+  _dark: { color: "$tone-200" },
+});
+
+const fieldRequiredIndicatorClass = css.class({
+  color: "$danger-500",
+});
+
+const fieldHelperTextClass = css.class({
+  fontSize: "xs",
+  lineHeight: "1rem",
+  color: "$tone-600",
+  _dark: { color: "$tone-400" },
+});
+
+const fieldErrorTextClass = css.class({
+  fontSize: "xs",
+  lineHeight: "1rem",
+  color: "$danger-600",
+  _dark: { color: "$danger-400" },
+});
 
 export const Field = {
   Root: (
@@ -17,7 +51,7 @@ export const Field = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkField.Root
-        className={cn("flex w-full flex-col gap-1.5", className)}
+        className={cx(fieldRootClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkField.Root>)}
       />
@@ -30,10 +64,7 @@ export const Field = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkField.Label
-        className={cn(
-          "text-sm font-medium text-tone-800 dark:text-tone-200",
-          className,
-        )}
+        className={cx(fieldLabelClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkField.Label>)}
       />
@@ -47,7 +78,7 @@ export const Field = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkField.RequiredIndicator
-        className={cn("text-danger-500", className)}
+        className={cx(fieldRequiredIndicatorClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkField.RequiredIndicator>)}
       />
@@ -60,7 +91,7 @@ export const Field = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkField.HelperText
-        className={cn("text-xs text-tone-600 dark:text-tone-400", className)}
+        className={cx(fieldHelperTextClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkField.HelperText>)}
       />
@@ -73,10 +104,7 @@ export const Field = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkField.ErrorText
-        className={cn(
-          "text-xs text-danger-600 dark:text-danger-400",
-          className,
-        )}
+        className={cx(fieldErrorTextClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkField.ErrorText>)}
       />
@@ -87,14 +115,149 @@ export const Field = {
 type InputSize = "xs" | "sm" | "md" | "lg";
 
 export const INPUT_SIZES = {
-  xs: "h-7 px-2 text-xs",
-  sm: "h-8 px-2.5 text-sm",
-  md: "h-10 px-3 text-sm",
-  lg: "h-12 px-4 text-base",
+  xs: css.class({
+    height: 7,
+    paddingInline: 2,
+    fontSize: "xs",
+    lineHeight: "1rem",
+  }),
+  sm: css.class({
+    height: 8,
+    paddingInline: 2.5,
+    fontSize: "sm",
+    lineHeight: "1.25rem",
+  }),
+  md: css.class({
+    height: 10,
+    paddingInline: 3,
+    fontSize: "sm",
+    lineHeight: "1.25rem",
+  }),
+  lg: css.class({
+    height: 12,
+    paddingInline: 4,
+    fontSize: "base",
+    lineHeight: "1.5rem",
+  }),
 } satisfies Record<InputSize, string>;
 
-export const INPUT_BASE =
-  "w-full rounded-md border border-tone-300 bg-white text-tone-900 shadow-sm transition-colors placeholder:text-tone-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-tone-600 dark:bg-tone-800 dark:text-tone-100";
+export const INPUT_BASE = css.class({
+  width: "full",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  color: "$tone-900",
+  boxShadow: "sm",
+  transition: "colors",
+  _placeholder: { color: "$tone-400" },
+  _focus: {
+    borderColor: "$accent-500",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/30",
+  },
+  _disabled: {
+    cursor: "not-allowed",
+    opacity: 0.5,
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    color: "$tone-100",
+  },
+});
+
+const textareaClass = css.class({
+  minHeight: 20,
+  resize: "vertical",
+  paddingInline: 3,
+  paddingBlock: 2,
+});
+
+const inputGroupClass = css.class({
+  position: "relative",
+  display: "flex",
+  width: "full",
+  alignItems: "center",
+});
+
+const inputGroupStartPaddingClass = css.class({
+  paddingInlineStart: 10,
+});
+
+const inputGroupEndPaddingClass = css.class({
+  paddingInlineEnd: 10,
+});
+
+const inputGroupStartElementClass = css.class({
+  color: "$tone-500",
+  pointerEvents: "none",
+  position: "absolute",
+  insetInlineStart: 3,
+  top: "50%",
+  zIndex: "10",
+  transform: "translateY(-50%)",
+});
+
+const inputGroupEndElementClass = css.class({
+  position: "absolute",
+  insetInlineEnd: 2,
+  top: "50%",
+  zIndex: "10",
+  transform: "translateY(-50%)",
+});
+
+const checkboxRootClass = css.class({
+  display: "inline-flex",
+  cursor: "pointer",
+  alignItems: "center",
+  gap: 2,
+});
+
+const checkboxControlClass = css.class({
+  display: "flex",
+  height: 4,
+  width: 4,
+  flexShrink: 0,
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "sm",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-300",
+  backgroundColor: "$white",
+  transition: "colors",
+  _groupHover: { borderColor: "$tone-400" },
+  _checked: {
+    borderColor: "$accent-600",
+    backgroundColor: "$accent-600",
+  },
+  _dark: {
+    borderColor: "$tone-600",
+    backgroundColor: "$tone-800",
+    _groupHover: { borderColor: "$tone-500" },
+    _checked: {
+      borderColor: "$accent-600",
+      backgroundColor: "$accent-600",
+    },
+  },
+});
+
+const checkboxIndicatorClass = css.class({
+  color: "$white",
+});
+
+const checkboxCheckIconClass = css.class({
+  height: 3,
+  width: 3,
+});
+
+const checkboxLabelClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+});
 
 type InputProps = {
   size?: string;
@@ -106,7 +269,7 @@ export function Input({ size = "md", ...props }: InputProps) {
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <ArkField.Input
-      className={cn(INPUT_BASE, classToken(INPUT_SIZES, size, "md"), className)}
+      className={cx(INPUT_BASE, classToken(INPUT_SIZES, size, "md"), className)}
       style={style}
       {...(rest as React.ComponentProps<typeof ArkField.Input>)}
     />
@@ -124,7 +287,7 @@ export function Textarea(props: TextareaProps) {
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <ArkField.Textarea
-      className={cn(INPUT_BASE, "min-h-20 resize-y px-3 py-2", className)}
+      className={cx(INPUT_BASE, textareaClass, className)}
       style={style}
       {...(rest as React.ComponentProps<typeof ArkField.Textarea>)}
     />
@@ -149,29 +312,25 @@ export function InputGroup({
     className?: string;
   }>;
   const childWithPadding = React.cloneElement(child, {
-    className: cn(
+    className: cx(
       child.props.className,
-      startElement ? "ps-10" : undefined,
-      endElement ? "pe-10" : undefined,
+      startElement ? inputGroupStartPaddingClass : undefined,
+      endElement ? inputGroupEndPaddingClass : undefined,
     ),
   });
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <div
-      className={cn("relative flex w-full items-center", className)}
+      className={cx(inputGroupClass, className)}
       style={style}
       {...(rest as React.HTMLAttributes<HTMLDivElement>)}
     >
       {startElement && (
-        <span className="text-tone-500 pointer-events-none absolute start-3 top-1/2 z-10 -translate-y-1/2">
-          {startElement}
-        </span>
+        <span className={inputGroupStartElementClass}>{startElement}</span>
       )}
       {childWithPadding}
       {endElement && (
-        <span className="absolute end-2 top-1/2 z-10 -translate-y-1/2">
-          {endElement}
-        </span>
+        <span className={inputGroupEndElementClass}>{endElement}</span>
       )}
     </div>
   );
@@ -185,10 +344,7 @@ export const Checkbox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkCheckbox.Root
-        className={cn(
-          "group inline-flex cursor-pointer items-center gap-2",
-          className,
-        )}
+        className={cx("group", checkboxRootClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCheckbox.Root>)}
       />
@@ -202,18 +358,15 @@ export const Checkbox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkCheckbox.Control
-        className={cn(
-          "flex h-4 w-4 shrink-0 items-center justify-center rounded border border-tone-300 bg-white transition-colors data-[state=checked]:border-accent-600 data-[state=checked]:bg-accent-600 group-hover:border-tone-400 dark:border-tone-600 dark:bg-tone-800 dark:group-hover:border-tone-500",
-          className,
-        )}
+        className={cx(checkboxControlClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCheckbox.Control>)}
       />
     );
   },
   Indicator: (props: React.ComponentProps<typeof ArkCheckbox.Indicator>) => (
-    <ArkCheckbox.Indicator className="text-white" {...props}>
-      <LuCheck className="h-3 w-3" />
+    <ArkCheckbox.Indicator className={checkboxIndicatorClass} {...props}>
+      <LuCheck className={checkboxCheckIconClass} />
     </ArkCheckbox.Indicator>
   ),
   Label: (
@@ -223,7 +376,7 @@ export const Checkbox = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed Ark component.
     return (
       <ArkCheckbox.Label
-        className={cn("text-sm", className)}
+        className={cx(checkboxLabelClass, className)}
         style={style}
         {...(rest as React.ComponentProps<typeof ArkCheckbox.Label>)}
       />

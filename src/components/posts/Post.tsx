@@ -7,10 +7,38 @@ import { Heading, Text } from "src/components/ui/typography";
 import { PostVoteButtons } from "src/components/votes/PostVoteButtons";
 import { formatEpisodeInfo } from "src/lib/posts/episode-info";
 import type { fetchPostDetail } from "src/lib/posts/posts.service";
+import { css } from "src/styles/css";
 import { formatDateUtc } from "src/utils/date-format";
 
 import { User } from "../users/User";
 import { Video } from "../videos/Video";
+
+const titleStackClass = css.class({
+  minWidth: "0",
+  flex: "1 1 0%",
+});
+
+const breakWordsClass = css.class({
+  overflowWrap: "break-word",
+});
+
+const hoverUnderlineClass = css.class({
+  _hover: {
+    textDecoration: "underline",
+  },
+});
+
+const descriptionClass = css.class({
+  overflowWrap: "break-word",
+  whiteSpace: "pre-wrap",
+});
+
+const relatedPostLinkClass = css.class({
+  color: "$accent-500",
+  _hover: {
+    textDecoration: "underline",
+  },
+});
 
 export function Post({
   post,
@@ -44,15 +72,15 @@ export function Post({
       ) : null}
       {post.title && (
         <HStack align="start" flexWrap="wrap" justify="space-between">
-          <VStack align="start" className="min-w-0 flex-1" gap={1}>
-            <Heading as="h1" className="break-words">
+          <VStack align="start" className={titleStackClass} gap={1}>
+            <Heading as="h1" className={breakWordsClass}>
               {post.title}
             </Heading>
             {episodeInfo && (
               <Text color="gray.500" fontSize="sm">
                 {post.animeTitle ? (
                   <Link
-                    className="hover:underline"
+                    className={hoverUnderlineClass}
                     params={{ seriesTitle: post.animeTitle }}
                     to="/series/$seriesTitle"
                   >
@@ -100,7 +128,7 @@ export function Post({
         </HStack>
       )}
       {post.description && (
-        <Text className="break-words whitespace-pre-wrap" mb={4}>
+        <Text className={descriptionClass} mb={4}>
           {post.description}
         </Text>
       )}
@@ -153,7 +181,7 @@ export function Post({
             Related Post:
           </Text>
           <Link
-            className="text-accent-500 hover:underline"
+            className={relatedPostLinkClass}
             params={{ postId: String(relatedPost.id) }}
             to="/posts/$postId"
           >

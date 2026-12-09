@@ -1,6 +1,7 @@
 import { Progress as ArkProgress } from "@ark-ui/react";
 import * as React from "react";
 import { LuCircleAlert, LuCircleCheck, LuTriangleAlert } from "react-icons/lu";
+import { css } from "src/styles/css";
 
 import {
   PALETTE_OUTLINE,
@@ -10,7 +11,7 @@ import {
 } from "./palette";
 import {
   classToken,
-  cn,
+  cx,
   useChakraProps,
   type ChakraStyleProps,
 } from "./ui-utils";
@@ -18,10 +19,202 @@ import {
 type BadgeSize = "xs" | "sm" | "lg";
 
 const BADGE_SIZES = {
-  xs: "px-1.5 py-0.5 text-[0.65rem]",
-  sm: "px-2 py-0.5 text-xs",
-  lg: "px-2.5 py-1 text-sm",
+  xs: css.class({
+    paddingInline: 1.5,
+    paddingBlock: 0.5,
+    fontSize: "0.65rem",
+  }),
+  sm: css.class({
+    paddingInline: 2,
+    paddingBlock: 0.5,
+    fontSize: "xs",
+    lineHeight: "1rem",
+  }),
+  lg: css.class({
+    paddingInline: 2.5,
+    paddingBlock: 1,
+    fontSize: "sm",
+    lineHeight: "1.25rem",
+  }),
 } satisfies Record<BadgeSize, string>;
+
+const badgeBaseClass = css.class({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 1,
+  borderRadius: "md",
+  fontWeight: "medium",
+});
+
+const spinnerBaseClass = css.class({
+  display: "inline-block",
+  animation: "spin 1s linear infinite",
+  borderRadius: "full",
+  borderStyle: "solid",
+  borderColor: "currentColor",
+  borderTopColor: "transparent",
+});
+
+const SPINNER_SIZES = {
+  xs: css.class({ height: 3, width: 3, borderWidth: "1px" }),
+  sm: css.class({ height: 4, width: 4, borderWidth: "2px" }),
+  md: css.class({ height: 6, width: 6, borderWidth: "2px" }),
+  lg: css.class({ height: 8, width: 8, borderWidth: "4px" }),
+};
+
+const skeletonClass = css.class({
+  animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+  borderRadius: "sm",
+  backgroundColor: "$tone-200",
+  _dark: { backgroundColor: "$tone-700" },
+});
+
+const progressLabelClass = css.class({
+  marginBottom: 1,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+  fontWeight: "medium",
+});
+
+const progressValueTextClass = css.class({
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+});
+
+const progressTrackClass = css.class({
+  backgroundColor: "$tone-200",
+  height: 2,
+  width: "full",
+  overflow: "hidden",
+  borderRadius: "full",
+  _dark: { backgroundColor: "$tone-700" },
+});
+
+const progressRangeClass = css.class({
+  backgroundColor: "$accent-600",
+  height: "full",
+  borderRadius: "full",
+  transitionProperty: "width",
+  transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+  transitionDuration: "150ms",
+});
+
+const alertRootClass = css.class({
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  padding: 4,
+});
+
+const ALERT_STATUS_CLASSES = {
+  error: css.class({
+    borderColor: "$danger-200",
+    backgroundColor: "$danger-50",
+    color: "$danger-800",
+    _dark: {
+      borderColor: "$danger-900",
+      backgroundColor: "$danger-950/40",
+      color: "$danger-200",
+    },
+  }),
+  success: css.class({
+    borderColor: "$success-200",
+    backgroundColor: "$success-50",
+    color: "$success-800",
+    _dark: {
+      borderColor: "$success-900",
+      backgroundColor: "$success-950/40",
+      color: "$success-200",
+    },
+  }),
+  info: css.class({
+    borderColor: "$accent-200",
+    backgroundColor: "$accent-50",
+    color: "$accent-800",
+    _dark: {
+      borderColor: "$accent-900",
+      backgroundColor: "$accent-950/40",
+      color: "$accent-200",
+    },
+  }),
+  warning: css.class({
+    borderColor: "$warning-200",
+    backgroundColor: "$warning-50",
+    color: "$warning-800",
+    _dark: {
+      borderColor: "$warning-900",
+      backgroundColor: "$warning-950/40",
+      color: "$warning-200",
+    },
+  }),
+};
+
+const alertContentClass = css.class({
+  display: "flex",
+  alignItems: "flex-start",
+  gap: 3,
+});
+
+const alertIndicatorBaseClass = css.class({
+  marginTop: 0.5,
+  height: 5,
+  width: 5,
+  flexShrink: 0,
+});
+
+const ALERT_ICON_CLASSES = {
+  error: css.class({
+    color: "$danger-600",
+    _dark: { color: "$danger-400" },
+  }),
+  success: css.class({
+    color: "$success-600",
+    _dark: { color: "$success-400" },
+  }),
+  info: css.class({
+    color: "$accent-600",
+    _dark: { color: "$accent-400" },
+  }),
+  warning: css.class({
+    color: "$warning-600",
+    _dark: { color: "$warning-400" },
+  }),
+};
+
+const alertTitleClass = css.class({
+  fontWeight: "semibold",
+});
+
+const alertDescriptionClass = css.class({
+  marginTop: 1,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+});
+
+const dataListRootClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  fontSize: "sm",
+  lineHeight: "1.25rem",
+});
+
+const dataListItemClass = css.class({
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: 2,
+});
+
+const dataListLabelClass = css.class({
+  color: "$tone-600",
+  _dark: { color: "$tone-400" },
+});
+
+const dataListValueClass = css.class({
+  minWidth: 0,
+  overflowWrap: "break-word",
+  fontWeight: "medium",
+});
 
 type BadgeProps = {
   variant?: "subtle" | "solid" | "outline";
@@ -48,8 +241,8 @@ export function Badge({
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-md font-medium",
+      className={cx(
+        badgeBaseClass,
         classToken(BADGE_SIZES, size, "sm"),
         paletteClasses,
         className,
@@ -73,21 +266,17 @@ export function Spinner({ size = "md", color, ...props }: SpinnerProps) {
   });
   const box =
     size === "xs"
-      ? "h-3 w-3 border"
+      ? SPINNER_SIZES.xs
       : size === "sm"
-        ? "h-4 w-4 border-2"
+        ? SPINNER_SIZES.sm
         : size === "lg"
-          ? "h-8 w-8 border-4"
-          : "h-6 w-6 border-2";
+          ? SPINNER_SIZES.lg
+          : SPINNER_SIZES.md;
   // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
   return (
     <output
       aria-label="Loading"
-      className={cn(
-        "inline-block animate-spin rounded-full border-current border-t-transparent",
-        box,
-        className,
-      )}
+      className={cx(spinnerBaseClass, box, className)}
       style={style}
       {...(rest as React.HTMLAttributes<HTMLSpanElement>)}
     />
@@ -102,10 +291,7 @@ export function Skeleton(props: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "animate-pulse rounded bg-tone-200 dark:bg-tone-700",
-        className,
-      )}
+      className={cx(skeletonClass, className)}
       style={style}
       {...(rest as React.HTMLAttributes<HTMLDivElement>)}
     />
@@ -135,7 +321,7 @@ export const Progress = {
     props: React.ComponentProps<typeof ArkProgress.Label> & ChakraStyleProps,
   ) => (
     <ArkProgress.Label
-      className="mb-1 text-sm font-medium"
+      className={progressLabelClass}
       {...(props as React.ComponentProps<typeof ArkProgress.Label>)}
     />
   ),
@@ -145,7 +331,7 @@ export const Progress = {
       ChakraStyleProps,
   ) => (
     <ArkProgress.ValueText
-      className="text-sm"
+      className={progressValueTextClass}
       {...(props as React.ComponentProps<typeof ArkProgress.ValueText>)}
     />
   ),
@@ -154,7 +340,7 @@ export const Progress = {
     props: React.ComponentProps<typeof ArkProgress.Track> & ChakraStyleProps,
   ) => (
     <ArkProgress.Track
-      className="bg-tone-200 dark:bg-tone-700 h-2 w-full overflow-hidden rounded-full"
+      className={progressTrackClass}
       {...(props as React.ComponentProps<typeof ArkProgress.Track>)}
     />
   ),
@@ -163,7 +349,7 @@ export const Progress = {
     props: React.ComponentProps<typeof ArkProgress.Range> & ChakraStyleProps,
   ) => (
     <ArkProgress.Range
-      className="bg-accent-600 h-full rounded-full transition-[width]"
+      className={progressRangeClass}
       {...(props as React.ComponentProps<typeof ArkProgress.Range>)}
     />
   ),
@@ -178,15 +364,7 @@ type AlertProps = {
 export const Alert = {
   Root: ({ status = "error", ...props }: AlertProps) => {
     const { className, style, rest } = useChakraProps(props);
-    const statusClasses = {
-      error:
-        "border-danger-200 bg-danger-50 text-danger-800 dark:border-danger-900 dark:bg-danger-950/40 dark:text-danger-200",
-      success:
-        "border-success-200 bg-success-50 text-success-800 dark:border-success-900 dark:bg-success-950/40 dark:text-success-200",
-      info: "border-accent-200 bg-accent-50 text-accent-800 dark:border-accent-900 dark:bg-accent-950/40 dark:text-accent-200",
-      warning:
-        "border-warning-200 bg-warning-50 text-warning-800 dark:border-warning-900 dark:bg-warning-950/40 dark:text-warning-200",
-    }[status];
+    const statusClasses = ALERT_STATUS_CLASSES[status];
     // Errors/warnings are urgent and should interrupt (role="alert");
     // success/info updates are announced politely (role="status").
     const role =
@@ -194,7 +372,7 @@ export const Alert = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <div
-        className={cn("rounded-md border p-4", statusClasses, className)}
+        className={cx(alertRootClass, statusClasses, className)}
         role={role}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
@@ -206,7 +384,7 @@ export const Alert = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <div
-        className={cn("flex items-start gap-3", className)}
+        className={cx(alertContentClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -219,16 +397,11 @@ export const Alert = {
         : status === "warning"
           ? LuTriangleAlert
           : LuCircleAlert;
-    const iconClasses = {
-      error: "text-danger-600 dark:text-danger-400",
-      success: "text-success-600 dark:text-success-400",
-      info: "text-accent-600 dark:text-accent-400",
-      warning: "text-warning-600 dark:text-warning-400",
-    }[status ?? "error"];
+    const iconClasses = ALERT_ICON_CLASSES[status ?? "error"];
     return (
       <Icon
         aria-hidden="true"
-        className={cn("mt-0.5 h-5 w-5 shrink-0", iconClasses)}
+        className={cx(alertIndicatorBaseClass, iconClasses)}
       />
     );
   },
@@ -239,7 +412,7 @@ export const Alert = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <p
-        className={cn("font-semibold", className)}
+        className={cx(alertTitleClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLHeadingElement>)}
       />
@@ -252,7 +425,7 @@ export const Alert = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <div
-        className={cn("mt-1 text-sm", className)}
+        className={cx(alertDescriptionClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -270,7 +443,7 @@ export const DataList = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <dl
-        className={cn("flex flex-col gap-2 text-sm", className)}
+        className={cx(dataListRootClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDListElement>)}
       />
@@ -281,7 +454,7 @@ export const DataList = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <div
-        className={cn("grid grid-cols-2 gap-2", className)}
+        className={cx(dataListItemClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -294,7 +467,7 @@ export const DataList = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <dt
-        className={cn("text-tone-600 dark:text-tone-400", className)}
+        className={cx(dataListLabelClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />
@@ -307,7 +480,7 @@ export const DataList = {
     // SAFETY: useChakraProps strips Chakra style props into className/style; remaining rest props spread onto the typed native element.
     return (
       <dd
-        className={cn("min-w-0 break-words font-medium", className)}
+        className={cx(dataListValueClass, className)}
         style={style}
         {...(rest as React.HTMLAttributes<HTMLDivElement>)}
       />

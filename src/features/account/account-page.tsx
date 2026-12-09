@@ -25,6 +25,150 @@ import type { getUserSessionContext } from "src/lib/auth/auth.middleware";
 import { passwordSchema, profileSchema } from "src/lib/auth/auth.schemas";
 import { useCapabilities } from "src/lib/auth/capabilities.context";
 import { toStandardSchemaV1Strict } from "src/lib/effect/schema.utils";
+import { css } from "src/styles/css";
+
+const tallInputClass = css.class({
+  height: 12,
+  width: "full",
+});
+
+const pageContainerClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  paddingInline: 4,
+  paddingBlock: 8,
+  sm: {
+    paddingInline: 8,
+  },
+});
+
+const contentCardClass = css.class({
+  width: "full",
+  maxWidth: "lg",
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+  borderRadius: "2xl",
+  paddingInline: 8,
+  paddingBlock: 12,
+  sm: {
+    paddingInline: 12,
+    paddingBlock: 14,
+  },
+});
+
+const profileHeaderClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  gap: 5,
+});
+
+const avatarImageClass = css.class({
+  borderRadius: "full",
+});
+
+const profileMetaClass = css.class({
+  minWidth: "0",
+  flex: "1 1 0%",
+});
+
+const sectionsStackClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 12,
+});
+
+const playlistsCardClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 4,
+  borderRadius: "2xl",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  padding: 5,
+  _dark: {
+    borderColor: "$tone-700",
+  },
+});
+
+const formStackClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 5,
+});
+
+const avatarPreviewClass = css.class({
+  marginTop: 3,
+  display: "flex",
+  alignItems: "center",
+  gap: 3,
+  borderRadius: "lg",
+  backgroundColor: "$white",
+  padding: 4,
+  _dark: {
+    backgroundColor: "$tone-800",
+  },
+});
+
+const formActionsRowClass = css.class({
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 3,
+  paddingTop: 2,
+});
+
+const singleActionRowClass = css.class({
+  display: "flex",
+  justifyContent: "flex-end",
+  paddingTop: 2,
+});
+
+const sectionDividerClass = css.class({
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderTopColor: "$tone-200",
+  paddingTop: 12,
+  _dark: {
+    borderTopColor: "$tone-700",
+  },
+});
+
+const darkMutedTextClass = css.class({
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const dangerBoxClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  justifyContent: "space-between",
+  gap: 4,
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$danger-100",
+  backgroundColor: "$danger-50",
+  padding: 4,
+  _dark: {
+    borderColor: "$danger-900",
+    backgroundColor: "$danger-950/40",
+  },
+  sm: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+});
+
+const darkDangerTextClass = css.class({
+  _dark: {
+    color: "$danger-300",
+  },
+});
 
 const memberSinceFormatter = new Intl.DateTimeFormat("en-US", {
   month: "long",
@@ -96,7 +240,7 @@ function DeleteAccountDialog({
                     <Field.Label>Confirm your password</Field.Label>
                     <PasswordInput
                       autoComplete="current-password"
-                      className="h-12 w-full"
+                      className={tallInputClass}
                       id="delete-password"
                       name="password"
                       onChange={(e) => {
@@ -113,7 +257,7 @@ function DeleteAccountDialog({
                     </Field.Label>
                     <Input
                       autoComplete="off"
-                      className="h-12 w-full"
+                      className={tallInputClass}
                       id="delete-account-confirmation"
                       onChange={(e) => {
                         setConfirmation(e.target.value);
@@ -199,20 +343,20 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
   const isChangePending = changePasswordMutation.isPending;
 
   return (
-    <Box className="flex flex-col items-center px-4 py-8 sm:px-8">
-      <div className="w-full max-w-lg space-y-12 rounded-2xl px-8 py-12 sm:px-12 sm:py-14">
-        <div className="flex items-center gap-5">
+    <Box className={pageContainerClass}>
+      <div className={contentCardClass}>
+        <div className={profileHeaderClass}>
           <AvatarGroup>
             <Avatar.Root size="2xl">
               <Avatar.Fallback name={user.name} />
               <Avatar.Image
                 alt={user.name}
-                className="rounded-full"
+                className={avatarImageClass}
                 src={user.image || undefined}
               />
             </Avatar.Root>
           </AvatarGroup>
-          <div className="min-w-0 flex-1">
+          <div className={profileMetaClass}>
             <Heading as="h1" size="lg">
               {user.name}
             </Heading>
@@ -226,8 +370,8 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
           </div>
         </div>
 
-        <div className="space-y-12">
-          <section className="border-tone-200 dark:border-tone-700 flex items-center justify-between gap-4 rounded-2xl border p-5">
+        <div className={sectionsStackClass}>
+          <section className={playlistsCardClass}>
             <div>
               <Heading as="h2" mb={1} size="md">
                 Playlists
@@ -254,7 +398,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                 Update your display name, @mention handle and avatar.
               </Text>
               <form
-                className="space-y-5"
+                className={formStackClass}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void profileForm.handleSubmit();
@@ -270,7 +414,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                       <InputGroup startElement={<LuUser />}>
                         <Input
                           autoComplete="name"
-                          className="h-12 w-full"
+                          className={tallInputClass}
                           id={field.name}
                           name={field.name}
                           onBlur={field.handleBlur}
@@ -296,7 +440,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                       <InputGroup startElement={<LuAtSign />}>
                         <Input
                           autoComplete="username"
-                          className="h-12 w-full"
+                          className={tallInputClass}
                           id={field.name}
                           name={field.name}
                           onBlur={field.handleBlur}
@@ -322,7 +466,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                       <InputGroup startElement={<LuImage />}>
                         <Input
                           autoComplete="off"
-                          className="h-12 w-full"
+                          className={tallInputClass}
                           id={field.name}
                           name={field.name}
                           onBlur={field.handleBlur}
@@ -336,7 +480,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                       </InputGroup>
                       {!field.state.meta.errors &&
                         field.state.value !== user.image && (
-                          <div className="dark:bg-tone-800 mt-3 flex items-center gap-3 rounded-lg bg-white p-4">
+                          <div className={avatarPreviewClass}>
                             <Text color="gray.500" fontSize="sm">
                               Preview
                             </Text>
@@ -363,7 +507,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                   })}
                 >
                   {({ canSubmit, isDirty }) => (
-                    <div className="flex justify-end gap-3 pt-2">
+                    <div className={formActionsRowClass}>
                       <Button
                         disabled={!isDirty || isUpdatePending}
                         fontWeight="medium"
@@ -392,7 +536,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
             </section>
           )}
 
-          <section className="border-tone-200 dark:border-tone-700 border-t pt-12">
+          <section className={sectionDividerClass}>
             <Heading as="h2" mb={1} size="md">
               Password
             </Heading>
@@ -400,7 +544,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
               Choose a strong password you don&apos;t use elsewhere.
             </Text>
             <form
-              className="space-y-5"
+              className={formStackClass}
               onSubmit={(e) => {
                 e.preventDefault();
                 void passwordForm.handleSubmit();
@@ -416,7 +560,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                     <Field.Label>Current password</Field.Label>
                     <PasswordInput
                       autoComplete="current-password"
-                      className="h-12 w-full"
+                      className={tallInputClass}
                       id={field.name}
                       name={field.name}
                       onBlur={field.handleBlur}
@@ -440,7 +584,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                     <Field.Label>New password</Field.Label>
                     <PasswordInput
                       autoComplete="new-password"
-                      className="h-12 w-full"
+                      className={tallInputClass}
                       id={field.name}
                       name={field.name}
                       onBlur={field.handleBlur}
@@ -465,7 +609,7 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                 })}
               >
                 {({ canSubmit, values }) => (
-                  <div className="flex justify-end pt-2">
+                  <div className={singleActionRowClass}>
                     <Button
                       disabled={
                         !canSubmit || values.some((v) => !v) || isChangePending
@@ -493,12 +637,12 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
           />
 
           {hasMutationActor && (
-            <section className="border-tone-200 dark:border-tone-700 border-t pt-12">
+            <section className={sectionDividerClass}>
               <Heading as="h2" mb={1} size="md">
                 Danger zone
               </Heading>
               <Text
-                className="dark:text-tone-400"
+                className={darkMutedTextClass}
                 color="gray.500"
                 fontSize="sm"
                 mb={4}
@@ -506,9 +650,9 @@ export const AccountPage = ({ hasPassword, user }: AccountPageProps) => {
                 Deleting your account is permanent. Your posts and comments stay
                 public under the name &ldquo;Deleted user&rdquo;.
               </Text>
-              <div className="border-danger-100 bg-danger-50 dark:border-danger-900 dark:bg-danger-950/40 flex flex-col items-start justify-between gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
+              <div className={dangerBoxClass}>
                 <Text
-                  className="dark:text-danger-300"
+                  className={darkDangerTextClass}
                   color="red.700"
                   fontSize="sm"
                 >

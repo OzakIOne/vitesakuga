@@ -1,7 +1,8 @@
-import { cn } from "cn";
-import { isValidElement, cloneElement } from "react";
+import { cloneElement, isValidElement } from "react";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
 
-export { cn };
+export { cx };
 
 /** Look up a class token in a `satisfies`-validated size map by caller key. */
 export function classToken(
@@ -10,6 +11,13 @@ export function classToken(
   fallback: string,
 ): string {
   return map[key] ?? map[fallback] ?? "";
+}
+
+function lookupClass(
+  map: Record<string, string>,
+  key: string,
+): string | undefined {
+  return map[key];
 }
 
 export function Slot({
@@ -28,7 +36,7 @@ export function Slot({
   >;
   return cloneElement(element, {
     ...props,
-    className: cn(element.props.className, props.className),
+    className: cx(element.props.className, props.className),
   });
 }
 
@@ -40,206 +48,565 @@ function isString(value: ChakraValue): value is string {
   return typeof value === "string";
 }
 
-function isNumber(value: ChakraValue): value is number {
-  return typeof value === "number";
-}
-
 function isStyleObject(value: ChakraValue): value is StyleObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function mapColor(value: string): string {
-  if (value === "fg") return "text-neutral-tone-900 dark:text-neutral-tone-100";
-  if (value === "fg.subtle")
-    return "text-neutral-tone-500 dark:text-neutral-tone-400";
-  if (value === "fg.muted")
-    return "text-neutral-tone-600 dark:text-neutral-tone-400";
-  // Light-mode override: blue.500 on white fails WCAG AA for body-size text.
-  // SAFETY: the lookup keys are arbitrary token strings; a miss returns undefined and falls through to the generic mapping.
-  const override =
-    TEXT_LIGHT_OVERRIDES[value as keyof typeof TEXT_LIGHT_OVERRIDES];
-  const base =
-    override ??
-    `text-${value
-      .split(".")
-      .map((part) => part.replaceAll("_", "-"))
-      .join("-")}`;
-  // SAFETY: same miss-tolerant lookup; tokens without a dark counterpart keep the base class.
-  const dark = TEXT_DARK_VARIANTS[value as keyof typeof TEXT_DARK_VARIANTS];
-  return dark ? `${base} dark:${dark}` : base;
-}
-
-/** Dark-mode text classes for tokens whose light shade fails WCAG AA on the
-    dark background (tone-950). Applied on top of the base light class. */
-const TEXT_DARK_VARIANTS = {
-  "gray.400": "text-tone-400",
-  "gray.500": "text-tone-400",
-  "gray.600": "text-tone-400",
-  "gray.700": "text-tone-300",
-  "gray.800": "text-tone-200",
-  "blue.500": "text-accent-400",
-  "blue.600": "text-accent-400",
-  "blue.700": "text-accent-300",
-  "green.600": "text-success-400",
-  "green.700": "text-success-300",
-  "orange.600": "text-warning-400",
-  "orange.700": "text-warning-300",
-  "red.500": "text-danger-400",
-  "red.600": "text-danger-400",
-  "red.700": "text-danger-300",
+const TEXT_COLOR_CLASSES = {
+  fg: css.class({
+    color: "$neutral-tone-900",
+    _dark: { color: "$neutral-tone-100" },
+  }),
+  "fg.subtle": css.class({
+    color: "$neutral-tone-500",
+    _dark: { color: "$neutral-tone-400" },
+  }),
+  "fg.muted": css.class({
+    color: "$neutral-tone-600",
+    _dark: { color: "$neutral-tone-400" },
+  }),
+  white: css.class({ color: "$white" }),
+  "gray.300": css.class({ color: "$tone-300" }),
+  "gray.400": css.class({
+    color: "$tone-600",
+    _dark: { color: "$tone-400" },
+  }),
+  "gray.500": css.class({
+    color: "$tone-500",
+    _dark: { color: "$tone-400" },
+  }),
+  "gray.600": css.class({
+    color: "$tone-600",
+    _dark: { color: "$tone-400" },
+  }),
+  "gray.700": css.class({
+    color: "$tone-700",
+    _dark: { color: "$tone-300" },
+  }),
+  "gray.800": css.class({
+    color: "$tone-800",
+    _dark: { color: "$tone-200" },
+  }),
+  "blue.500": css.class({
+    color: "$accent-600",
+    _dark: { color: "$accent-400" },
+  }),
+  "blue.600": css.class({
+    color: "$accent-600",
+    _dark: { color: "$accent-400" },
+  }),
+  "blue.700": css.class({
+    color: "$accent-700",
+    _dark: { color: "$accent-300" },
+  }),
+  "green.600": css.class({
+    color: "$success-600",
+    _dark: { color: "$success-400" },
+  }),
+  "green.700": css.class({
+    color: "$success-700",
+    _dark: { color: "$success-300" },
+  }),
+  "orange.600": css.class({
+    color: "$warning-600",
+    _dark: { color: "$warning-400" },
+  }),
+  "orange.700": css.class({
+    color: "$warning-700",
+    _dark: { color: "$warning-300" },
+  }),
+  "red.500": css.class({
+    color: "$danger-500",
+    _dark: { color: "$danger-400" },
+  }),
+  "red.600": css.class({
+    color: "$danger-600",
+    _dark: { color: "$danger-400" },
+  }),
+  "red.700": css.class({
+    color: "$danger-700",
+    _dark: { color: "$danger-300" },
+  }),
 } satisfies Record<string, string>;
 
-/** Light-mode replacements for tokens that fail WCAG AA on white. */
-const TEXT_LIGHT_OVERRIDES = {
-  "blue.500": "text-accent-600",
-  "gray.400": "text-tone-600",
+const BG_COLOR_CLASSES = {
+  white: css.class({ backgroundColor: "$white" }),
+  black: css.class({ backgroundColor: "$black" }),
+  transparent: css.class({ backgroundColor: "transparent" }),
+  "gray.50": css.class({
+    backgroundColor: "$tone-50",
+    _dark: { backgroundColor: "$tone-800" },
+  }),
+  "gray.100": css.class({
+    backgroundColor: "$tone-100",
+    _dark: { backgroundColor: "$tone-800" },
+  }),
+  "gray.800": css.class({ backgroundColor: "$tone-800" }),
+  "gray.900": css.class({ backgroundColor: "$tone-900" }),
+  "blue.50": css.class({
+    backgroundColor: "$accent-50",
+    _dark: { backgroundColor: "$accent-950/30" },
+  }),
+  "red.50": css.class({
+    backgroundColor: "$danger-50",
+    _dark: { backgroundColor: "$danger-950/30" },
+  }),
+  "red.500": css.class({ backgroundColor: "$danger-500" }),
+  "green.50": css.class({
+    backgroundColor: "$success-50",
+    _dark: { backgroundColor: "$success-950/40" },
+  }),
+  "orange.50": css.class({
+    backgroundColor: "$warning-50",
+    _dark: { backgroundColor: "$warning-950/40" },
+  }),
 } satisfies Record<string, string>;
 
-function mapBorderColor(value: string): string {
-  if (value === "border") {
-    return "border-neutral-tone-200 dark:border-neutral-tone-700";
+const BORDER_COLOR_CLASSES = {
+  border: css.class({
+    borderColor: "$neutral-tone-200",
+    _dark: { borderColor: "$neutral-tone-700" },
+  }),
+  fg: css.class({
+    borderColor: "$neutral-tone-900",
+    _dark: { borderColor: "$neutral-tone-100" },
+  }),
+  transparent: css.class({ borderColor: "transparent" }),
+  "gray.100": css.class({
+    borderColor: "$tone-100",
+    _dark: { borderColor: "$tone-800" },
+  }),
+  "gray.200": css.class({
+    borderColor: "$tone-200",
+    _dark: { borderColor: "$tone-700" },
+  }),
+  "gray.300": css.class({
+    borderColor: "$tone-300",
+    _dark: { borderColor: "$tone-600" },
+  }),
+  "blue.500": css.class({
+    borderColor: "$accent-500",
+    _dark: { borderColor: "$accent-400" },
+  }),
+  "green.200": css.class({
+    borderColor: "$success-200",
+    _dark: { borderColor: "$success-900" },
+  }),
+  "orange.300": css.class({
+    borderColor: "$warning-300",
+    _dark: { borderColor: "$warning-700" },
+  }),
+} satisfies Record<string, string>;
+
+const DEFAULT_BORDER_COLOR_CLASS = css.class({
+  borderColor: "$tone-200",
+  _dark: { borderColor: "$tone-700" },
+});
+
+const BORDER_WIDTH_CLASSES = {
+  all1: css.class({ borderWidth: "1px", borderStyle: "solid" }),
+  all4: css.class({ borderWidth: "4px", borderStyle: "solid" }),
+  all0: css.class({ borderWidth: 0 }),
+  top1: css.class({ borderTopWidth: "1px", borderTopStyle: "solid" }),
+  top0: css.class({ borderTopWidth: 0 }),
+  bottom1: css.class({ borderBottomWidth: "1px", borderBottomStyle: "solid" }),
+  bottom0: css.class({ borderBottomWidth: 0 }),
+  left1: css.class({ borderLeftWidth: "1px", borderLeftStyle: "solid" }),
+  left0: css.class({ borderLeftWidth: 0 }),
+  right1: css.class({ borderRightWidth: "1px", borderRightStyle: "solid" }),
+  right0: css.class({ borderRightWidth: 0 }),
+};
+
+const DISPLAY_BASE_CLASSES = {
+  flex: css.class({ display: "flex" }),
+  "inline-flex": css.class({ display: "inline-flex" }),
+  block: css.class({ display: "block" }),
+  "inline-block": css.class({ display: "inline-block" }),
+  inline: css.class({ display: "inline" }),
+  grid: css.class({ display: "grid" }),
+  none: css.class({ display: "none" }),
+} satisfies Record<string, string>;
+
+const DISPLAY_MD_CLASSES = {
+  flex: css.class({ md: { display: "flex" } }),
+  "inline-flex": css.class({ md: { display: "inline-flex" } }),
+  block: css.class({ md: { display: "block" } }),
+  "inline-block": css.class({ md: { display: "inline-block" } }),
+  grid: css.class({ md: { display: "grid" } }),
+  none: css.class({ md: { display: "none" } }),
+} satisfies Record<string, string>;
+
+const ALIGN_ITEMS_CLASSES = {
+  start: css.class({ alignItems: "flex-start" }),
+  "flex-start": css.class({ alignItems: "flex-start" }),
+  center: css.class({ alignItems: "center" }),
+  end: css.class({ alignItems: "flex-end" }),
+  "flex-end": css.class({ alignItems: "flex-end" }),
+  stretch: css.class({ alignItems: "stretch" }),
+  baseline: css.class({ alignItems: "baseline" }),
+} satisfies Record<string, string>;
+
+const JUSTIFY_CONTENT_CLASSES = {
+  start: css.class({ justifyContent: "flex-start" }),
+  "flex-start": css.class({ justifyContent: "flex-start" }),
+  center: css.class({ justifyContent: "center" }),
+  end: css.class({ justifyContent: "flex-end" }),
+  "flex-end": css.class({ justifyContent: "flex-end" }),
+  between: css.class({ justifyContent: "space-between" }),
+  "space-between": css.class({ justifyContent: "space-between" }),
+  around: css.class({ justifyContent: "space-around" }),
+  "space-around": css.class({ justifyContent: "space-around" }),
+} satisfies Record<string, string>;
+
+const ALIGN_SELF_CLASSES = {
+  auto: css.class({ alignSelf: "auto" }),
+  start: css.class({ alignSelf: "flex-start" }),
+  "flex-start": css.class({ alignSelf: "flex-start" }),
+  center: css.class({ alignSelf: "center" }),
+  end: css.class({ alignSelf: "flex-end" }),
+  "flex-end": css.class({ alignSelf: "flex-end" }),
+  stretch: css.class({ alignSelf: "stretch" }),
+} satisfies Record<string, string>;
+
+const FLEX_DIRECTION_CLASSES = {
+  row: css.class({ flexDirection: "row" }),
+  column: css.class({ flexDirection: "column" }),
+} satisfies Record<string, string>;
+
+const FLEX_WRAP_CLASSES = {
+  wrap: css.class({ flexWrap: "wrap" }),
+  nowrap: css.class({ flexWrap: "nowrap" }),
+} satisfies Record<string, string>;
+
+const POSITION_CLASSES = {
+  relative: css.class({ position: "relative" }),
+  absolute: css.class({ position: "absolute" }),
+  fixed: css.class({ position: "fixed" }),
+  sticky: css.class({ position: "sticky" }),
+  static: css.class({ position: "static" }),
+} satisfies Record<string, string>;
+
+const OVERFLOW_CLASSES = {
+  hidden: css.class({ overflow: "hidden" }),
+  auto: css.class({ overflow: "auto" }),
+  visible: css.class({ overflow: "visible" }),
+  scroll: css.class({ overflow: "scroll" }),
+} satisfies Record<string, string>;
+
+const OVERFLOW_X_CLASSES = {
+  hidden: css.class({ overflowX: "hidden" }),
+  auto: css.class({ overflowX: "auto" }),
+} satisfies Record<string, string>;
+
+const OVERFLOW_Y_CLASSES = {
+  hidden: css.class({ overflowY: "hidden" }),
+  auto: css.class({ overflowY: "auto" }),
+} satisfies Record<string, string>;
+
+const CURSOR_CLASSES = {
+  pointer: css.class({ cursor: "pointer" }),
+  default: css.class({ cursor: "default" }),
+  "not-allowed": css.class({ cursor: "not-allowed" }),
+} satisfies Record<string, string>;
+
+const OBJECT_FIT_CLASSES = {
+  contain: css.class({ objectFit: "contain" }),
+  cover: css.class({ objectFit: "cover" }),
+  fill: css.class({ objectFit: "fill" }),
+} satisfies Record<string, string>;
+
+const ASPECT_RATIO_CLASSES = {
+  square: css.class({ aspectRatio: "1 / 1" }),
+  "16 / 9": css.class({ aspectRatio: "16 / 9" }),
+  "4 / 3": css.class({ aspectRatio: "4 / 3" }),
+} satisfies Record<string, string>;
+
+const RADIUS_CLASSES = {
+  none: css.class({ borderRadius: "none" }),
+  sm: css.class({ borderRadius: "sm" }),
+  md: css.class({ borderRadius: "md" }),
+  lg: css.class({ borderRadius: "lg" }),
+  xl: css.class({ borderRadius: "xl" }),
+  full: css.class({ borderRadius: "full" }),
+} satisfies Record<string, string>;
+
+const SHADOW_CLASSES = {
+  none: css.class({ boxShadow: "none" }),
+  xs: css.class({ boxShadow: "xs" }),
+  sm: css.class({ boxShadow: "sm" }),
+  md: css.class({ boxShadow: "md" }),
+  lg: css.class({ boxShadow: "lg" }),
+  xl: css.class({ boxShadow: "xl" }),
+} satisfies Record<string, string>;
+
+const FONT_SIZE_CLASSES = {
+  xs: css.class({ fontSize: "xs", lineHeight: "1rem" }),
+  sm: css.class({ fontSize: "sm", lineHeight: "1.25rem" }),
+  base: css.class({ fontSize: "base", lineHeight: "1.5rem" }),
+  lg: css.class({ fontSize: "lg", lineHeight: "1.75rem" }),
+  xl: css.class({ fontSize: "xl", lineHeight: "1.75rem" }),
+  "2xl": css.class({ fontSize: "2xl", lineHeight: "2rem" }),
+  "3xl": css.class({ fontSize: "3xl", lineHeight: "2.25rem" }),
+  "4xl": css.class({ fontSize: "4xl", lineHeight: "2.5rem" }),
+} satisfies Record<string, string>;
+
+const FONT_WEIGHT_CLASSES = {
+  normal: css.class({ fontWeight: "normal" }),
+  medium: css.class({ fontWeight: "medium" }),
+  semibold: css.class({ fontWeight: "semibold" }),
+  bold: css.class({ fontWeight: "bold" }),
+} satisfies Record<string, string>;
+
+const FONT_STYLE_CLASSES = {
+  italic: css.class({ fontStyle: "italic" }),
+  normal: css.class({ fontStyle: "normal" }),
+} satisfies Record<string, string>;
+
+const TEXT_ALIGN_CLASSES = {
+  left: css.class({ textAlign: "left" }),
+  start: css.class({ textAlign: "left" }),
+  center: css.class({ textAlign: "center" }),
+  right: css.class({ textAlign: "right" }),
+  end: css.class({ textAlign: "right" }),
+} satisfies Record<string, string>;
+
+const LINE_CLAMP_CLASSES = {
+  "1": css.class({
+    overflow: "hidden",
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: "1",
+  }),
+  "2": css.class({
+    overflow: "hidden",
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: "2",
+  }),
+  "3": css.class({
+    overflow: "hidden",
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: "3",
+  }),
+} satisfies Record<string, string>;
+
+const TRANSITION_PROPERTY_CLASSES = {
+  all: css.class({
+    transitionProperty: "all",
+    transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+    transitionDuration: "150ms",
+  }),
+  colors: css.class({ transition: "colors" }),
+  transform: css.class({ transition: "transform" }),
+  opacity: css.class({ transition: "opacity" }),
+  filter: css.class({
+    transitionProperty: "filter",
+    transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
+    transitionDuration: "150ms",
+  }),
+} satisfies Record<string, string>;
+
+const TRANSITION_DURATION_CLASSES = {
+  "150ms": css.class({ transitionDuration: "150ms" }),
+  "200ms": css.class({ transitionDuration: "200ms" }),
+  "300ms": css.class({ transitionDuration: "300ms" }),
+} satisfies Record<string, string>;
+
+const MAX_W_CLASSES = {
+  none: css.class({ maxWidth: "none" }),
+  xs: css.class({ maxWidth: "xs" }),
+  sm: css.class({ maxWidth: "sm" }),
+  md: css.class({ maxWidth: "md" }),
+  lg: css.class({ maxWidth: "lg" }),
+  xl: css.class({ maxWidth: "xl" }),
+  "2xl": css.class({ maxWidth: "2xl" }),
+  "3xl": css.class({ maxWidth: "3xl" }),
+  "4xl": css.class({ maxWidth: "4xl" }),
+  "5xl": css.class({ maxWidth: "5xl" }),
+  "6xl": css.class({ maxWidth: "6xl" }),
+  "7xl": css.class({ maxWidth: "7xl" }),
+  full: css.class({ maxWidth: "100%" }),
+} satisfies Record<string, string>;
+
+const FLEX_1_CLASS = css.class({ flex: "1 1 0%" });
+const SHRINK_0_CLASS = css.class({ flexShrink: 0 });
+const SHRINK_1_CLASS = css.class({ flexShrink: 1 });
+const GROW_0_CLASS = css.class({ flexGrow: 0 });
+const GROW_1_CLASS = css.class({ flexGrow: 1 });
+const W_FULL_CLASS = css.class({ width: "100%" });
+const W_AUTO_CLASS = css.class({ width: "auto" });
+const W_FIT_CLASS = css.class({ width: "fit-content" });
+const H_FULL_CLASS = css.class({ height: "100%" });
+const H_AUTO_CLASS = css.class({ height: "auto" });
+const MIN_W_0_CLASS = css.class({ minWidth: 0 });
+const MX_AUTO_CLASS = css.class({ marginInline: "auto" });
+
+const GROUP_HOVER_COLOR_CLASSES = {
+  "gray.600": css.class({
+    _groupHover: {
+      color: "$tone-600",
+      _dark: { color: "$tone-400" },
+    },
+  }),
+} satisfies Record<string, string>;
+
+const GROUP_HOVER_BRIGHTNESS_75_CLASS = css.class({
+  _groupHover: { filter: "brightness(0.75)" },
+});
+
+const HOVER_COLOR_CLASSES = {
+  "gray.600": css.class({
+    _hover: {
+      color: "$tone-600",
+      _dark: { color: "$tone-400" },
+    },
+  }),
+  "blue.600": css.class({
+    _hover: {
+      color: "$accent-600",
+      _dark: { color: "$accent-400" },
+    },
+  }),
+} satisfies Record<string, string>;
+
+const NUMERIC_SPACE_PATTERN = /^-?\d+(?:\.\d+)?$/;
+
+function toCssSpace(value: StyleValue): string | undefined {
+  if (
+    value === undefined ||
+    value === null ||
+    value === "" ||
+    value === false
+  ) {
+    return undefined;
   }
-  if (value === "fg") {
-    return "border-neutral-tone-900 dark:border-neutral-tone-100";
+  const str = String(value).trim();
+  if (str === "auto" || str === "none") return str;
+  if (str === "full") return "100%";
+  if (str === "fit") return "fit-content";
+  if (str === "px") return "1px";
+  if (NUMERIC_SPACE_PATTERN.test(str)) {
+    const n = Number(str);
+    return n === 0 ? "0" : `${n * 0.25}rem`;
   }
-  const base = `border-${value
-    .split(".")
-    .map((part) => part.replaceAll("_", "-"))
-    .join("-")}`;
-  // SAFETY: token strings are open-ended; a missing key intentionally falls
-  // through to the light-only base class.
-  const dark = BORDER_DARK_VARIANTS[value as keyof typeof BORDER_DARK_VARIANTS];
-  return dark ? `${base} dark:${dark}` : base;
+  return str;
 }
 
-const BORDER_DARK_VARIANTS = {
-  "blue.500": "border-accent-400",
-  "gray.100": "border-tone-800",
-  "gray.200": "border-tone-700",
-  "orange.300": "border-warning-700",
+const GAP_CLASSES = {
+  "0": css.class({ gap: 0 }),
+  "0.5": css.class({ gap: 0.5 }),
+  "1": css.class({ gap: 1 }),
+  "1.5": css.class({ gap: 1.5 }),
+  "2": css.class({ gap: 2 }),
+  "3": css.class({ gap: 3 }),
+  "4": css.class({ gap: 4 }),
+  "5": css.class({ gap: 5 }),
+  "6": css.class({ gap: 6 }),
+  "8": css.class({ gap: 8 }),
 } satisfies Record<string, string>;
 
-function mapBackgroundColor(value: string): string {
-  const base = `bg-${value.split(".").join("-")}`;
-  // SAFETY: token strings are open-ended; a missing key intentionally falls
-  // through to the unchanged base class.
-  const dark =
-    BACKGROUND_DARK_VARIANTS[value as keyof typeof BACKGROUND_DARK_VARIANTS];
-  return dark ? `${base} dark:${dark}` : base;
-}
-
-const BACKGROUND_DARK_VARIANTS = {
-  "blue.50": "bg-accent-950/30",
-  "gray.50": "bg-tone-800",
-  "red.50": "bg-danger-950/30",
+const PADDING_CLASSES = {
+  "0": css.class({ padding: 0 }),
+  "1": css.class({ padding: 1 }),
+  "2": css.class({ padding: 2 }),
+  "3": css.class({ padding: 3 }),
+  "4": css.class({ padding: 4 }),
+  "5": css.class({ padding: 5 }),
+  "6": css.class({ padding: 6 }),
+  "8": css.class({ padding: 8 }),
 } satisfies Record<string, string>;
 
-const CSS_LENGTH_PATTERN = /[a-z%]|\(/i;
+const PX_CLASSES = {
+  "1": css.class({ paddingInline: 1 }),
+  "1.5": css.class({ paddingInline: 1.5 }),
+  "2": css.class({ paddingInline: 2 }),
+  "2.5": css.class({ paddingInline: 2.5 }),
+  "3": css.class({ paddingInline: 3 }),
+  "4": css.class({ paddingInline: 4 }),
+  "6": css.class({ paddingInline: 6 }),
+} satisfies Record<string, string>;
 
-function mapMinimumLength(prefix: "min-h" | "min-w", value: string): string {
-  const compactValue = value.replaceAll(" ", "");
-  return CSS_LENGTH_PATTERN.test(compactValue)
-    ? `${prefix}-[${compactValue}]`
-    : `${prefix}-${compactValue}`;
-}
+const PY_CLASSES = {
+  "0.5": css.class({ paddingBlock: 0.5 }),
+  "1": css.class({ paddingBlock: 1 }),
+  "1.5": css.class({ paddingBlock: 1.5 }),
+  "2": css.class({ paddingBlock: 2 }),
+  "4": css.class({ paddingBlock: 4 }),
+  "6": css.class({ paddingBlock: 6 }),
+  "8": css.class({ paddingBlock: 8 }),
+} satisfies Record<string, string>;
 
-function mapResponsive(
-  value: StyleValue | StyleObject,
-  makeClass: (v: string) => string,
-  breakpoints: string[] = ["sm", "md", "lg", "xl"],
-): string[] {
+const PT_CLASSES = {
+  "2": css.class({ paddingTop: 2 }),
+  "3": css.class({ paddingTop: 3 }),
+  "4": css.class({ paddingTop: 4 }),
+  "16": css.class({ paddingTop: 16 }),
+} satisfies Record<string, string>;
+
+const PB_CLASSES = {
+  "0": css.class({ paddingBottom: 0 }),
+  "2": css.class({ paddingBottom: 2 }),
+  "4": css.class({ paddingBottom: 4 }),
+} satisfies Record<string, string>;
+
+const MT_CLASSES = {
+  "0.5": css.class({ marginTop: 0.5 }),
+  "1": css.class({ marginTop: 1 }),
+  "2": css.class({ marginTop: 2 }),
+  "3": css.class({ marginTop: 3 }),
+  "4": css.class({ marginTop: 4 }),
+  "6": css.class({ marginTop: 6 }),
+  "8": css.class({ marginTop: 8 }),
+} satisfies Record<string, string>;
+
+const MB_CLASSES = {
+  "1": css.class({ marginBottom: 1 }),
+  "2": css.class({ marginBottom: 2 }),
+  "3": css.class({ marginBottom: 3 }),
+  "4": css.class({ marginBottom: 4 }),
+  "5": css.class({ marginBottom: 5 }),
+  "6": css.class({ marginBottom: 6 }),
+  "8": css.class({ marginBottom: 8 }),
+} satisfies Record<string, string>;
+
+const ML_CLASSES = {
+  "1": css.class({ marginLeft: 1 }),
+  "2": css.class({ marginLeft: 2 }),
+} satisfies Record<string, string>;
+
+const MR_CLASSES = {
+  "1": css.class({ marginRight: 1 }),
+  "2": css.class({ marginRight: 2 }),
+} satisfies Record<string, string>;
+
+function applySpaceOrStyle(
+  value: ChakraValue,
+  table: Record<string, string> | undefined,
+  styleProp: keyof React.CSSProperties,
+  classes: string[],
+  setStyle: <K extends keyof React.CSSProperties>(
+    prop: K,
+    val: React.CSSProperties[K],
+  ) => void,
+) {
   if (isStyleObject(value)) {
-    const breakpointSet = new Set(breakpoints);
-    const classes: string[] = [];
-    for (const [bp, v] of Object.entries(value)) {
-      const className = makeClass(String(v));
-      if (bp === "base") {
-        classes.push(className);
-      } else if (bp.endsWith("Down")) {
-        classes.push(`max-${bp.slice(0, -4)}:${className}`);
-      } else if (breakpointSet.has(bp)) {
-        classes.push(`${bp}:${className}`);
-      }
+    const base = value["base"];
+    if (base !== undefined && base !== null) {
+      applySpaceOrStyle(base, table, styleProp, classes, setStyle);
     }
-    return classes;
+    return;
   }
-  return value === undefined || value === null || value === ""
-    ? []
-    : [makeClass(String(value))];
-}
-
-function spacing(value: StyleValue | StyleObject): string[] {
-  return mapResponsive(value, (v) => {
-    if (v === "auto") return "auto";
-    return v;
-  });
-}
-
-function mapSpacingProp(
-  key: string,
-  value: StyleValue | StyleObject,
-  prefix: string,
-): string[] {
-  const isSingleSideMargin =
-    key === "m" ||
-    key === "mt" ||
-    key === "mb" ||
-    key === "ml" ||
-    key === "mr" ||
-    key === "ms" ||
-    key === "me";
-  const isNegative =
-    isSingleSideMargin &&
-    ((isString(value) && value.startsWith("-")) ||
-      (isNumber(value) && value < 0));
-  const raw = isNegative ? String(value).slice(1) : value;
-  return spacing(raw).map((s) => `${isNegative ? "-" : ""}${prefix}-${s}`);
-}
-
-const HOVERABLE_KEYS = new Set([
-  "color",
-  "bg",
-  "backgroundColor",
-  "borderColor",
-  "opacity",
-  "filter",
-]);
-
-function mapFilter(value: string): string {
-  const match = value.match(/^brightness\(([\d.]+)\)$/);
-  if (match) {
-    const percent = Math.round(Number(match[1]) * 100);
-    return `brightness-${percent}`;
+  const key = String(value);
+  const hit = table?.[key];
+  if (hit) {
+    classes.push(hit);
+    return;
   }
-  return "";
-}
-
-function mapVariantClasses(value: StyleObject, prefix: string): string[] {
-  const classes: string[] = [];
-  for (const [key, v] of Object.entries(value)) {
-    if (v === undefined || v === null || v === "") continue;
-    if (!HOVERABLE_KEYS.has(key)) continue;
-    const str = String(v);
-    if (key === "color") {
-      const mapped = mapColor(str);
-      const [base, dark] = mapped.split(" dark:");
-      classes.push(`${prefix}:${base}`);
-      if (dark) classes.push(`${prefix}:dark:${dark}`);
-    }
-    if (key === "bg" || key === "backgroundColor") {
-      classes.push(`${prefix}:bg-${str.split(".").join("-")}`);
-    }
-    if (key === "borderColor") {
-      classes.push(`${prefix}:border-${str.split(".").join("-")}`);
-    }
-    if (key === "opacity")
-      classes.push(`${prefix}:opacity-${Math.round(Number(str) * 100)}`);
-    if (key === "filter") {
-      const mapped = mapFilter(str);
-      if (mapped) classes.push(`${prefix}:${mapped}`);
-    }
+  const resolved = toCssSpace(value);
+  if (resolved !== undefined) {
+    setStyle(styleProp, resolved);
   }
-  return classes;
 }
 
 /** Concrete value contract for the Chakra-style props this layer understands. */
@@ -356,10 +723,19 @@ export function useChakraProps<P extends ChakraStyleProps>(
   props: P,
 ): ChakraPropsResult {
   const classes: string[] = [];
+  let callerClassName: string | undefined;
   const rest: ChakraPropsResult["rest"] = {};
-  let style = props.style;
+  let computedStyle: React.CSSProperties | undefined;
   let hasBorderWidth = false;
   let hasBorderColor = false;
+
+  const setStyle = <K extends keyof React.CSSProperties>(
+    prop: K,
+    val: React.CSSProperties[K],
+  ) => {
+    computedStyle ??= {};
+    computedStyle[prop] = val;
+  };
 
   for (const [key, rawValue] of Object.entries(props)) {
     // SAFETY: each style key's value is declared by the caller as a scalar or
@@ -369,395 +745,498 @@ export function useChakraProps<P extends ChakraStyleProps>(
 
     switch (key) {
       case "className": {
-        if (isString(value)) classes.push(value);
+        if (isString(value)) callerClassName = value;
         break;
       }
       case "style": {
-        // SAFETY: the `style` key is declared as React.CSSProperties on
-        // ChakraStyleProps; the cast restores that documented contract.
-        style = value as React.CSSProperties;
         break;
       }
       case "p":
-      case "px":
-      case "py":
-      case "pt":
-      case "pb":
-      case "pl":
-      case "pr":
-      case "ps":
-      case "pe":
-        classes.push(...mapSpacingProp(key, value, key));
-        break;
       case "padding": {
-        classes.push(...mapSpacingProp("p", value, "p"));
+        applySpaceOrStyle(value, PADDING_CLASSES, "padding", classes, setStyle);
         break;
       }
-      case "m":
-      case "mx":
-      case "my":
-      case "mt":
-      case "mb":
-      case "ml":
-      case "mr":
-      case "ms":
-      case "me":
-        classes.push(...mapSpacingProp(key, value, key));
+      case "px": {
+        applySpaceOrStyle(
+          value,
+          PX_CLASSES,
+          "paddingInline",
+          classes,
+          setStyle,
+        );
         break;
+      }
+      case "py": {
+        applySpaceOrStyle(value, PY_CLASSES, "paddingBlock", classes, setStyle);
+        break;
+      }
+      case "pt": {
+        applySpaceOrStyle(value, PT_CLASSES, "paddingTop", classes, setStyle);
+        break;
+      }
+      case "pb": {
+        applySpaceOrStyle(
+          value,
+          PB_CLASSES,
+          "paddingBottom",
+          classes,
+          setStyle,
+        );
+        break;
+      }
+      case "pl": {
+        applySpaceOrStyle(value, undefined, "paddingLeft", classes, setStyle);
+        break;
+      }
+      case "pr": {
+        applySpaceOrStyle(value, undefined, "paddingRight", classes, setStyle);
+        break;
+      }
+      case "ps": {
+        applySpaceOrStyle(
+          value,
+          undefined,
+          "paddingInlineStart",
+          classes,
+          setStyle,
+        );
+        break;
+      }
+      case "pe": {
+        applySpaceOrStyle(
+          value,
+          undefined,
+          "paddingInlineEnd",
+          classes,
+          setStyle,
+        );
+        break;
+      }
+      case "m": {
+        applySpaceOrStyle(value, undefined, "margin", classes, setStyle);
+        break;
+      }
+      case "mx": {
+        if (value === "auto") {
+          classes.push(MX_AUTO_CLASS);
+        } else {
+          applySpaceOrStyle(
+            value,
+            undefined,
+            "marginInline",
+            classes,
+            setStyle,
+          );
+        }
+        break;
+      }
+      case "my": {
+        applySpaceOrStyle(value, undefined, "marginBlock", classes, setStyle);
+        break;
+      }
+      case "mt": {
+        applySpaceOrStyle(value, MT_CLASSES, "marginTop", classes, setStyle);
+        break;
+      }
+      case "mb": {
+        applySpaceOrStyle(value, MB_CLASSES, "marginBottom", classes, setStyle);
+        break;
+      }
+      case "ml": {
+        applySpaceOrStyle(value, ML_CLASSES, "marginLeft", classes, setStyle);
+        break;
+      }
+      case "mr": {
+        applySpaceOrStyle(value, MR_CLASSES, "marginRight", classes, setStyle);
+        break;
+      }
+      case "ms": {
+        applySpaceOrStyle(
+          value,
+          undefined,
+          "marginInlineStart",
+          classes,
+          setStyle,
+        );
+        break;
+      }
+      case "me": {
+        applySpaceOrStyle(
+          value,
+          undefined,
+          "marginInlineEnd",
+          classes,
+          setStyle,
+        );
+        break;
+      }
       case "w":
       case "width": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "full" || v === "100%") return "w-full";
-          if (v === "auto") return "w-auto";
-          if (v === "fit") return "w-fit";
-          return `w-${v.split(" ").join("_")}`;
-        });
-        classes.push(...mapped);
+        const str = String(value);
+        if (str === "full" || str === "100%") classes.push(W_FULL_CLASS);
+        else if (str === "auto") classes.push(W_AUTO_CLASS);
+        else if (str === "fit") classes.push(W_FIT_CLASS);
+        else {
+          const resolved = toCssSpace(str);
+          if (resolved !== undefined) setStyle("width", resolved);
+        }
         break;
       }
       case "maxW": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "none") return "max-w-none";
-          return `max-w-${v.split(" ").join("_")}`;
-        });
-        classes.push(...mapped);
+        const str = String(value);
+        const hit = lookupClass(MAX_W_CLASSES, str);
+        if (hit) classes.push(hit);
+        else {
+          const resolved = toCssSpace(str);
+          if (resolved !== undefined) setStyle("maxWidth", resolved);
+        }
         break;
       }
       case "minW": {
-        classes.push(
-          ...mapResponsive(value, (v) => mapMinimumLength("min-w", v)),
-        );
+        const str = String(value);
+        if (str === "0") classes.push(MIN_W_0_CLASS);
+        else {
+          const resolved = toCssSpace(str);
+          if (resolved !== undefined) setStyle("minWidth", resolved);
+        }
         break;
       }
       case "h":
       case "height": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "full" || v === "100%") return "h-full";
-          if (v === "auto") return "h-auto";
-          if (v.endsWith("px")) return `h-[${v}]`;
-          return `h-${v}`;
-        });
-        classes.push(...mapped);
+        const str = String(value);
+        if (str === "full" || str === "100%") classes.push(H_FULL_CLASS);
+        else if (str === "auto") classes.push(H_AUTO_CLASS);
+        else {
+          const resolved = toCssSpace(str);
+          if (resolved !== undefined) setStyle("height", resolved);
+        }
         break;
       }
-      case "minH": {
-        classes.push(
-          ...mapResponsive(value, (v) => mapMinimumLength("min-h", v)),
-        );
-        break;
-      }
+      case "minH":
       case "minHeight": {
-        classes.push(
-          ...mapResponsive(value, (v) => mapMinimumLength("min-h", v)),
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
         );
+        if (resolved !== undefined) setStyle("minHeight", resolved);
         break;
       }
       case "maxH": {
-        classes.push(
-          ...mapResponsive(value, (v) =>
-            v.endsWith("px") ? `max-h-[${v}]` : `max-h-${v}`,
-          ),
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
         );
+        if (resolved !== undefined) setStyle("maxHeight", resolved);
         break;
       }
       case "boxSize": {
-        classes.push(...mapResponsive(value, (v) => `h-${v} w-${v}`));
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
+        );
+        if (resolved !== undefined) {
+          setStyle("width", resolved);
+          setStyle("height", resolved);
+        }
         break;
       }
       case "display": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "flex") return "flex";
-          if (v === "none") return "hidden";
-          if (v === "block") return "block";
-          if (v === "inline-flex") return "inline-flex";
-          if (v === "grid") return "grid";
-          return v;
-        });
-        classes.push(...mapped);
+        if (isStyleObject(value)) {
+          const base = value["base"];
+          if (base !== undefined && base !== null) {
+            const hit = lookupClass(DISPLAY_BASE_CLASSES, String(base));
+            if (hit) classes.push(hit);
+          }
+          const md = value["md"];
+          if (md !== undefined && md !== null) {
+            const hit = lookupClass(DISPLAY_MD_CLASSES, String(md));
+            if (hit) classes.push(hit);
+          }
+        } else {
+          const hit = lookupClass(DISPLAY_BASE_CLASSES, String(value));
+          if (hit) classes.push(hit);
+        }
         break;
       }
       case "alignItems":
       case "align": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "flex-start") return "items-start";
-          if (v === "flex-end") return "items-end";
-          if (v === "baseline") return "items-baseline";
-          return `items-${v}`;
-        });
-        classes.push(...mapped);
+        const hit = lookupClass(ALIGN_ITEMS_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "justifyContent":
       case "justify": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "flex-start") return "justify-start";
-          if (v === "flex-end") return "justify-end";
-          if (v === "space-between") return "justify-between";
-          if (v === "space-around") return "justify-around";
-          return `justify-${v}`;
-        });
-        classes.push(...mapped);
+        const hit = lookupClass(JUSTIFY_CONTENT_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "flex": {
-        if (value === "1" || value === 1) classes.push("flex-1");
-        else if (isString(value)) classes.push(`flex-[${value}]`);
-        else if (isNumber(value)) classes.push(`flex-[${value}]`);
+        if (value === "1" || value === 1) classes.push(FLEX_1_CLASS);
+        else setStyle("flex", String(value));
         break;
       }
       case "flexShrink": {
-        classes.push(
-          ...mapResponsive(value, (v) =>
-            Number(v) === 0 ? "shrink-0" : "shrink",
-          ),
-        );
+        classes.push(Number(value) === 0 ? SHRINK_0_CLASS : SHRINK_1_CLASS);
         break;
       }
       case "flexGrow": {
-        classes.push(
-          ...mapResponsive(value, (v) => (Number(v) === 0 ? "grow-0" : "grow")),
-        );
+        classes.push(Number(value) === 0 ? GROW_0_CLASS : GROW_1_CLASS);
         break;
       }
       case "alignSelf": {
-        classes.push(
-          ...mapResponsive(value, (v) => {
-            if (v === "flex-start") return "self-start";
-            if (v === "flex-end") return "self-end";
-            return `self-${v}`;
-          }),
-        );
+        const hit = lookupClass(ALIGN_SELF_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "direction": {
-        classes.push(
-          ...mapResponsive(value, (v) =>
-            v === "row" ? "flex-row" : "flex-col",
-          ),
-        );
+        const hit = lookupClass(FLEX_DIRECTION_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "flexWrap":
       case "wrap": {
-        classes.push(
-          ...mapResponsive(value, (v) =>
-            v === "wrap" ? "flex-wrap" : "flex-nowrap",
-          ),
-        );
+        const hit = lookupClass(FLEX_WRAP_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "gap": {
-        classes.push(...mapResponsive(value, (v) => `gap-${v}`));
+        applySpaceOrStyle(value, GAP_CLASSES, "gap", classes, setStyle);
         break;
       }
       case "position": {
-        classes.push(...mapResponsive(value, (v) => v));
+        const hit = lookupClass(POSITION_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
-      case "top":
-      case "left":
-      case "right":
+      case "top": {
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
+        );
+        if (resolved !== undefined) setStyle("top", resolved);
+        break;
+      }
+      case "left": {
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
+        );
+        if (resolved !== undefined) setStyle("left", resolved);
+        break;
+      }
+      case "right": {
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
+        );
+        if (resolved !== undefined) setStyle("right", resolved);
+        break;
+      }
       case "bottom": {
-        classes.push(...mapResponsive(value, (v) => `${key}-${v}`));
+        const resolved = toCssSpace(
+          isStyleObject(value) ? value["base"] : value,
+        );
+        if (resolved !== undefined) setStyle("bottom", resolved);
         break;
       }
       case "zIndex": {
-        classes.push(...mapResponsive(value, (v) => `z-${v}`));
+        setStyle("zIndex", Number(value));
         break;
       }
       case "aspectRatio": {
-        classes.push(
-          ...mapResponsive(value, (v) => {
-            if (v === "square") return "aspect-square";
-            if (v === "16 / 9") return "aspect-video";
-            if (v === "4 / 3") return "aspect-4/3";
-            return `aspect-[${v}]`;
-          }),
-        );
+        const hit = lookupClass(ASPECT_RATIO_CLASSES, String(value));
+        if (hit) classes.push(hit);
+        else setStyle("aspectRatio", String(value));
         break;
       }
       case "objectFit": {
-        classes.push(...mapResponsive(value, (v) => `object-${v}`));
+        const hit = lookupClass(OBJECT_FIT_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "overflow": {
-        classes.push(...mapResponsive(value, (v) => `overflow-${v}`));
+        const hit = lookupClass(OVERFLOW_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "overflowY": {
-        classes.push(...mapResponsive(value, (v) => `overflow-y-${v}`));
+        const hit = lookupClass(OVERFLOW_Y_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "overflowX": {
-        classes.push(...mapResponsive(value, (v) => `overflow-x-${v}`));
+        const hit = lookupClass(OVERFLOW_X_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "cursor": {
-        classes.push(...mapResponsive(value, (v) => `cursor-${v}`));
+        const hit = lookupClass(CURSOR_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "transition": {
         if (isString(value) && value.includes("transform")) {
-          classes.push("transition-transform", "duration-200");
+          classes.push(
+            lookupClass(TRANSITION_PROPERTY_CLASSES, "transform") ?? "",
+            lookupClass(TRANSITION_DURATION_CLASSES, "200ms") ?? "",
+          );
         } else if (isString(value) && value.includes("color")) {
-          classes.push("transition-colors", "duration-200");
+          classes.push(
+            lookupClass(TRANSITION_PROPERTY_CLASSES, "colors") ?? "",
+            lookupClass(TRANSITION_DURATION_CLASSES, "200ms") ?? "",
+          );
         } else {
-          classes.push("transition-all", "duration-200");
+          classes.push(
+            lookupClass(TRANSITION_PROPERTY_CLASSES, "all") ?? "",
+            lookupClass(TRANSITION_DURATION_CLASSES, "200ms") ?? "",
+          );
         }
         break;
       }
       case "transitionProperty": {
-        classes.push(
-          ...mapResponsive(value, (v) => {
-            if (v === "all") return "transition-all";
-            if (v === "colors") return "transition-colors";
-            if (v === "transform") return "transition-transform";
-            if (v === "opacity") return "transition-opacity";
-            if (v === "filter") return "transition-[filter]";
-            return "transition-all";
-          }),
-        );
+        const hit =
+          lookupClass(TRANSITION_PROPERTY_CLASSES, String(value)) ??
+          lookupClass(TRANSITION_PROPERTY_CLASSES, "all");
+        if (hit) classes.push(hit);
         break;
       }
       case "transitionDuration": {
-        const mapped = mapResponsive(value, (v) => {
-          if (v === "200ms") return "duration-200";
-          if (v === "300ms") return "duration-300";
-          return "duration-200";
-        });
-        classes.push(...mapped);
+        const hit =
+          lookupClass(TRANSITION_DURATION_CLASSES, String(value)) ??
+          lookupClass(TRANSITION_DURATION_CLASSES, "200ms");
+        if (hit) classes.push(hit);
         break;
       }
       case "rounded":
       case "borderRadius": {
-        classes.push(...mapResponsive(value, (v) => `rounded-${v}`));
+        const hit = lookupClass(RADIUS_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "border": {
         if (value === "0" || value === "none") {
-          classes.push("border-0");
+          classes.push(BORDER_WIDTH_CLASSES.all0);
         } else if (value === 4 || (isString(value) && value.includes("4"))) {
-          classes.push("border-4");
+          classes.push(BORDER_WIDTH_CLASSES.all4);
           hasBorderWidth = true;
         } else {
-          classes.push("border");
+          classes.push(BORDER_WIDTH_CLASSES.all1);
           hasBorderWidth = true;
         }
         break;
       }
       case "borderTop": {
-        if (value === "0" || value === "none") classes.push("border-t-0");
-        else {
-          classes.push("border-t");
+        if (value === "0" || value === "none") {
+          classes.push(BORDER_WIDTH_CLASSES.top0);
+        } else {
+          classes.push(BORDER_WIDTH_CLASSES.top1);
           hasBorderWidth = true;
         }
         break;
       }
       case "borderBottom": {
-        if (value === "0" || value === "none") classes.push("border-b-0");
-        else {
-          classes.push("border-b");
+        if (value === "0" || value === "none") {
+          classes.push(BORDER_WIDTH_CLASSES.bottom0);
+        } else {
+          classes.push(BORDER_WIDTH_CLASSES.bottom1);
           hasBorderWidth = true;
         }
         break;
       }
       case "borderLeft": {
-        if (value === "0" || value === "none") classes.push("border-l-0");
-        else {
-          classes.push("border-l");
+        if (value === "0" || value === "none") {
+          classes.push(BORDER_WIDTH_CLASSES.left0);
+        } else {
+          classes.push(BORDER_WIDTH_CLASSES.left1);
           hasBorderWidth = true;
         }
         break;
       }
       case "borderRight": {
-        if (value === "0" || value === "none") classes.push("border-r-0");
-        else {
-          classes.push("border-r");
+        if (value === "0" || value === "none") {
+          classes.push(BORDER_WIDTH_CLASSES.right0);
+        } else {
+          classes.push(BORDER_WIDTH_CLASSES.right1);
           hasBorderWidth = true;
         }
         break;
       }
       case "borderColor": {
         hasBorderColor = true;
-        classes.push(...mapResponsive(value, (v) => mapBorderColor(String(v))));
+        const hit = lookupClass(BORDER_COLOR_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "bg":
       case "backgroundColor": {
-        classes.push(...mapResponsive(value, mapBackgroundColor));
+        const hit = lookupClass(BG_COLOR_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "shadow": {
-        classes.push(...mapResponsive(value, (v) => `shadow-${v}`));
+        const hit = lookupClass(SHADOW_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "color": {
-        classes.push(...mapResponsive(value, (v) => mapColor(v)));
+        const hit = lookupClass(TEXT_COLOR_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
-      case "fontSize": {
-        classes.push(...mapResponsive(value, (v) => `text-${v}`));
+      case "fontSize":
+      case "textStyle": {
+        const hit = lookupClass(FONT_SIZE_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "fontWeight": {
-        classes.push(
-          ...mapResponsive(value, (v) => {
-            if (v === "bold") return "font-bold";
-            if (v === "medium") return "font-medium";
-            if (v === "semibold") return "font-semibold";
-            return `font-${v}`;
-          }),
-        );
+        const hit = lookupClass(FONT_WEIGHT_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "fontStyle": {
-        classes.push(
-          ...mapResponsive(value, (v) =>
-            v === "italic" ? "italic" : `not-italic`,
-          ),
-        );
+        const hit = lookupClass(FONT_STYLE_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "textAlign": {
-        classes.push(
-          ...mapResponsive(value, (v) => {
-            if (v === "end") return "text-right";
-            if (v === "start") return "text-left";
-            return `text-${v}`;
-          }),
-        );
-        break;
-      }
-      case "textStyle": {
-        classes.push(...mapResponsive(value, (v) => `text-${v}`));
+        const hit = lookupClass(TEXT_ALIGN_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "lineClamp": {
-        classes.push(...mapResponsive(value, (v) => `line-clamp-${v}`));
+        const hit = lookupClass(LINE_CLAMP_CLASSES, String(value));
+        if (hit) classes.push(hit);
         break;
       }
       case "opacity": {
-        classes.push(
-          ...mapResponsive(
-            value,
-            (v) => `opacity-${Math.round(Number(v) * 100)}`,
-          ),
-        );
+        setStyle("opacity", Number(value));
         break;
       }
       case "_hover": {
-        if (isStyleObject(value))
-          classes.push(...mapVariantClasses(value, "hover"));
+        if (isStyleObject(value)) {
+          const hoverColor = value["color"];
+          if (hoverColor !== undefined && hoverColor !== null) {
+            const hit = lookupClass(HOVER_COLOR_CLASSES, String(hoverColor));
+            if (hit) classes.push(hit);
+          }
+        }
         break;
       }
       case "_groupHover": {
-        if (isStyleObject(value))
-          classes.push(...mapVariantClasses(value, "group-hover"));
+        if (isStyleObject(value)) {
+          const hoverColor = value["color"];
+          if (hoverColor !== undefined && hoverColor !== null) {
+            const hit = lookupClass(
+              GROUP_HOVER_COLOR_CLASSES,
+              String(hoverColor),
+            );
+            if (hit) classes.push(hit);
+          }
+          const hoverFilter = value["filter"];
+          if (hoverFilter === "brightness(0.75)") {
+            classes.push(GROUP_HOVER_BRIGHTNESS_75_CLASS);
+          }
+        }
         break;
       }
       case "transform": {
         if (isString(value)) {
-          style = { ...style, transform: value };
+          setStyle("transform", value);
         }
         break;
       }
@@ -768,8 +1247,13 @@ export function useChakraProps<P extends ChakraStyleProps>(
   }
 
   if (hasBorderWidth && !hasBorderColor) {
-    classes.push("border-tone-200 dark:border-tone-700");
+    classes.push(DEFAULT_BORDER_COLOR_CLASS);
   }
 
-  return { className: cn(classes), style, rest };
+  const mergedStyle: React.CSSProperties | undefined =
+    computedStyle && props.style
+      ? { ...computedStyle, ...props.style }
+      : (props.style ?? computedStyle);
+
+  return { className: cx(classes, callerClassName), style: mergedStyle, rest };
 }

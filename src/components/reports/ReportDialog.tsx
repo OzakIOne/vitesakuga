@@ -7,6 +7,37 @@ import { Text } from "src/components/ui/typography";
 import type { PostReportReason } from "src/lib/db/schema";
 import { REPORT_REASON_LABELS } from "src/lib/db/schema";
 import { useSubmitReport } from "src/lib/reports/reports.hooks";
+import { css } from "src/styles/css";
+import { srOnlyClass } from "src/styles/primitives";
+
+const reasonsFieldsetClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+});
+
+const reasonLabelClass = css.class({
+  display: "flex",
+  cursor: "pointer",
+  alignItems: "center",
+  gap: 2,
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontSize: "sm",
+  _hover: { backgroundColor: "$tone-50" },
+  _dark: {
+    borderColor: "$tone-700",
+    _hover: { backgroundColor: "$tone-800" },
+  },
+});
+
+const radioInputClass = css.class({
+  accentColor: "$accent-600",
+});
 
 type ReportDialogProps = {
   onCancel: () => void;
@@ -49,16 +80,13 @@ export function ReportDialog({ onCancel, postId }: ReportDialogProps) {
                 <Text color="gray.500" fontSize="sm">
                   Why are you reporting this post?
                 </Text>
-                <fieldset className="flex flex-col gap-2">
-                  <legend className="sr-only">Report reason</legend>
+                <fieldset className={reasonsFieldsetClass}>
+                  <legend className={srOnlyClass}>Report reason</legend>
                   {REPORT_REASONS.map((value) => (
-                    <label
-                      className="border-tone-200 hover:bg-tone-50 dark:border-tone-700 dark:hover:bg-tone-800 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"
-                      key={value}
-                    >
+                    <label className={reasonLabelClass} key={value}>
                       <input
                         checked={reason === value}
-                        className="accent-accent-600"
+                        className={radioInputClass}
                         name="report-reason"
                         onChange={() => setReason(value)}
                         type="radio"

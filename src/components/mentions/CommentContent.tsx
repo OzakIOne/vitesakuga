@@ -7,6 +7,20 @@ import {
   prepareMentionMarkdown,
 } from "src/lib/mentions/markdown";
 import { splitContentByStoredMentions } from "src/lib/mentions/mentions";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
+
+const mentionLinkClass = css.class({
+  fontWeight: "medium",
+  color: "$accent-600",
+  _hover: { textDecoration: "underline" },
+  _dark: { color: "$accent-400" },
+});
+
+const contentContainerClass = css.class({
+  marginTop: 2,
+  whiteSpace: "pre-wrap",
+});
 
 type CommentMention = {
   readonly userId: string;
@@ -38,7 +52,7 @@ function CommentMarkdownAnchor({
   if (profileId !== undefined) {
     return (
       <Link
-        className="text-accent-600 dark:text-accent-400 font-medium hover:underline"
+        className={mentionLinkClass}
         params={{ id: profileId }}
         to="/users/$id"
       >
@@ -104,7 +118,7 @@ export function CommentContent({
   }, [content, mentions]);
 
   return (
-    <div className="markdown-prose mt-2 whitespace-pre-wrap">
+    <div className={cx("markdown-prose", contentContainerClass)}>
       <Markdown
         components={{
           a: CommentMarkdownAnchor,

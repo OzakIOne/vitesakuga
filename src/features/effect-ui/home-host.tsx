@@ -7,6 +7,11 @@ import { type HomeSearchRequest, HomePage } from "src/features/effect-ui/home";
 import type { HomeDataServices } from "src/features/effect-ui/home-data-layer";
 import type { HomeSavedSearchRequest } from "src/features/effect-ui/home-messages";
 import { AppRoute, HomeRoute } from "src/features/effect-ui/routes";
+import { css } from "src/styles/css";
+
+const hostContainerClass = css.class({
+  width: "full",
+});
 
 type HomeHostProps = {
   readonly dataLayer: Layer.Layer<HomeDataServices, never, never>;
@@ -219,6 +224,10 @@ export const HomeHost = ({
   );
 
   return (
-    <div className="w-full" dangerouslySetInnerHTML={html} ref={hostRef} />
+    <div
+      className={hostContainerClass}
+      dangerouslySetInnerHTML={html}
+      ref={hostRef}
+    />
   );
 };

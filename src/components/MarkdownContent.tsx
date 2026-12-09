@@ -3,6 +3,19 @@ import type {
   MarkdownComponents,
 } from "@tanstack/markdown/react";
 import { Markdown } from "@tanstack/markdown/react";
+import { css } from "src/styles/css";
+import { cx } from "src/styles/cx";
+
+const tableContainerClass = css.class({
+  width: "full",
+  overflowX: "auto",
+  borderRadius: "lg",
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+  },
+});
 
 type MarkdownContentProps = {
   children: string;
@@ -20,7 +33,7 @@ const MarkdownTable = ({
 }: MarkdownComponentProps<"table">) => (
   <section
     aria-label="Table"
-    className="focus-visible:ring-accent-500/50 w-full overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+    className={tableContainerClass}
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a horizontally scrollable region must be keyboard focusable
     tabIndex={0}
   >
@@ -38,9 +51,7 @@ const COMPONENTS: MarkdownComponents = { table: MarkdownTable };
  */
 export function MarkdownContent({ children, className }: MarkdownContentProps) {
   return (
-    <div
-      className={className ? `markdown-prose ${className}` : "markdown-prose"}
-    >
+    <div className={cx("markdown-prose", className)}>
       <Markdown components={COMPONENTS}>{children}</Markdown>
     </div>
   );

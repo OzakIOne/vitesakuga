@@ -18,6 +18,118 @@ import {
   useRefreshSignedInUser,
   useVerifyTotp,
 } from "src/lib/auth/two-factor.hooks";
+import { css } from "src/styles/css";
+
+const sectionClass = css.class({
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderColor: "$tone-200",
+  paddingTop: 12,
+  _dark: { borderColor: "$tone-700" },
+});
+
+const headerRowClass = css.class({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 4,
+});
+
+const buttonGroupClass = css.class({
+  display: "flex",
+  gap: 2,
+});
+
+const enabledBannerClass = css.class({
+  marginTop: 5,
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$success-200",
+  backgroundColor: "$success-50",
+  padding: 4,
+  _dark: {
+    borderColor: "$success-900",
+    backgroundColor: "$success-950/40",
+  },
+});
+
+const qrStackClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 4,
+});
+
+const qrFrameClass = css.class({
+  borderRadius: "xl",
+  backgroundColor: "$white",
+  padding: 3,
+  _dark: { backgroundColor: "$tone-800" },
+});
+
+const secretBoxClass = css.class({
+  display: "flex",
+  width: "full",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 3,
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  padding: 3,
+  _dark: { borderColor: "$tone-700" },
+});
+
+const minWidthZeroClass = css.class({
+  minWidth: 0,
+});
+
+const secretCodeClass = css.class({
+  fontFamily: "mono",
+  wordBreak: "break-all",
+});
+
+const verifyFormClass = css.class({
+  width: "full",
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+});
+
+const backupCodesSectionClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+});
+
+const backupCodesGridClass = css.class({
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: 2,
+});
+
+const backupCodeItemClass = css.class({
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  paddingInline: 3,
+  paddingBlock: 2,
+  textAlign: "center",
+  fontFamily: "mono",
+  fontSize: "sm",
+  _dark: { borderColor: "$tone-700" },
+});
+
+const errorAlertClass = css.class({
+  marginTop: 3,
+  fontSize: "sm",
+  color: "$danger-600",
+  _dark: { color: "$danger-400" },
+});
 
 type EnableStep = "password" | "generating" | "qr" | "backup-codes";
 
@@ -218,8 +330,8 @@ export function TwoFactorSection({
           : "Enable two-factor authentication";
 
   return (
-    <section className="border-tone-200 dark:border-tone-700 border-t pt-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className={sectionClass}>
+      <div className={headerRowClass}>
         <div>
           <Heading as="h2" size="md">
             Two-factor authentication
@@ -231,7 +343,7 @@ export function TwoFactorSection({
           </Text>
         </div>
         {enabled ? (
-          <div className="flex gap-2">
+          <div className={buttonGroupClass}>
             <Button
               colorPalette="blue"
               onClick={() => setRegenerateOpen(true)}
@@ -265,7 +377,7 @@ export function TwoFactorSection({
       </div>
 
       {enabled && (
-        <div className="border-success-200 bg-success-50 dark:border-success-900 dark:bg-success-950/40 mt-5 rounded-lg border p-4">
+        <div className={enabledBannerClass}>
           <Text color="green.700" fontSize="sm">
             Two-factor authentication is on. You&apos;ll be asked for a code
             from your authenticator app when signing in.
@@ -323,12 +435,12 @@ export function TwoFactorSection({
                 )}
 
                 {enableStep === "qr" && (
-                  <div className="flex flex-col items-center gap-4">
+                  <div className={qrStackClass}>
                     <Text color="gray.500" fontSize="sm" textAlign="center">
                       Scan this code with your authenticator app, then enter the
                       6-digit code it shows.
                     </Text>
-                    <div className="dark:bg-tone-800 rounded-xl bg-white p-3">
+                    <div className={qrFrameClass}>
                       <QRCode
                         aria-label="Two-factor authentication setup QR code"
                         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- QRCode renders an inline <svg> with no image URL, so a native <img> is impossible; role="img" on the svg keeps it announced as a labeled image
@@ -337,13 +449,13 @@ export function TwoFactorSection({
                         value={totpUri}
                       />
                     </div>
-                    <div className="border-tone-200 dark:border-tone-700 flex w-full items-center justify-between gap-3 rounded-lg border p-3">
-                      <div className="min-w-0">
+                    <div className={secretBoxClass}>
+                      <div className={minWidthZeroClass}>
                         <Text color="gray.500" fontSize="xs">
                           Manual entry key
                         </Text>
                         <Text
-                          className="font-mono break-all"
+                          className={secretCodeClass}
                           fontSize="sm"
                           mt={0.5}
                         >
@@ -362,7 +474,7 @@ export function TwoFactorSection({
                       </Button>
                     </div>
                     <form
-                      className="w-full space-y-4"
+                      className={verifyFormClass}
                       id="verify-2fa-code"
                       onSubmit={handleVerifyCode}
                     >
@@ -388,18 +500,15 @@ export function TwoFactorSection({
                 )}
 
                 {enableStep === "backup-codes" && (
-                  <div className="space-y-4">
+                  <div className={backupCodesSectionClass}>
                     <Text color="gray.500" fontSize="sm">
                       Two-factor authentication is enabled. Store these backup
                       codes somewhere safe — each one can be used once to sign
                       in if you lose access to your authenticator app.
                     </Text>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className={backupCodesGridClass}>
                       {backupCodes.map((backupCode) => (
-                        <code
-                          className="border-tone-200 dark:border-tone-700 rounded-md border px-3 py-2 text-center font-mono text-sm"
-                          key={backupCode}
-                        >
+                        <code className={backupCodeItemClass} key={backupCode}>
                           {backupCode}
                         </code>
                       ))}
@@ -418,10 +527,7 @@ export function TwoFactorSection({
                 )}
 
                 {enableError && (
-                  <p
-                    className="text-danger-600 dark:text-danger-400 mt-3 text-sm"
-                    role="alert"
-                  >
+                  <p className={errorAlertClass} role="alert">
                     {enableError}
                   </p>
                 )}
@@ -569,17 +675,14 @@ export function TwoFactorSection({
               </Dialog.Header>
               <Dialog.Body>
                 {newBackupCodes ? (
-                  <div className="space-y-4">
+                  <div className={backupCodesSectionClass}>
                     <Text color="gray.500" fontSize="sm">
                       Your previous backup codes are no longer valid. Store
                       these new ones somewhere safe.
                     </Text>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className={backupCodesGridClass}>
                       {newBackupCodes.map((backupCode) => (
-                        <code
-                          className="border-tone-200 dark:border-tone-700 rounded-md border px-3 py-2 text-center font-mono text-sm"
-                          key={backupCode}
-                        >
+                        <code className={backupCodeItemClass} key={backupCode}>
                           {backupCode}
                         </code>
                       ))}

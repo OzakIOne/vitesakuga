@@ -5,6 +5,59 @@ import { Textarea } from "src/components/ui/field";
 import { Avatar } from "src/components/ui/media";
 import { Text } from "src/components/ui/typography";
 import { mentionSearchQueryOptions } from "src/lib/users/users.query-options";
+import { css } from "src/styles/css";
+
+const containerClass = css.class({
+  position: "relative",
+});
+
+const dropdownClass = css.class({
+  position: "absolute",
+  right: 0,
+  bottom: "100%",
+  left: 0,
+  zIndex: "10",
+  marginBottom: 1,
+  maxHeight: "14rem",
+  overflowY: "auto",
+  borderRadius: "sm",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  backgroundColor: "$white",
+  boxShadow: "lg",
+  _dark: {
+    borderColor: "$tone-700",
+    backgroundColor: "$tone-900",
+  },
+});
+
+const optionClass = css.class({
+  display: "flex",
+  cursor: "pointer",
+  alignItems: "center",
+  gap: 2,
+  paddingInline: 3,
+  paddingBlock: 2,
+  _hover: { backgroundColor: "$tone-100" },
+  _dark: {
+    _hover: { backgroundColor: "$tone-800" },
+  },
+});
+
+const hintItemClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  gap: 1,
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderColor: "$tone-200",
+  paddingInline: 3,
+  paddingBlock: 1.5,
+  fontSize: "xs",
+  color: "$tone-400",
+  _dark: { borderColor: "$tone-700" },
+});
 
 type MentionUser = {
   readonly id: string;
@@ -92,7 +145,7 @@ export function MentionTextarea({
   };
 
   return (
-    <div className="relative">
+    <div className={containerClass}>
       <Textarea
         aria-activedescendant={
           isOpen ? `${listId}-option-${activeIndex}` : undefined
@@ -145,7 +198,7 @@ export function MentionTextarea({
       {isOpen && (
         <ul
           aria-label="User suggestions"
-          className="border-tone-200 dark:border-tone-700 dark:bg-tone-900 absolute right-0 bottom-full left-0 z-10 mb-1 max-h-56 overflow-y-auto rounded border bg-white shadow-lg"
+          className={dropdownClass}
           id={listId}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-element-to-interactive-role -- custom ARIA listbox: ul/li carry the listbox role for the mention dropdown (avatars + active-descendant nav); a native datalist/select cannot render this inside a multiline textarea widget
           role="listbox"
@@ -153,7 +206,7 @@ export function MentionTextarea({
           {users.map((user, index) => (
             <li
               aria-selected={index === activeIndex}
-              className="hover:bg-tone-100 dark:hover:bg-tone-800 flex cursor-pointer items-center gap-2 px-3 py-2"
+              className={optionClass}
               id={`${listId}-option-${index}`}
               key={user.id}
               // onMouseDown (not onClick) so the textarea keeps focus and
@@ -182,10 +235,7 @@ export function MentionTextarea({
               </Text>
             </li>
           ))}
-          <li
-            aria-hidden="true"
-            className="text-tone-400 flex items-center gap-1 border-t px-3 py-1.5 text-xs"
-          >
+          <li aria-hidden="true" className={hintItemClass}>
             <LuAtSign aria-hidden="true" /> Type to search users
           </li>
         </ul>

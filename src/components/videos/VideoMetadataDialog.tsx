@@ -5,8 +5,13 @@ import { Button } from "src/components/ui/button";
 import { Dialog } from "src/components/ui/overlay";
 import type { VideoMetadata } from "src/lib/posts/posts.schema";
 import { getVideoMetadataRows } from "src/lib/posts/video-metadata";
+import { css } from "src/styles/css";
 
 import { VideoMetadataList } from "./VideoMetadataList";
+
+const infoIconClass = css.class({
+  marginRight: 1.5,
+});
 
 type VideoMetadataDialogProps = {
   metadata: VideoMetadata | undefined;
@@ -24,7 +29,7 @@ export function VideoMetadataDialog({ metadata }: VideoMetadataDialogProps) {
         size="sm"
         variant="outline"
       >
-        <LuInfo aria-hidden className="mr-1.5" />
+        <LuInfo aria-hidden className={infoIconClass} />
         Media Info
       </Button>
       <Portal>

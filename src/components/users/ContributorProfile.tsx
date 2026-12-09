@@ -3,7 +3,14 @@ import { EmptyState } from "src/components/EmptyState";
 import { assetUrl } from "src/lib/assets/url";
 import { PROMOTION_RULES } from "src/lib/promotions/promotions.config";
 import type { ContributorProfile as ContributorProfileData } from "src/lib/users/users.schema";
+import { css } from "src/styles/css";
 import { formatDateUtc } from "src/utils/date-format";
+
+const progressBarClass = css.class({
+  marginTop: 3,
+  height: 2,
+  width: "full",
+});
 
 import { Badge } from "../ui/feedback";
 import { Box, HStack, SimpleGrid, Stack, VStack } from "../ui/layout";
@@ -98,7 +105,7 @@ export function ContributorProfile({ profile }: ContributorProfileProps) {
           {pointsProgress !== null && (
             <progress
               aria-label="Progress toward the uploader review points threshold"
-              className="mt-3 h-2 w-full"
+              className={progressBarClass}
               max={100}
               value={pointsProgress}
             />

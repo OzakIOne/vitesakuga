@@ -20,6 +20,16 @@ import type {
   SavedSearch,
   SaveSearchInput,
 } from "src/lib/saved-searches/saved-searches.schema";
+import { css } from "src/styles/css";
+
+const savedSearchesDialogContentClass = css.class({
+  maxHeight: "80vh",
+  overflowY: "auto",
+});
+
+const retryButtonClass = css.class({
+  marginTop: 3,
+});
 
 type SearchValues = Omit<SaveSearchInput, "name">;
 
@@ -152,7 +162,7 @@ export function SavedSearchesDialog({ onApply }: SavedSearchesDialogProps) {
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content className="max-h-[80vh] overflow-y-auto">
+          <Dialog.Content className={savedSearchesDialogContentClass}>
             <Dialog.Header>
               <Dialog.Title>Saved searches</Dialog.Title>
               <Dialog.CloseTrigger asChild>
@@ -172,7 +182,7 @@ export function SavedSearchesDialog({ onApply }: SavedSearchesDialogProps) {
                         Check your connection and try again.
                       </Alert.Description>
                       <Button
-                        className="mt-3"
+                        className={retryButtonClass}
                         onClick={() => void savedSearchesQuery.refetch()}
                         size="sm"
                       >

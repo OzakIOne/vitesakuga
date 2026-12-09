@@ -14,9 +14,76 @@ import {
 } from "src/lib/post-edits/post-edits.hooks";
 import { postEditsQuery } from "src/lib/post-edits/post-edits.query-options";
 import type { PostEditHistoryEntry } from "src/lib/post-edits/post-edits.service";
+import { css } from "src/styles/css";
 import { formatDateUtc } from "src/utils/date-format";
 
 import { FIELD_KEYS, FIELD_LABELS } from "./PostEditSuggestionDialog";
+
+const tableRegionClass = css.class({
+  overflowX: "auto",
+  borderRadius: "md",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  _dark: {
+    borderColor: "$tone-700",
+  },
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+  },
+});
+
+const tableClass = css.class({
+  width: "full",
+  minWidth: "32rem",
+  borderCollapse: "collapse",
+  textAlign: "left",
+  fontSize: "sm",
+});
+
+const tableHeadClass = css.class({
+  backgroundColor: "$tone-50",
+  _dark: {
+    backgroundColor: "$tone-800",
+  },
+});
+
+const tableHeaderCellClass = css.class({
+  paddingInline: 3,
+  paddingBlock: 2,
+  fontWeight: "medium",
+});
+
+const tableRowClass = css.class({
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderTopColor: "$tone-200",
+  _dark: {
+    borderTopColor: "$tone-700",
+  },
+});
+
+const beforeCellClass = css.class({
+  color: "$danger-700",
+  paddingInline: 3,
+  paddingBlock: 2,
+  overflowWrap: "break-word",
+  _dark: {
+    color: "$danger-300",
+  },
+});
+
+const suggestedCellClass = css.class({
+  color: "$success-700",
+  paddingInline: 3,
+  paddingBlock: 2,
+  overflowWrap: "break-word",
+  _dark: {
+    color: "$success-300",
+  },
+});
 
 type PostEditHistoryProps = {
   postOwnerId: string;
@@ -46,20 +113,20 @@ function EditFields({ entry }: { entry: PostEditHistoryEntry }) {
   return (
     <section
       aria-label="Changed fields"
-      className="border-tone-200 dark:border-tone-700 focus-visible:ring-accent-500/50 overflow-x-auto rounded-md border focus-visible:ring-2 focus-visible:outline-none"
+      className={tableRegionClass}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a horizontally scrollable data table must be keyboard focusable
       tabIndex={0}
     >
-      <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
-        <thead className="bg-tone-50 dark:bg-tone-800">
+      <table className={tableClass}>
+        <thead className={tableHeadClass}>
           <tr>
-            <th className="px-3 py-2 font-medium" scope="col">
+            <th className={tableHeaderCellClass} scope="col">
               Field
             </th>
-            <th className="px-3 py-2 font-medium" scope="col">
+            <th className={tableHeaderCellClass} scope="col">
               Before suggestion
             </th>
-            <th className="px-3 py-2 font-medium" scope="col">
+            <th className={tableHeaderCellClass} scope="col">
               Suggested
             </th>
           </tr>
@@ -67,17 +134,14 @@ function EditFields({ entry }: { entry: PostEditHistoryEntry }) {
         <tbody>
           {FIELD_KEYS.filter((key) => entry.payload[key] !== undefined).map(
             (key) => (
-              <tr
-                className="border-tone-200 dark:border-tone-700 border-t"
-                key={key}
-              >
-                <th className="px-3 py-2 font-medium" scope="row">
+              <tr className={tableRowClass} key={key}>
+                <th className={tableHeaderCellClass} scope="row">
                   {FIELD_LABELS[key]}
                 </th>
-                <td className="text-danger-700 dark:text-danger-300 px-3 py-2 break-words">
+                <td className={beforeCellClass}>
                   {displayValue(entry.previousPayload[key])}
                 </td>
-                <td className="text-success-700 dark:text-success-300 px-3 py-2 break-words">
+                <td className={suggestedCellClass}>
                   {displayValue(entry.payload[key])}
                 </td>
               </tr>

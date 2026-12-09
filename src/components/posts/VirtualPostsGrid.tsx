@@ -17,10 +17,37 @@ import { envClient } from "src/lib/env/client";
 import type { VirtualPostsFeedHandle } from "src/lib/posts/posts.hooks";
 import type { PostsSearchParams } from "src/lib/posts/posts.schema";
 import { useResponsiveColumns } from "src/lib/posts/useResponsiveColumns";
+import { css } from "src/styles/css";
 
 const ROW_GAP = 16;
 const PREVIOUS_BUFFER_ROWS = 2;
 const NEXT_BUFFER_ROWS = 10;
+
+const scrollRegionClass = css.class({
+  height: "calc(100dvh - 8rem)",
+  overflowY: "auto",
+  overscrollBehavior: "contain",
+  _focusVisible: {
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    outlineColor: "$accent-500/50",
+  },
+});
+
+const virtualizerInnerClass = css.class({
+  position: "relative",
+  height: "var(--virtualizer-height)",
+  width: "full",
+});
+
+const virtualRowClass = css.class({
+  position: "absolute",
+  top: 0,
+  left: 0,
+  width: "full",
+  transform: "translateY(var(--virtual-row-offset))",
+  paddingBottom: 4,
+});
 
 type CSSVariableProperties = CSSProperties & {
   [key: `--${string}`]: string | number;
@@ -180,7 +207,7 @@ export function VirtualPostsGrid({
       {/* Keyboard users need a focusable element to scroll the virtualized viewport. */}
       <section
         aria-label="Posts"
-        className="focus-visible:ring-accent-500/50 h-[calc(100dvh_-_8rem)] overflow-y-auto overscroll-contain focus-visible:ring-2 focus-visible:outline-none"
+        className={scrollRegionClass}
         ref={parentRef}
         tabIndex={0}
       >
@@ -190,10 +217,7 @@ export function VirtualPostsGrid({
           </Stack>
         )}
 
-        <div
-          className="relative [height:var(--virtualizer-height)] w-full"
-          style={virtualizerStyle}
-        >
+        <div className={virtualizerInnerClass} style={virtualizerStyle}>
           {virtualItems.map((virtualRow) => {
             const row = rows[virtualRow.index];
             if (!row) return null;
@@ -202,7 +226,7 @@ export function VirtualPostsGrid({
             };
             return (
               <div
-                className="absolute top-0 left-0 w-full [transform:translateY(var(--virtual-row-offset))] pb-4"
+                className={virtualRowClass}
                 key={virtualRow.key}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}

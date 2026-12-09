@@ -6,7 +6,25 @@ import { AdminSkeleton } from "src/components/LoadingSkeletons";
 import { Container, Stack } from "src/components/ui/layout";
 import { Text } from "src/components/ui/typography";
 import { hasPermission } from "src/lib/auth/capabilities";
+import { css } from "src/styles/css";
 import { seo } from "src/utils/seo";
+
+const adminTitleClass = css.class({
+  marginTop: 1,
+  fontSize: "3xl",
+  fontWeight: "bold",
+  letterSpacing: "tight",
+});
+
+const adminDescriptionClass = css.class({
+  marginTop: 2,
+  maxWidth: "2xl",
+  fontSize: "sm",
+  color: "$tone-600",
+  _dark: {
+    color: "$tone-400",
+  },
+});
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context }) => {
@@ -45,10 +63,8 @@ function AdminLayout() {
             <Text color="gray.500" fontSize="sm">
               Staff workspace
             </Text>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight">
-              Moderation dashboard
-            </h1>
-            <p className="text-tone-600 dark:text-tone-400 mt-2 max-w-2xl text-sm">
+            <h1 className={adminTitleClass}>Moderation dashboard</h1>
+            <p className={adminDescriptionClass}>
               Review community activity, resolve reports, and keep the archive
               healthy.
             </p>

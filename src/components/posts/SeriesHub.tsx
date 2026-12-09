@@ -6,12 +6,53 @@ import {
   type SeriesArchiveGroup,
   type SeriesNavigation,
 } from "src/lib/posts/series-hubs";
+import { css } from "src/styles/css";
 
 import { EmptyState } from "../EmptyState";
 import { Badge } from "../ui/feedback";
 import { Box, Grid, HStack, Stack, VStack } from "../ui/layout";
 import { Heading, Text } from "../ui/typography";
 import { PostCard } from "./PostCard";
+
+const seriesGridClass = css.class({
+  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+  gap: 4,
+  sm: {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+  xl: {
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  },
+});
+
+const seriesTitleClass = css.class({
+  overflowWrap: "break-word",
+});
+
+const browseSeriesLinkClass = css.class({
+  color: "$accent-600",
+  marginTop: 4,
+  display: "inline-block",
+  fontSize: "sm",
+  _hover: {
+    textDecoration: "underline",
+  },
+});
+
+const archiveLinkClass = css.class({
+  color: "$accent-600",
+  fontSize: "sm",
+  _hover: {
+    textDecoration: "underline",
+  },
+});
+
+const sequenceLinkClass = css.class({
+  color: "$accent-600",
+  _hover: {
+    textDecoration: "underline",
+  },
+});
 
 type SeriesHubData = Awaited<ReturnType<typeof fetchSeriesHub>>;
 
@@ -25,7 +66,7 @@ type SeriesPostGridProps = {
 
 function SeriesPostGrid({ posts }: SeriesPostGridProps) {
   return (
-    <Grid className="grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <Grid className={seriesGridClass}>
       {posts.map((post) => (
         <PostCard key={post.id} post={post} />
       ))}
@@ -65,7 +106,7 @@ export function SeriesHub({ data }: SeriesHubProps) {
   return (
     <VStack align="stretch" gap={6}>
       <Box border="1px" borderRadius="md" p={5} shadow="sm">
-        <Heading as="h1" className="break-words" size="2xl">
+        <Heading as="h1" className={seriesTitleClass} size="2xl">
           {data.title}
         </Heading>
         <Text color="gray.600" mt={2}>
@@ -86,7 +127,7 @@ export function SeriesHub({ data }: SeriesHubProps) {
           )}
         </HStack>
         <Link
-          className="text-accent-600 mt-4 inline-block text-sm hover:underline"
+          className={browseSeriesLinkClass}
           search={{
             dateRange: "all",
             page: 0,
@@ -124,7 +165,7 @@ export function SeriesHub({ data }: SeriesHubProps) {
               episode or chapter sequence yet.
             </Text>
           </Box>
-          <Grid className="grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Grid className={seriesGridClass}>
             {archive.reviewItems.map(({ metadata, post }) => (
               <Box
                 border="1px"
@@ -180,7 +221,7 @@ export function MoreFromSeriesPanel({
           More from this series
         </Heading>
         <Link
-          className="text-accent-600 text-sm hover:underline"
+          className={archiveLinkClass}
           params={{ seriesTitle: title }}
           to="/series/$seriesTitle"
         >
@@ -212,7 +253,7 @@ export function SeriesNavigationPanel({
         <HStack flexWrap="wrap" justify="space-between" gap={3}>
           {navigation.previous ? (
             <Link
-              className="text-accent-600 hover:underline"
+              className={sequenceLinkClass}
               params={{ postId: String(navigation.previous.id) }}
               to="/posts/$postId"
             >
@@ -225,7 +266,7 @@ export function SeriesNavigationPanel({
           )}
           {navigation.next ? (
             <Link
-              className="text-accent-600 hover:underline"
+              className={sequenceLinkClass}
               params={{ postId: String(navigation.next.id) }}
               to="/posts/$postId"
             >

@@ -18,6 +18,27 @@ import {
 import React, { useCallback, useEffect, useRef } from "react";
 import type { ComponentRef } from "react";
 import { assetUrl } from "src/lib/assets/url";
+import { css } from "src/styles/css";
+
+const containerClass = css.class({
+  display: "flex",
+  width: "full",
+  flexDirection: "column",
+});
+
+const videoElementClass = css.class({
+  height: "full",
+  width: "full",
+});
+
+const frameStepIconClass = css.class({
+  marginInline: 1,
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "currentColor",
+  paddingInline: 1,
+  fontSize: "xs",
+});
 
 type VideoProps = {
   url: string;
@@ -120,7 +141,7 @@ export function Video({ url, bypass, frameRate, ref }: VideoProps) {
   }, [seekOffset]);
 
   return (
-    <div className="flex w-full flex-col" ref={setFullscreenElement}>
+    <div className={containerClass} ref={setFullscreenElement}>
       <MediaController
         id={controllerId}
         ref={(element) => {
@@ -139,7 +160,7 @@ export function Video({ url, bypass, frameRate, ref }: VideoProps) {
         }}
       >
         <video
-          className="h-full w-full"
+          className={videoElementClass}
           ref={videoRef}
           slot="media"
           src={bypass ? url : assetUrl(url)}
@@ -159,7 +180,7 @@ export function Video({ url, bypass, frameRate, ref }: VideoProps) {
           onClick={pauseVideo}
           seekOffset={frameRate ? 1 / frameRate : 0.04}
         >
-          <span className="mx-1 border border-current px-1 text-xs" slot="icon">
+          <span className={frameStepIconClass} slot="icon">
             &#60;1f
           </span>
         </MediaSeekBackwardButton>
@@ -167,7 +188,7 @@ export function Video({ url, bypass, frameRate, ref }: VideoProps) {
           onClick={pauseVideo}
           seekOffset={frameRate ? 1 / frameRate : 0.04}
         >
-          <span className="mx-1 border border-current px-1 text-xs" slot="icon">
+          <span className={frameStepIconClass} slot="icon">
             1f&#62;
           </span>
         </MediaSeekForwardButton>

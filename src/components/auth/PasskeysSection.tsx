@@ -14,7 +14,77 @@ import {
   usePasskeys,
   useRenamePasskey,
 } from "src/lib/auth/auth.hooks";
+import { css } from "src/styles/css";
 import { formatDateUtc } from "src/utils/date-format";
+
+const sectionClass = css.class({
+  borderTopWidth: "1px",
+  borderTopStyle: "solid",
+  borderColor: "$tone-200",
+  paddingTop: 12,
+  _dark: { borderColor: "$tone-700" },
+});
+
+const headerRowClass = css.class({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 4,
+});
+
+const listClass = css.class({
+  marginTop: 5,
+  display: "flex",
+  flexDirection: "column",
+  gap: 3,
+});
+
+const retryButtonClass = css.class({
+  marginTop: 3,
+});
+
+const passkeyRowClass = css.class({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 4,
+  borderRadius: "lg",
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderColor: "$tone-200",
+  padding: 4,
+  _dark: { borderColor: "$tone-700" },
+});
+
+const passkeyInfoClass = css.class({
+  display: "flex",
+  minWidth: 0,
+  alignItems: "center",
+  gap: 3,
+});
+
+const fingerprintIconClass = css.class({
+  flexShrink: 0,
+  color: "$tone-400",
+});
+
+const minWidthZeroClass = css.class({
+  minWidth: 0,
+});
+
+const passkeyNameClass = css.class({
+  maxWidth: "14rem",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+});
+
+const passkeyActionsClass = css.class({
+  display: "flex",
+  flexShrink: 0,
+  gap: 2,
+});
 
 function passkeyLabel(passkey: Passkey): string {
   return passkey.name || getAuthenticatorName(passkey.aaguid) || "Passkey";
@@ -82,8 +152,8 @@ export function PasskeysSection() {
   };
 
   return (
-    <section className="border-tone-200 dark:border-tone-700 border-t pt-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className={sectionClass}>
+      <div className={headerRowClass}>
         <div>
           <Heading as="h2" size="md">
             Passkeys
@@ -104,7 +174,7 @@ export function PasskeysSection() {
         </Button>
       </div>
 
-      <div className="mt-5 space-y-3">
+      <div className={listClass}>
         {passkeysQuery.isLoading ? (
           <Text color="gray.500" fontSize="sm">
             Loading passkeys…
@@ -119,7 +189,7 @@ export function PasskeysSection() {
                   Your saved sign-in methods could not be loaded.
                 </Alert.Description>
                 <Button
-                  className="mt-3"
+                  className={retryButtonClass}
                   onClick={() => passkeysQuery.refetch()}
                   size="sm"
                   variant="outline"
@@ -138,19 +208,16 @@ export function PasskeysSection() {
           />
         ) : (
           passkeys.map((passkey) => (
-            <div
-              className="border-tone-200 dark:border-tone-700 flex items-center justify-between gap-4 rounded-lg border p-4"
-              key={passkey.id}
-            >
-              <div className="flex min-w-0 items-center gap-3">
+            <div className={passkeyRowClass} key={passkey.id}>
+              <div className={passkeyInfoClass}>
                 <LuFingerprint
                   aria-hidden="true"
-                  className="text-tone-400 shrink-0"
+                  className={fingerprintIconClass}
                   size={20}
                 />
-                <div className="min-w-0">
+                <div className={minWidthZeroClass}>
                   <Text
-                    className="max-w-56 truncate"
+                    className={passkeyNameClass}
                     fontSize="sm"
                     fontWeight="medium"
                   >
@@ -164,7 +231,7 @@ export function PasskeysSection() {
                   </Text>
                 </div>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className={passkeyActionsClass}>
                 <Button
                   aria-label={`Rename ${passkeyLabel(passkey)}`}
                   onClick={() => openRename(passkey)}

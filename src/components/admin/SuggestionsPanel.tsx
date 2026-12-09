@@ -15,6 +15,12 @@ import {
   useApprovePostEdit,
   useRejectPostEdit,
 } from "src/lib/post-edits/post-edits.hooks";
+import { css } from "src/styles/css";
+
+const postLinkClass = css.class({
+  color: "$accent-600",
+  textDecoration: "underline",
+});
 
 /**
  * Wiki-style edit suggestions awaiting peer votes or a staff decision.
@@ -73,7 +79,7 @@ function SuggestionRow({
     <HStack border="1px solid" borderRadius="md" justify="space-between" p={3}>
       <Stack gap={0}>
         <Link
-          className="text-accent-600 underline"
+          className={postLinkClass}
           params={{ postId: String(suggestion.postId) }}
           to="/posts/$postId"
         >

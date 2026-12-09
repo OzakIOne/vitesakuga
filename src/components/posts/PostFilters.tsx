@@ -3,8 +3,19 @@ import { Badge } from "src/components/ui/feedback";
 import { Stack, VStack } from "src/components/ui/layout";
 import { Text } from "src/components/ui/typography";
 import type { PostsSearchParams } from "src/lib/posts/posts.schema";
+import { css } from "src/styles/css";
 
 import type { PostsPageLayoutProps } from "./PostsPageLayout";
+
+const filterButtonClass = css.class({
+  cursor: "pointer",
+});
+
+const fieldsetClass = css.class({
+  margin: 0,
+  borderWidth: 0,
+  padding: 0,
+});
 
 type PostFiltersProps = {
   sortBy: PostsPageLayoutProps["sortBy"];
@@ -58,7 +69,7 @@ function FilterButton({
   return (
     <button
       aria-pressed={isActive}
-      className="cursor-pointer"
+      className={filterButtonClass}
       onClick={onSelect}
       type="button"
     >
@@ -92,7 +103,7 @@ export function PostFilters({
 
   return (
     <VStack align="stretch" gap={3}>
-      <fieldset className="m-0 border-0 p-0">
+      <fieldset className={fieldsetClass}>
         <Text as="legend" fontSize="xs" fontWeight="bold" mb={1}>
           Sort By
         </Text>
@@ -111,7 +122,7 @@ export function PostFilters({
           ))}
         </Stack>
       </fieldset>
-      <fieldset className="m-0 border-0 p-0">
+      <fieldset className={fieldsetClass}>
         <Text as="legend" fontSize="xs" fontWeight="bold" mb={1}>
           Date Range
         </Text>
