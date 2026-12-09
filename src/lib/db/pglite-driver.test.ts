@@ -1,18 +1,20 @@
 import { PGlite } from "@electric-sql/pglite";
 import { Kysely, sql } from "kysely";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { DB } from "./kysely";
 import { PGliteDialect } from "./pglite-driver";
 
-const createdPgs: PGlite[] = [];
+let sharedPg: PGlite;
+
+beforeAll(async () => {
+  sharedPg = await PGlite.create("memory://");
+});
 
 const createKysely = async (
   hooks: ConstructorParameters<typeof PGliteDialect>[1] = {},
 ) => {
-  const pg = await PGlite.create("memory://");
-  createdPgs.push(pg);
-  const db = new Kysely<DB>({ dialect: new PGliteDialect(pg, hooks) });
+  const db = new Kysely<DB>({ dialect: new PGliteDialect(sharedPg, hooks) });
   await db.executeQuery(
     sql`create table driver_phase_test (id serial primary key, value text)`.compile(
       db,
@@ -22,9 +24,11 @@ const createKysely = async (
 };
 
 afterEach(async () => {
-  const pgs = [...createdPgs];
-  createdPgs.length = 0;
-  await Promise.all(pgs.map((pg) => pg.close()));
+  await sharedPg.exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+});
+
+afterAll(async () => {
+  await sharedPg?.close();
 });
 
 describe("PGliteDialect transaction phase metadata", () => {

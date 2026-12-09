@@ -4,9 +4,14 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Effect } from "effect";
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 
 import { ensureTestBucket } from "../../../e2e/test-bucket";
+import { ensureRustFSReady } from "./ensure-rustfs";
+
+beforeAll(async () => {
+  await ensureRustFSReady();
+});
 
 const clientFor = (secretAccessKey: string) =>
   new S3Client({

@@ -35,6 +35,7 @@ export default defineConfig({
       VITE_CLOUDFLARE_R2_PUBLIC_URL: "http://localhost:9000/e2e-test",
     },
     environment: "node", // Logic-only tests don't need jsdom
+    isolate: false,
     exclude: [
       "e2e/**",
       "node_modules/**",
@@ -47,6 +48,5 @@ export default defineConfig({
       "src/features/effect-ui/**/*.test.ts",
     ],
     globals: false, // We are using explicit imports
-    setupFiles: ["./vitest.setup.ts"],
   },
 });

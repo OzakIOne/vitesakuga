@@ -37,7 +37,6 @@ export default defineConfig({
     exclude: ["e2e/**", "node_modules/**", "dist/**", ".opencode/**"],
     include: ["src/**/*.browser.test.tsx"],
     name: "browser",
-    fileParallelism: false,
     browser: {
       enabled: true,
       headless: true,

@@ -1,3 +1,12 @@
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -17,6 +26,7 @@ import {
 import { SessionServiceLive } from "../auth/session.effect";
 import { withMinimumLogLevel } from "../effect/logger";
 import { TracingLive } from "../effect/tracing";
+import { ensureRustFSReady } from "../storage/ensure-rustfs";
 import {
   makeRustFSStorageLayer,
   RUSTFS_TEST_CONNECTION,
@@ -41,63 +51,127 @@ const LOG_LAYER = withMinimumLogLevel("Debug");
 // from an empty, current schema.
 // ---------------------------------------------------------------------------
 
-const createTestKysely = async () => {
-  const pg = await PGlite.create("memory://");
-  const drizzleDb = drizzle({ client: pg });
+type WorkerTestDb = {
+  readonly db: Kysely<DB>;
+  dirty: boolean;
+  readonly pg: PGlite;
+  readonly truncateSql: string | null;
+};
 
+const collectMigrationFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true })
+    .toSorted((left, right) => left.name.localeCompare(right.name))
+    .flatMap((entry) => {
+      const fullPath = resolve(dir, entry.name);
+      return entry.isDirectory() ? collectMigrationFiles(fullPath) : [fullPath];
+    });
+
+const computeMigrationsHash = (migrationsFolder: string): string => {
+  const hash = createHash("sha256");
+  for (const file of collectMigrationFiles(migrationsFolder)) {
+    hash.update(file.slice(migrationsFolder.length));
+    hash.update(readFileSync(file));
+  }
+  return hash.digest("hex").slice(0, 16);
+};
+
+const createTestKysely = async (): Promise<WorkerTestDb> => {
   const migrationsFolder = resolve(process.cwd(), "drizzle");
-  try {
-    await migrate(drizzleDb, { migrationsFolder });
-  } catch (error) {
-    await pg.close();
-    throw error;
+  const cacheDir = resolve(process.cwd(), "node_modules/.cache/vitesakuga");
+  const snapshotPath = resolve(
+    cacheDir,
+    `pglite-${computeMigrationsHash(migrationsFolder)}.tar`,
+  );
+
+  let pg: PGlite;
+  if (existsSync(snapshotPath)) {
+    try {
+      const tarBytes = readFileSync(snapshotPath);
+      pg = await PGlite.create({ loadDataDir: new Blob([tarBytes]) });
+    } catch {
+      pg = await PGlite.create("memory://");
+      const drizzleDb = drizzle({ client: pg });
+      try {
+        await migrate(drizzleDb, { migrationsFolder });
+      } catch (error) {
+        await pg.close();
+        throw error;
+      }
+    }
+  } else {
+    pg = await PGlite.create("memory://");
+    const drizzleDb = drizzle({ client: pg });
+    try {
+      await migrate(drizzleDb, { migrationsFolder });
+    } catch (error) {
+      await pg.close();
+      throw error;
+    }
+    try {
+      mkdirSync(cacheDir, { recursive: true });
+      const dump = await pg.dumpDataDir("none");
+      const tmpPath = `${snapshotPath}.${process.pid}.tmp`;
+      writeFileSync(tmpPath, Buffer.from(await dump.arrayBuffer()));
+      renameSync(tmpPath, snapshotPath);
+    } catch {
+      // Snapshot cache is purely an optimization; ignore write races.
+    }
   }
 
   const db = new Kysely<DB>({ dialect: new PGliteDialect(pg) });
-  return { pg, db } as const;
-};
-
-let fileDb: { pg: PGlite; db: Kysely<DB> } | undefined;
-
-// SAFETY: the worker realm is shared across isolated test files; this global
-// only ever holds this module's own file-scoped instance.
-// Vitest workers reuse their JS realm across isolated files, so the previous
-// file's instance is parked here until the next file claims it — otherwise
-// one unclosed PGlite per file would accumulate in each worker.
-const workerStore = globalThis as typeof globalThis & {
-  __vitesakugaTestDb?: { pg: PGlite; db: Kysely<DB> } | undefined;
-};
-
-const getFileDb = async () => {
-  if (fileDb) {
-    return fileDb;
-  }
-  const stale = workerStore.__vitesakugaTestDb;
-  delete workerStore.__vitesakugaTestDb;
-  if (stale) {
-    try {
-      await stale.pg.close();
-    } catch {
-      // A stale instance that refuses to close must not break the new file.
-    }
-  }
-  fileDb = await createTestKysely();
-  workerStore.__vitesakugaTestDb = fileDb;
-  return fileDb;
-};
-
-/** Empty every table and reset identity sequences. */
-const resetTables = async (pg: PGlite, db: Kysely<DB>) => {
   const tables = await db.introspection.getTables();
   const names = tables
     .filter((table) => table.schema === "public")
     .map((table) => `"${table.name}"`);
-  if (names.length === 0) {
-    return;
+  const truncateSql =
+    names.length === 0
+      ? null
+      : `TRUNCATE TABLE ${names.join(", ")} RESTART IDENTITY CASCADE`;
+
+  return { db, dirty: false, pg, truncateSql };
+};
+
+// SAFETY: the worker realm is shared across isolated test files; this global
+// holds one migrated PGlite instance reused by every file on the same worker.
+const workerStore = globalThis as typeof globalThis & {
+  __vitesakugaSeedS3?: S3Client | undefined;
+  __vitesakugaTestDb?: WorkerTestDb | undefined;
+};
+
+const getWorkerDb = async (): Promise<WorkerTestDb> => {
+  const existing = workerStore.__vitesakugaTestDb;
+  if (existing !== undefined) {
+    return existing;
   }
-  // Table names come from our own schema introspection, so quoting them is
-  // sufficient; no user input ever reaches this statement.
-  await pg.exec(`TRUNCATE TABLE ${names.join(", ")} RESTART IDENTITY CASCADE`);
+  const created = await createTestKysely();
+  workerStore.__vitesakugaTestDb = created;
+  return created;
+};
+
+const resetWorkerDb = async (): Promise<WorkerTestDb> => {
+  const entry = await getWorkerDb();
+  if (!entry.dirty) {
+    entry.dirty = true;
+    return entry;
+  }
+  if (entry.truncateSql !== null) {
+    try {
+      await entry.pg.exec(entry.truncateSql);
+      return entry;
+    } catch {
+      delete workerStore.__vitesakugaTestDb;
+      try {
+        await entry.pg.close();
+      } catch {
+        // A broken instance that refuses to close must not block recreation.
+      }
+      const fresh = await createTestKysely();
+      fresh.dirty = true;
+      workerStore.__vitesakugaTestDb = fresh;
+      return fresh;
+    }
+  }
+  return entry;
 };
 
 const makeTestLayer = (
@@ -151,44 +225,59 @@ type StorageKeyJournal = {
   readonly deleted: Set<string>;
 };
 
-/** Wrap a storage service so it journals every key it creates or deletes. */
+/** Wrap a storage service so it lazily ensures RustFS and journals keys. */
 const journalStorageService = (
   storage: StorageModule["Service"],
   journal: StorageKeyJournal,
 ): StorageModule["Service"] => {
+  const withRustFS = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    Effect.promise(() => ensureRustFSReady()).pipe(Effect.andThen(effect));
+
   const recordCreated = (key: string) =>
     Effect.sync(() => {
       journal.created.add(key);
       journal.deleted.delete(key);
     });
+
   return {
-    ...storage,
+    copyVideoIfMatch: (sourceKey, sourceEtag, finalKey) =>
+      withRustFS(
+        storage
+          .copyVideoIfMatch(sourceKey, sourceEtag, finalKey)
+          .pipe(Effect.tap(({ key }) => recordCreated(key))),
+      ),
     deleteFile: (key) =>
-      storage.deleteFile(key).pipe(
-        Effect.tap(() =>
-          Effect.sync(() => {
-            journal.deleted.add(key);
-          }),
+      withRustFS(
+        storage.deleteFile(key).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              journal.deleted.add(key);
+            }),
+          ),
         ),
       ),
-    putImage: (key, file) =>
-      storage
-        .putImage(key, file)
-        .pipe(Effect.tap(({ key: createdKey }) => recordCreated(createdKey))),
-    putThumbnail: (key, file) =>
-      storage
-        .putThumbnail(key, file)
-        .pipe(Effect.tap(({ key: createdKey }) => recordCreated(createdKey))),
+    headFile: (key) => withRustFS(storage.headFile(key)),
+    listKeys: (prefix) => withRustFS(storage.listKeys(prefix)),
     // A presigned PUT writes bytes straight from the test to RustFS without
     // passing through this module, so the staged key is journaled here.
     presignDeterministicVideoUpload: (userId, key, contentType) =>
-      storage
-        .presignDeterministicVideoUpload(userId, key, contentType)
-        .pipe(Effect.tap(({ key: createdKey }) => recordCreated(createdKey))),
-    copyVideoIfMatch: (sourceKey, sourceEtag, finalKey) =>
-      storage
-        .copyVideoIfMatch(sourceKey, sourceEtag, finalKey)
-        .pipe(Effect.tap(({ key }) => recordCreated(key))),
+      withRustFS(
+        storage
+          .presignDeterministicVideoUpload(userId, key, contentType)
+          .pipe(Effect.tap(({ key: createdKey }) => recordCreated(createdKey))),
+      ),
+    putImage: (key, file) =>
+      withRustFS(
+        storage
+          .putImage(key, file)
+          .pipe(Effect.tap(({ key: createdKey }) => recordCreated(createdKey))),
+      ),
+    putThumbnail: (key, file) =>
+      withRustFS(
+        storage
+          .putThumbnail(key, file)
+          .pipe(Effect.tap(({ key: createdKey }) => recordCreated(createdKey))),
+      ),
   };
 };
 
@@ -239,10 +328,9 @@ export type StorageKeyTrackerBundle = {
  * layer uses. Production StorageModule only accepts lifecycle `media/` keys, so
  * fixtures for legacy keys must bypass it; the write is journaled for cleanup.
  */
-const makeSeedObject =
-  (journal: StorageKeyJournal) =>
-  async ({ key, body, contentType }: SeedObjectInput): Promise<void> => {
-    const client = new S3Client({
+const getSeedS3Client = (): S3Client => {
+  if (workerStore.__vitesakugaSeedS3 === undefined) {
+    workerStore.__vitesakugaSeedS3 = new S3Client({
       credentials: {
         accessKeyId: RUSTFS_TEST_CONNECTION.accessKeyId,
         secretAccessKey: RUSTFS_TEST_CONNECTION.secretAccessKey,
@@ -252,18 +340,22 @@ const makeSeedObject =
       region: "us-east-1",
       requestChecksumCalculation: "WHEN_REQUIRED",
     });
-    try {
-      await client.send(
-        new PutObjectCommand({
-          Body: body,
-          Bucket: RUSTFS_TEST_CONNECTION.bucket,
-          ContentType: contentType,
-          Key: key,
-        }),
-      );
-    } finally {
-      client.destroy();
-    }
+  }
+  return workerStore.__vitesakugaSeedS3;
+};
+
+const makeSeedObject =
+  (journal: StorageKeyJournal) =>
+  async ({ key, body, contentType }: SeedObjectInput): Promise<void> => {
+    await ensureRustFSReady();
+    await getSeedS3Client().send(
+      new PutObjectCommand({
+        Body: body,
+        Bucket: RUSTFS_TEST_CONNECTION.bucket,
+        ContentType: contentType,
+        Key: key,
+      }),
+    );
     journal.created.add(key);
     journal.deleted.delete(key);
   };
@@ -367,9 +459,7 @@ export const makeServiceTestLayer = async <ROut, E>(
   serviceLive: Layer.Layer<ROut, E, TestBaseServices>,
   options: MakeServiceTestLayerOptions = {},
 ) => {
-  const { pg, db } = await getFileDb();
-  // Every context starts from an empty database with the current schema.
-  await resetTables(pg, db);
+  const { db } = await resetWorkerDb();
   const {
     seedObject,
     storageLayer: journaledStorageLayer,

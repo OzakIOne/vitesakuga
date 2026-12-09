@@ -67,7 +67,7 @@ jobs:
         run: pnpm run typecheck
 
       - name: Run unit and integration tests
-        run: pnpm exec vitest run --maxWorkers=1
+        run: pnpm exec vitest run
 
       - name: Run Effect UI tests
         run: pnpm run test:effect-ui

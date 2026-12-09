@@ -2,24 +2,27 @@ import { PGlite } from "@electric-sql/pglite";
 import { Cause, Context, Effect, Exit, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { Kysely, sql } from "kysely";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { makeFromKysely, SqlError } from "./effect-kysely";
 import type { DB } from "./kysely";
 import { PGliteDialect, type PGliteDriverHooks } from "./pglite-driver";
 
-const createdPgs: PGlite[] = [];
+let sharedPg: PGlite;
 
-const createKysely = async (hooks?: PGliteDriverHooks) => {
-  const pg = await PGlite.create("memory://");
-  createdPgs.push(pg);
-  return new Kysely<DB>({ dialect: new PGliteDialect(pg, hooks) });
-};
+beforeAll(async () => {
+  sharedPg = await PGlite.create("memory://");
+});
+
+const createKysely = async (hooks?: PGliteDriverHooks) =>
+  new Kysely<DB>({ dialect: new PGliteDialect(sharedPg, hooks) });
 
 afterEach(async () => {
-  const pgs = [...createdPgs];
-  createdPgs.length = 0;
-  await Promise.all(pgs.map((pg) => pg.close()));
+  await sharedPg.exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+});
+
+afterAll(async () => {
+  await sharedPg?.close();
 });
 
 class RollbackSignal extends Schema.TaggedError<RollbackSignal>()(
