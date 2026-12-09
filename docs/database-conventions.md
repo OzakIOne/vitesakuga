@@ -62,12 +62,3 @@ This document outlines the conventions and best practices for database interacti
 ## Migrations
 
 - Follow Drizzle Kit migration workflow via `pnpm run db generate`, `pnpm run db push`, `pnpm run db migrate` (stage-aware: `STAGE=local|dev|prod pnpm run db <command>`)
-
-## TanStack DB Collections
-
-- Client-side collections in `src/lib/db/collections.ts` using `@tanstack/react-db` and `@tanstack/query-db-collection`
-- Sync tag data into a reactive collection: `tagsCollection`
-- Load the public user directory through its server route loader so `/users` is
-  present in the initial SSR response; do not duplicate that list in a browser-only
-  collection.
-- Local storage collections for drafts: `commentDraftsCollection`, `uploadDraftCollection`

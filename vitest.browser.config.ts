@@ -27,6 +27,7 @@ export default defineConfig({
   plugins: [
     tanstackStart({
       dev: { ssrStyles: { enabled: false } },
+      router: { routeFileIgnorePattern: "\\.test\\.tsx?$" },
     }),
     viteReact(),
   ],

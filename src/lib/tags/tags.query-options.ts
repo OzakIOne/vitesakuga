@@ -3,9 +3,20 @@ import { queryOptions } from "@tanstack/react-query";
 import { tagsKeys } from "./tags.queries";
 import {
   getAllPopularTags,
+  getAllTags,
   getTagFollowState,
   setTagFollowed,
 } from "./tags.service";
+
+export const allTagsQuery = () =>
+  queryOptions({
+    gcTime: 10 * 60 * 1000,
+    queryFn: () => getAllTags(),
+    queryKey: tagsKeys.collection(),
+    select: (tags) =>
+      tags.toSorted((left, right) => left.name.localeCompare(right.name)),
+    staleTime: 5 * 60 * 1000,
+  });
 
 export const tagsQueryGetPopularTags = () =>
   queryOptions({

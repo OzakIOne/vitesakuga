@@ -1,6 +1,5 @@
 import { Router } from "@effect/ui";
 import type { Renderer } from "@effect/ui";
-import { DevTools } from "@effect/ui-devtools";
 import { BrowserHost, HtmlHydrate } from "@effect/ui/html";
 import { Effect, Fiber, Layer, Option } from "effect";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -32,10 +31,16 @@ const emptyLayer: Layer.Layer<never, never, never> = Layer.empty;
 
 const devToolsLayer: Layer.Layer<never, never, never> =
   import.meta.env.DEV && import.meta.env.MODE === "development"
-    ? DevTools.layer({
-        position: "BottomRight",
-        server: "http://127.0.0.1:4775",
-      })
+    ? Layer.unwrap(
+        Effect.promise(() =>
+          import("@effect/ui-devtools").then(({ DevTools }) =>
+            DevTools.layer({
+              position: "BottomRight",
+              server: "http://127.0.0.1:4775",
+            }),
+          ),
+        ),
+      )
     : emptyLayer;
 
 const routeAt = (url: string): HomeRoute =>
