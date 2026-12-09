@@ -249,80 +249,89 @@ export class UsersService extends Context.Service<
           onSome: Effect.succeed,
         });
 
-        const counts = yield* Effect.all({
-          acceptedEdits: db
-            .executeTakeFirstOrUndefined(
-              db
-                .selectFrom("post_edits")
-                .select((eb) => eb.fn.countAll<number>().as("count"))
-                .where("suggestedBy", "=", data.userId)
-                .where("status", "=", "approved"),
-            )
-            .pipe(Effect.map((row) => Number(row?.count ?? 0))),
-          comments: db
-            .executeTakeFirstOrUndefined(
-              db
-                .selectFrom("comments")
-                .select((eb) => eb.fn.countAll<number>().as("count"))
-                .where("userId", "=", data.userId),
-            )
-            .pipe(Effect.map((row) => Number(row?.count ?? 0))),
-          likesReceived: db
-            .executeTakeFirstOrUndefined(
-              db
-                .selectFrom("post_votes")
-                .innerJoin("posts", "posts.id", "post_votes.postId")
-                .select((eb) => eb.fn.countAll<number>().as("count"))
-                .where("posts.userId", "=", data.userId)
-                .where("post_votes.vote", "=", "like"),
-            )
-            .pipe(Effect.map((row) => Number(row?.count ?? 0))),
-          points: db
-            .executeTakeFirstOrUndefined(
-              db
-                .selectFrom("points_ledger")
-                .select((eb) => eb.fn.sum<number>("points").as("total"))
-                .where("userId", "=", data.userId),
-            )
-            .pipe(Effect.map((row) => Number(row?.total ?? 0))),
-          posts: db
-            .executeTakeFirstOrUndefined(
-              db
-                .selectFrom("posts")
-                .select((eb) => eb.fn.countAll<number>().as("count"))
-                .where("userId", "=", data.userId),
-            )
-            .pipe(Effect.map((row) => Number(row?.count ?? 0))),
-          publicPlaylistCount: db
-            .executeTakeFirstOrUndefined(
-              db
-                .selectFrom("playlists")
-                .select((eb) => eb.fn.countAll<number>().as("count"))
-                .where("user_id", "=", data.userId)
-                .where("is_public", "=", true),
-            )
-            .pipe(Effect.map((row) => Number(row?.count ?? 0))),
-        });
-        const publicPlaylists = yield* fetchPublicPlaylistSummaries(
-          data.userId,
+        const {
+          acceptedEdits,
+          comments,
+          likesReceived,
+          points,
+          posts,
+          publicPlaylistCount,
+          publicPlaylists,
+        } = yield* Effect.all(
+          {
+            acceptedEdits: db
+              .executeTakeFirstOrUndefined(
+                db
+                  .selectFrom("post_edits")
+                  .select((eb) => eb.fn.countAll<number>().as("count"))
+                  .where("suggestedBy", "=", data.userId)
+                  .where("status", "=", "approved"),
+              )
+              .pipe(Effect.map((row) => Number(row?.count ?? 0))),
+            comments: db
+              .executeTakeFirstOrUndefined(
+                db
+                  .selectFrom("comments")
+                  .select((eb) => eb.fn.countAll<number>().as("count"))
+                  .where("userId", "=", data.userId),
+              )
+              .pipe(Effect.map((row) => Number(row?.count ?? 0))),
+            likesReceived: db
+              .executeTakeFirstOrUndefined(
+                db
+                  .selectFrom("post_votes")
+                  .innerJoin("posts", "posts.id", "post_votes.postId")
+                  .select((eb) => eb.fn.countAll<number>().as("count"))
+                  .where("posts.userId", "=", data.userId)
+                  .where("post_votes.vote", "=", "like"),
+              )
+              .pipe(Effect.map((row) => Number(row?.count ?? 0))),
+            points: db
+              .executeTakeFirstOrUndefined(
+                db
+                  .selectFrom("points_ledger")
+                  .select((eb) => eb.fn.sum<number>("points").as("total"))
+                  .where("userId", "=", data.userId),
+              )
+              .pipe(Effect.map((row) => Number(row?.total ?? 0))),
+            posts: db
+              .executeTakeFirstOrUndefined(
+                db
+                  .selectFrom("posts")
+                  .select((eb) => eb.fn.countAll<number>().as("count"))
+                  .where("userId", "=", data.userId),
+              )
+              .pipe(Effect.map((row) => Number(row?.count ?? 0))),
+            publicPlaylistCount: db
+              .executeTakeFirstOrUndefined(
+                db
+                  .selectFrom("playlists")
+                  .select((eb) => eb.fn.countAll<number>().as("count"))
+                  .where("user_id", "=", data.userId)
+                  .where("is_public", "=", true),
+              )
+              .pipe(Effect.map((row) => Number(row?.count ?? 0))),
+            publicPlaylists: fetchPublicPlaylistSummaries(data.userId),
+          },
+          { concurrency: "unbounded" },
         );
 
         const profile = {
-          acceptedEdits: counts.acceptedEdits,
+          acceptedEdits,
           badges: getProfileBadges(
             user.role,
-            counts.acceptedEdits,
-            counts.publicPlaylistCount,
+            acceptedEdits,
+            publicPlaylistCount,
           ),
-          comments: counts.comments,
+          comments,
           createdAt: toIsoTimestamp(user.createdAt),
           id: user.id,
           image: user.image,
-          likesReceived: counts.likesReceived,
+          likesReceived,
           name: user.name,
-          points: counts.points,
-          posts: counts.posts,
-          publicPlaylistCount: counts.publicPlaylistCount,
+          points,
+          posts,
+          publicPlaylistCount,
           publicPlaylists,
           role: user.role,
           username: user.username,

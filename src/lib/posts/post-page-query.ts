@@ -61,20 +61,30 @@ export const fetchPostPage = Effect.fn("fetchPostPage")(function* (
   },
 ) {
   const scoped = applyScope(selectPostRows(db), input.scope);
+  const offset = input.page * PAGE_SIZE;
 
-  const countResult = yield* db.executeTakeFirstOrUndefined(
-    scoped.clearSelect().select((eb) => eb.fn.countAll().as("count")),
+  const { countResult, items, popularTags } = yield* Effect.all(
+    {
+      countResult: db.executeTakeFirstOrUndefined(
+        scoped.clearSelect().select((eb) => eb.fn.countAll().as("count")),
+      ),
+      items: db.execute(input.ordering(scoped).offset(offset).limit(PAGE_SIZE)),
+      popularTags: input.includePopularTags
+        ? fetchPopularTagsForPosts(db, input.scope)
+        : Effect.succeed([]),
+    },
+    { concurrency: "unbounded" },
   );
-  const totalCount = Number(countResult?.count ?? 0);
 
+  const totalCount = Number(countResult?.count ?? 0);
   const pagination = computePagination(totalCount, {
     page: input.page,
     pageSize: PAGE_SIZE,
   });
 
-  const items = yield* db.execute(
-    input.ordering(scoped).offset(pagination.offset).limit(PAGE_SIZE),
-  );
+  if (items.length === 0) {
+    return { data: [], meta: { pagination, popularTags } };
+  }
 
   const parsed = yield* Effect.try({
     try: () => parse(Schema.Array(postsSelectSchema))(items),
@@ -86,10 +96,6 @@ export const fetchPostPage = Effect.fn("fetchPostPage")(function* (
   });
 
   const data = yield* mergeVoteCounts(db, parsed);
-
-  const popularTags = input.includePopularTags
-    ? yield* fetchPopularTagsForPosts(db, input.scope)
-    : [];
 
   return { data, meta: { pagination, popularTags } };
 });

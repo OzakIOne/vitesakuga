@@ -295,34 +295,41 @@ export class PostsReadService extends Context.Service<
         onSome: (value) => Effect.succeed(value),
       });
 
-      const tags = yield* db.execute(
-        db
-          .selectFrom("post_tags")
-          .innerJoin("tags", "tags.id", "post_tags.tagId")
-          .select(["tags.id", "tags.name"])
-          .where("post_tags.postId", "=", postWithUser.id)
-          .where("tags.name", "not in", [...RESERVED_TAG_NAMES])
-          .orderBy("tags.name", "asc"),
-      );
-
-      const imageRows = yield* db.execute(
-        db
-          .selectFrom("post_images")
-          .select(["post_images.position", "post_images.storageKey"])
-          .where("postId", "=", postWithUser.id)
-          .orderBy("position", "asc"),
-      );
-
-      // SAFETY: relatedPostId is a posts.id foreign key column; the row value
-      // is coerced to the branded type the FK relationship guarantees.
-      const relatedPostOption = postWithUser.relatedPostId
-        ? yield* db.executeTakeFirstOption(
+      const { imageRows, relatedPostOption, tags } = yield* Effect.all(
+        {
+          imageRows: db.execute(
             db
-              .selectFrom("posts")
-              .selectAll()
-              .where("id", "=", asPostId(postWithUser.relatedPostId as number)),
-          )
-        : Option.none();
+              .selectFrom("post_images")
+              .select(["post_images.position", "post_images.storageKey"])
+              .where("postId", "=", postWithUser.id)
+              .orderBy("position", "asc"),
+          ),
+          // SAFETY: relatedPostId is a posts.id foreign key column; the row value
+          // is coerced to the branded type the FK relationship guarantees.
+          relatedPostOption: postWithUser.relatedPostId
+            ? db.executeTakeFirstOption(
+                db
+                  .selectFrom("posts")
+                  .selectAll()
+                  .where(
+                    "id",
+                    "=",
+                    asPostId(postWithUser.relatedPostId as number),
+                  ),
+              )
+            : Effect.succeed(Option.none()),
+          tags: db.execute(
+            db
+              .selectFrom("post_tags")
+              .innerJoin("tags", "tags.id", "post_tags.tagId")
+              .select(["tags.id", "tags.name"])
+              .where("post_tags.postId", "=", postWithUser.id)
+              .where("tags.name", "not in", [...RESERVED_TAG_NAMES])
+              .orderBy("tags.name", "asc"),
+          ),
+        },
+        { concurrency: "unbounded" },
+      );
 
       const relatedPost = Option.match(relatedPostOption, {
         onNone: () => null,

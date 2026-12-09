@@ -29,16 +29,32 @@ export const fetchPlaylistSummaryMeta = Effect.fn(
     return { countMap: new Map(), thumbnailMap: new Map() };
   }
 
-  const postCounts = yield* db.execute(
-    db
-      .selectFrom("playlist_posts")
-      .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-      .select([
-        "playlist_posts.playlist_id",
-        db.fn.countAll<number>().as("count"),
-      ])
-      .where("playlist_posts.playlist_id", "in", playlistIds)
-      .groupBy("playlist_posts.playlist_id"),
+  const { postCounts, thumbnailRows } = yield* Effect.all(
+    {
+      postCounts: db.execute(
+        db
+          .selectFrom("playlist_posts")
+          .innerJoin("posts", "posts.id", "playlist_posts.post_id")
+          .select([
+            "playlist_posts.playlist_id",
+            db.fn.countAll<number>().as("count"),
+          ])
+          .where("playlist_posts.playlist_id", "in", playlistIds)
+          .groupBy("playlist_posts.playlist_id"),
+      ),
+      thumbnailRows: db.execute(
+        db
+          .selectFrom("playlist_posts")
+          .innerJoin("posts", "posts.id", "playlist_posts.post_id")
+          .distinctOn("playlist_posts.playlist_id")
+          .select(["playlist_posts.playlist_id", "posts.thumbnailKey"])
+          .where("playlist_posts.playlist_id", "in", playlistIds)
+          .where("posts.thumbnailKey", "is not", null)
+          .orderBy("playlist_posts.playlist_id", "asc")
+          .orderBy("playlist_posts.position", "asc"),
+      ),
+    },
+    { concurrency: "unbounded" },
   );
 
   const countMap = new Map<number, number>();
@@ -46,21 +62,9 @@ export const fetchPlaylistSummaryMeta = Effect.fn(
     countMap.set(row.playlist_id, Number(row.count));
   }
 
-  const thumbnailRows = yield* db.execute(
-    db
-      .selectFrom("playlist_posts")
-      .innerJoin("posts", "posts.id", "playlist_posts.post_id")
-      .select(["playlist_posts.playlist_id", "posts.thumbnailKey"])
-      .where("playlist_posts.playlist_id", "in", playlistIds)
-      .where("posts.thumbnailKey", "is not", null)
-      .orderBy("playlist_posts.position", "asc"),
-  );
-
   const thumbnailMap = new Map<number, string | null>();
   for (const row of thumbnailRows) {
-    if (!thumbnailMap.has(row.playlist_id)) {
-      thumbnailMap.set(row.playlist_id, row.thumbnailKey);
-    }
+    thumbnailMap.set(row.playlist_id, row.thumbnailKey);
   }
 
   return { countMap, thumbnailMap };

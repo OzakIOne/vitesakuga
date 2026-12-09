@@ -238,31 +238,44 @@ export class PromotionsService extends Context.Service<
           ),
         );
 
-    const uploadsCount = (candidateId: string) =>
-      db.executeTakeFirstOrUndefined(
-        db
-          .selectFrom("posts")
-          .select((eb) => eb.fn.countAll<number>().as("count"))
-          .where("userId", "=", candidateId),
-      );
-
-    const likesReceivedCount = (candidateId: string) =>
-      db.executeTakeFirstOrUndefined(
-        db
-          .selectFrom("post_votes")
-          .innerJoin("posts", "posts.id", "post_votes.postId")
-          .select((eb) => eb.fn.countAll<number>().as("count"))
-          .where("posts.userId", "=", candidateId)
-          .where("post_votes.vote", "=", "like"),
-      );
-
-    const commentsCount = (candidateId: string) =>
-      db.executeTakeFirstOrUndefined(
-        db
-          .selectFrom("comments")
-          .innerJoin("posts", "posts.id", "comments.postId")
-          .select((eb) => eb.fn.countAll<number>().as("count"))
-          .where("posts.userId", "=", candidateId),
+    const batchActivityCounts = (candidateIds: ReadonlyArray<string>) =>
+      Effect.all(
+        {
+          comments: db.execute(
+            db
+              .selectFrom("comments")
+              .innerJoin("posts", "posts.id", "comments.postId")
+              .select((eb) => [
+                "posts.userId as userId",
+                eb.fn.countAll<number>().as("count"),
+              ])
+              .where("posts.userId", "in", [...candidateIds])
+              .groupBy("posts.userId"),
+          ),
+          likesReceived: db.execute(
+            db
+              .selectFrom("post_votes")
+              .innerJoin("posts", "posts.id", "post_votes.postId")
+              .select((eb) => [
+                "posts.userId as userId",
+                eb.fn.countAll<number>().as("count"),
+              ])
+              .where("posts.userId", "in", [...candidateIds])
+              .where("post_votes.vote", "=", "like")
+              .groupBy("posts.userId"),
+          ),
+          uploads: db.execute(
+            db
+              .selectFrom("posts")
+              .select((eb) => [
+                "posts.userId as userId",
+                eb.fn.countAll<number>().as("count"),
+              ])
+              .where("posts.userId", "in", [...candidateIds])
+              .groupBy("posts.userId"),
+          ),
+        },
+        { concurrency: "unbounded" },
       );
 
     const queue = Effect.fn("PromotionsService.queue")(function* () {
@@ -304,24 +317,35 @@ export class PromotionsService extends Context.Service<
           ) === undefined,
       );
 
-      return yield* Effect.forEach(eligible, (row) =>
-        Effect.gen(function* () {
-          const [uploads, likesReceived, comments] = yield* Effect.all([
-            uploadsCount(row.userId),
-            likesReceivedCount(row.userId),
-            commentsCount(row.userId),
-          ]);
-          return {
+      if (eligible.length === 0) {
+        return [];
+      }
+
+      const { comments, likesReceived, uploads } = yield* batchActivityCounts(
+        eligible.map((row) => row.userId),
+      );
+      const uploadsByUser = new Map(
+        uploads.map((row) => [row.userId, Number(row.count)]),
+      );
+      const likesByUser = new Map(
+        likesReceived.map((row) => [row.userId, Number(row.count)]),
+      );
+      const commentsByUser = new Map(
+        comments.map((row) => [row.userId, Number(row.count)]),
+      );
+
+      return eligible.map(
+        (row) =>
+          ({
             activity: {
-              comments: Number(comments?.count ?? 0),
-              likesReceived: Number(likesReceived?.count ?? 0),
-              uploads: Number(uploads?.count ?? 0),
+              comments: commentsByUser.get(row.userId) ?? 0,
+              likesReceived: likesByUser.get(row.userId) ?? 0,
+              uploads: uploadsByUser.get(row.userId) ?? 0,
             },
             name: row.name,
             totalPoints: Number(row.totalPoints ?? 0),
             userId: row.userId,
-          } as const satisfies PromotionCandidate;
-        }),
+          }) as const satisfies PromotionCandidate,
       );
     });
 

@@ -148,44 +148,48 @@ export class ModerationService extends Context.Service<
     const overview = Effect.fn("ModerationService.overview")(function* () {
       yield* requireStaff("Only moderators can view the moderation queues.");
 
-      const reports = yield* db.execute(
-        db
-          .selectFrom("post_reports")
-          .innerJoin("posts", "posts.id", "post_reports.postId")
-          .innerJoin("user", "user.id", "post_reports.userId")
-          .select([
-            "post_reports.createdAt",
-            "post_reports.postId",
-            "post_reports.reason",
-            "posts.title as postTitle",
-            "user.name as reporterName",
-          ])
-          .orderBy("post_reports.createdAt", "desc")
-          .limit(MOD_QUEUE_LIMIT),
-      );
-
-      // Correlated subquery counts approvals per pending suggestion so the
-      // UI can show "1/2 votes" without N+1 round trips.
-      const pendingRows = yield* db.execute(
-        db
-          .selectFrom("post_edits")
-          .innerJoin("posts", "posts.id", "post_edits.postId")
-          .innerJoin("user", "user.id", "post_edits.suggestedBy")
-          .select((eb) => [
-            "post_edits.createdAt",
-            "post_edits.id as editId",
-            "post_edits.postId",
-            "posts.title as postTitle",
-            "user.name as suggestedByName",
-            eb
-              .selectFrom("post_edit_approvals")
-              .select((eb2) => eb2.fn.countAll<number>().as("count"))
-              .whereRef("post_edit_approvals.editId", "=", "post_edits.id")
-              .as("approvals"),
-          ])
-          .where("post_edits.status", "=", "pending")
-          .orderBy("post_edits.createdAt", "desc")
-          .limit(MOD_QUEUE_LIMIT),
+      const { pendingRows, reports } = yield* Effect.all(
+        {
+          // Correlated subquery counts approvals per pending suggestion so the
+          // UI can show "1/2 votes" without N+1 round trips.
+          pendingRows: db.execute(
+            db
+              .selectFrom("post_edits")
+              .innerJoin("posts", "posts.id", "post_edits.postId")
+              .innerJoin("user", "user.id", "post_edits.suggestedBy")
+              .select((eb) => [
+                "post_edits.createdAt",
+                "post_edits.id as editId",
+                "post_edits.postId",
+                "posts.title as postTitle",
+                "user.name as suggestedByName",
+                eb
+                  .selectFrom("post_edit_approvals")
+                  .select((eb2) => eb2.fn.countAll<number>().as("count"))
+                  .whereRef("post_edit_approvals.editId", "=", "post_edits.id")
+                  .as("approvals"),
+              ])
+              .where("post_edits.status", "=", "pending")
+              .orderBy("post_edits.createdAt", "desc")
+              .limit(MOD_QUEUE_LIMIT),
+          ),
+          reports: db.execute(
+            db
+              .selectFrom("post_reports")
+              .innerJoin("posts", "posts.id", "post_reports.postId")
+              .innerJoin("user", "user.id", "post_reports.userId")
+              .select([
+                "post_reports.createdAt",
+                "post_reports.postId",
+                "post_reports.reason",
+                "posts.title as postTitle",
+                "user.name as reporterName",
+              ])
+              .orderBy("post_reports.createdAt", "desc")
+              .limit(MOD_QUEUE_LIMIT),
+          ),
+        },
+        { concurrency: "unbounded" },
       );
 
       return {

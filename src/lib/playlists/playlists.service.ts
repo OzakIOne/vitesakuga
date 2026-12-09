@@ -717,40 +717,45 @@ export class PlaylistsService extends Context.Service<
       "PlaylistsService.fetchPublicPlaylists",
     )(function* (data: Schema.Schema.Type<typeof fetchPublicPlaylistsSchema>) {
       const { page } = data;
+      const offset = page * PAGE_SIZE;
 
-      const totalCountResult = yield* db.executeTakeFirstOrUndefined(
-        db
-          .selectFrom("playlists")
-          .select(db.fn.countAll().as("count"))
-          .where("is_public", "=", true),
+      const { playlists, totalCountResult } = yield* Effect.all(
+        {
+          playlists: db.execute(
+            db
+              .selectFrom("playlists")
+              .innerJoin("user", "user.id", "playlists.user_id")
+              .select([
+                "playlists.id",
+                "playlists.user_id",
+                "playlists.title",
+                "playlists.description",
+                "playlists.is_public",
+                "playlists.created_at",
+                "playlists.updated_at",
+                "user.name as userName",
+                "user.image as userImage",
+              ])
+              .where("playlists.is_public", "=", true)
+              .orderBy("playlists.created_at", "desc")
+              .offset(offset)
+              .limit(PAGE_SIZE),
+          ),
+          totalCountResult: db.executeTakeFirstOrUndefined(
+            db
+              .selectFrom("playlists")
+              .select(db.fn.countAll().as("count"))
+              .where("is_public", "=", true),
+          ),
+        },
+        { concurrency: "unbounded" },
       );
-      const totalCount = Number(totalCountResult?.count ?? 0);
 
+      const totalCount = Number(totalCountResult?.count ?? 0);
       const pagination = computePagination(totalCount, {
         page,
         pageSize: PAGE_SIZE,
       });
-
-      const playlists = yield* db.execute(
-        db
-          .selectFrom("playlists")
-          .innerJoin("user", "user.id", "playlists.user_id")
-          .select([
-            "playlists.id",
-            "playlists.user_id",
-            "playlists.title",
-            "playlists.description",
-            "playlists.is_public",
-            "playlists.created_at",
-            "playlists.updated_at",
-            "user.name as userName",
-            "user.image as userImage",
-          ])
-          .where("playlists.is_public", "=", true)
-          .orderBy("playlists.created_at", "desc")
-          .offset(pagination.offset)
-          .limit(PAGE_SIZE),
-      );
 
       if (playlists.length === 0) {
         return { data: [], meta: { pagination } };
@@ -781,12 +786,17 @@ export class PlaylistsService extends Context.Service<
     ) {
       const { playlistId, page } = data;
       const sessions = yield* SessionService;
-      const actor = yield* sessions.getActor();
-      const currentUserId = actor?.id;
 
-      const playlistOption = yield* db.executeTakeFirstOption(
-        db.selectFrom("playlists").selectAll().where("id", "=", playlistId),
+      const { actor, playlistOption } = yield* Effect.all(
+        {
+          actor: sessions.getActor(),
+          playlistOption: db.executeTakeFirstOption(
+            db.selectFrom("playlists").selectAll().where("id", "=", playlistId),
+          ),
+        },
+        { concurrency: "unbounded" },
       );
+      const currentUserId = actor?.id;
 
       const playlist = yield* Option.match(playlistOption, {
         onNone: () =>
@@ -807,42 +817,47 @@ export class PlaylistsService extends Context.Service<
         });
       }
 
-      const postCountResult = yield* db.executeTakeFirstOrUndefined(
-        db
-          .selectFrom("playlist_posts")
-          .select(db.fn.countAll().as("count"))
-          .where("playlist_id", "=", playlistId),
+      const offset = page * PAGE_SIZE;
+      const { playlistPosts, postCountResult } = yield* Effect.all(
+        {
+          playlistPosts: db.execute(
+            db
+              .selectFrom("playlist_posts")
+              .leftJoin("posts", "posts.id", "playlist_posts.post_id")
+              .leftJoin("user", "user.id", "posts.userId")
+              .select([
+                "playlist_posts.post_id",
+                "playlist_posts.position",
+                "playlist_posts.created_at as added_at",
+                "posts.id",
+                "posts.title",
+                "posts.description",
+                "posts.thumbnailKey as thumbnail_key",
+                "posts.createdAt as created_at",
+                "posts.userId as user_id",
+                "posts.videoKey as video_key",
+                "user.name as user_name",
+              ] as const)
+              .where("playlist_posts.playlist_id", "=", playlistId)
+              .orderBy("playlist_posts.position", "asc")
+              .offset(offset)
+              .limit(PAGE_SIZE),
+          ),
+          postCountResult: db.executeTakeFirstOrUndefined(
+            db
+              .selectFrom("playlist_posts")
+              .select(db.fn.countAll().as("count"))
+              .where("playlist_id", "=", playlistId),
+          ),
+        },
+        { concurrency: "unbounded" },
       );
-      const totalCount = Number(postCountResult?.count ?? 0);
 
+      const totalCount = Number(postCountResult?.count ?? 0);
       const pagination = computePagination(totalCount, {
         page,
         pageSize: PAGE_SIZE,
       });
-
-      const playlistPosts = yield* db.execute(
-        db
-          .selectFrom("playlist_posts")
-          .leftJoin("posts", "posts.id", "playlist_posts.post_id")
-          .leftJoin("user", "user.id", "posts.userId")
-          .select([
-            "playlist_posts.post_id",
-            "playlist_posts.position",
-            "playlist_posts.created_at as added_at",
-            "posts.id",
-            "posts.title",
-            "posts.description",
-            "posts.thumbnailKey as thumbnail_key",
-            "posts.createdAt as created_at",
-            "posts.userId as user_id",
-            "posts.videoKey as video_key",
-            "user.name as user_name",
-          ] as const)
-          .where("playlist_posts.playlist_id", "=", playlistId)
-          .orderBy("playlist_posts.position", "asc")
-          .offset(pagination.offset)
-          .limit(PAGE_SIZE),
-      );
 
       const data_ = playlistPosts.map((pp): PlaylistPostRow | PostOrphan => {
         if (pp.id === null) {
