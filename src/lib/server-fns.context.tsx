@@ -39,6 +39,12 @@ import type {
   fetchPromotionQueue,
   rejectPromotion,
 } from "./promotions/promotions.service";
+import type {
+  deleteSavedSearch,
+  fetchSavedSearches,
+  saveSearch,
+} from "./saved-searches/saved-searches.service";
+import type { getAllPopularTags, getAllTags } from "./tags/tags.service";
 import type { previewGc, runGc } from "./videos/videos.service";
 import type {
   fetchLikedPosts,
@@ -91,6 +97,17 @@ export type PostsFns = {
   uploadPost: typeof uploadPost;
 };
 
+export type SavedSearchesFns = {
+  deleteSavedSearch: typeof deleteSavedSearch;
+  fetchSavedSearches: typeof fetchSavedSearches;
+  saveSearch: typeof saveSearch;
+};
+
+export type TagsFns = {
+  getAllPopularTags: typeof getAllPopularTags;
+  getAllTags: typeof getAllTags;
+};
+
 export type VotesFns = {
   fetchLikedPosts: typeof fetchLikedPosts;
   fetchPostVotes: typeof fetchPostVotes;
@@ -104,6 +121,8 @@ export type ServerFns = {
   readonly playlists: PlaylistsFns;
   readonly postEdits: PostEditsFns;
   readonly posts: PostsFns;
+  readonly savedSearches: SavedSearchesFns;
+  readonly tags: TagsFns;
   readonly votes: VotesFns;
 };
 

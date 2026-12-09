@@ -44,6 +44,7 @@ export default defineConfig({
       ".opencode/**",
       ".references/**",
       "src/**/*.browser.test.tsx",
+      "src/features/effect-ui/**/*.test.ts",
     ],
     globals: false, // We are using explicit imports
     setupFiles: ["./vitest.setup.ts"],

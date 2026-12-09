@@ -37,7 +37,13 @@ import {
   fetchPromotionQueue,
   rejectPromotion,
 } from "./promotions/promotions.service";
+import {
+  deleteSavedSearch,
+  fetchSavedSearches,
+  saveSearch,
+} from "./saved-searches/saved-searches.service";
 import type { ServerFns } from "./server-fns.context";
+import { getAllPopularTags, getAllTags } from "./tags/tags.service";
 import { previewGc, runGc } from "./videos/videos.service";
 import {
   fetchLikedPosts,
@@ -85,6 +91,15 @@ export const defaultServerFns: ServerFns = {
     searchPosts,
     updatePost,
     uploadPost,
+  },
+  savedSearches: {
+    deleteSavedSearch,
+    fetchSavedSearches,
+    saveSearch,
+  },
+  tags: {
+    getAllPopularTags,
+    getAllTags,
   },
   votes: {
     fetchLikedPosts,

@@ -72,13 +72,28 @@ const r2UploadOrigin = (() => {
 // hardcodes it when DATABASE_DRIVER=local); production never uploads locally.
 const localUploadOrigins = isProductionStage ? [] : ["http://localhost:9000"];
 
-const connectSources = ["'self'", r2UploadOrigin, ...localUploadOrigins]
+// The Effect UI DevTools server runs beside `vite dev` and the home overlay
+// talks to it over HTTP and WebSocket; dev builds must allow both origins.
+const devToolsOrigin = isProductionStage ? "" : "http://127.0.0.1:4775";
+const devToolsSocket = isProductionStage ? "" : "ws://127.0.0.1:4775";
+
+const connectSources = [
+  "'self'",
+  r2UploadOrigin,
+  ...localUploadOrigins,
+  devToolsOrigin,
+  devToolsSocket,
+]
   .filter(Boolean)
   .join(" ");
 
 // Turnstile (challenges.cloudflare.com): the api.js script plus the widget
 // iframe. Both are required by the captcha plugin in the auth pages.
 const turnstileSource = "https://challenges.cloudflare.com";
+
+const frameSources = ["'self'", turnstileSource, devToolsOrigin]
+  .filter(Boolean)
+  .join(" ");
 
 // script-src 'wasm-unsafe-eval': mediainfo.js compiles its WASM module
 // (/MediaInfoModule.wasm, self-hosted) via WebAssembly.instantiate, which the
@@ -104,9 +119,10 @@ const imageSources = [
 ]
   .filter(Boolean)
   .join(" ");
-const contentSecurityPolicy = `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src ${imageSources}; media-src 'self' blob: ${mediaSources}; connect-src ${connectSources}; font-src 'self' data:; object-src 'none'; frame-src 'self' ${turnstileSource}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const contentSecurityPolicy = `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src ${imageSources}; media-src 'self' blob: ${mediaSources}; connect-src ${connectSources}; font-src 'self' data:; object-src 'none'; frame-src ${frameSources}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 
 export default defineConfig({
+  devServer: { runner: "node-worker" },
   cloudflare: {
     deployConfig: true,
     nodeCompat: true,
