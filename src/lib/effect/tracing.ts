@@ -2,7 +2,7 @@ import * as NodeSdk from "@effect/opentelemetry/NodeSdk";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { BatchLogRecordProcessor } from "@opentelemetry/sdk-logs";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { Layer } from "effect";
 
 import { envInfra } from "../env/infra";
@@ -17,7 +17,9 @@ import { envInfra } from "../env/infra";
 export const TracingLive = envInfra.otlpEndpoint
   ? NodeSdk.layer(() => ({
       resource: { serviceName: "vitesakuga" },
-      spanProcessor: new BatchSpanProcessor(new OTLPTraceExporter()),
+      spanProcessor: new BatchSpanProcessor({
+        exporter: new OTLPTraceExporter(),
+      }),
       logRecordProcessor: new BatchLogRecordProcessor({
         exporter: new OTLPLogExporter(),
       }),

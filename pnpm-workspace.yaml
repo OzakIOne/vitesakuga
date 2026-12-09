@@ -7,7 +7,7 @@ minimumReleaseAgeExclude:
   - vitest@5.0.0
   - '@vitest/mocker@5.0.0'
   - '@vitest/spy@5.0.0'
-  - mediabunny@1.65.2
+  - mediabunny@1.65.2 || 1.66.6
   - alchemy@2.0.0-beta.85
   - '@alchemy.run/cloudflare-runtime@2.0.0-beta.85'
   - '@alchemy.run/node-utils@2.0.0-beta.85'
@@ -45,25 +45,25 @@ minimumReleaseAgeExclude:
   - '@better-auth/mongo-adapter@1.7.17'
   - '@better-auth/prisma-adapter@1.7.17'
   - '@better-auth/telemetry@1.7.17'
-  - '@aws-sdk/client-s3@3.1162.0 || 3.1169.0'
-  - '@aws-sdk/s3-request-presigner@3.1162.0 || 3.1169.0'
+  - '@aws-sdk/client-s3@3.1162.0 || 3.1169.0 || 3.1188.0'
+  - '@aws-sdk/s3-request-presigner@3.1162.0 || 3.1169.0 || 3.1188.0'
   - '@better-auth/passkey@1.7.17'
   - '@tanstack/react-query@5.106.0'
-  - '@aws-sdk/checksums@3.1002.2'
-  - '@aws-sdk/core@3.980.0'
-  - '@aws-sdk/credential-provider-node@3.972.93'
-  - '@aws-sdk/middleware-sdk-s3@3.972.86'
+  - '@aws-sdk/checksums@3.1002.2 || 3.1002.9'
+  - '@aws-sdk/core@3.980.0 || 3.981.4'
+  - '@aws-sdk/credential-provider-node@3.972.93 || 3.972.102'
+  - '@aws-sdk/middleware-sdk-s3@3.972.86 || 3.972.94'
   - '@tanstack/query-core@5.106.0'
-  - '@aws-sdk/credential-provider-env@3.972.81'
-  - '@aws-sdk/credential-provider-http@3.972.83'
-  - '@aws-sdk/credential-provider-ini@3.973.26'
-  - '@aws-sdk/credential-provider-process@3.972.81'
-  - '@aws-sdk/credential-provider-sso@3.973.25'
-  - '@aws-sdk/credential-provider-web-identity@3.972.87'
-  - '@aws-sdk/credential-provider-login@3.972.88'
-  - '@aws-sdk/nested-clients@3.998.0'
-  - '@aws-sdk/token-providers@3.1162.0'
-  - '@cloudflare/workers-types@5.20261104.1 || 5.20261114.1'
+  - '@aws-sdk/credential-provider-env@3.972.81 || 3.972.88'
+  - '@aws-sdk/credential-provider-http@3.972.83 || 3.972.91'
+  - '@aws-sdk/credential-provider-ini@3.973.26 || 3.973.35'
+  - '@aws-sdk/credential-provider-process@3.972.81 || 3.972.88'
+  - '@aws-sdk/credential-provider-sso@3.973.25 || 3.973.32'
+  - '@aws-sdk/credential-provider-web-identity@3.972.87 || 3.972.94'
+  - '@aws-sdk/credential-provider-login@3.972.88 || 3.972.96'
+  - '@aws-sdk/nested-clients@3.998.0 || 3.998.7'
+  - '@aws-sdk/token-providers@3.1162.0 || 3.1188.0'
+  - '@cloudflare/workers-types@5.20261104.1 || 5.20261114.1 || 5.20261208.1'
   - '@tanstack/eslint-plugin-query@5.106.0'
   - '@tanstack/react-query-devtools@5.106.0'
   - '@tanstack/query-devtools@5.106.0'
@@ -73,8 +73,15 @@ minimumReleaseAgeExclude:
   - '@eslint/config-array@0.23.6'
   - '@neondatabase/serverless@1.2.1'
   - '@playwright/test@1.65.1'
-  - miniflare@5.20261113.0-beta
+  - miniflare@5.20261113.0-beta || 5.20261207.1
   - playwright-core@1.65.1
   - playwright@1.65.1
   - postcss@8.5.33
-  - wrangler@4.162.0
+  - wrangler@4.162.0 || 4.172.1
+  - '@aws-sdk/xml-builder@3.972.45'
+  - '@tanstack/react-virtual@3.14.33'
+  - '@tanstack/virtual-core@3.19.18'
+  - '@varlock/native-helper-darwin@1.24.1'
+  - knip@6.55.0
+  - varlock@1.26.0
+  - ws@8.23.2
