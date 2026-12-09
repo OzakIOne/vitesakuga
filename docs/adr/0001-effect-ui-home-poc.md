@@ -102,7 +102,7 @@ as a demo-data playground.
   every route that is not migrated.
 - Dev SSR runs on Nitro's Node worker instead of workerd, so Cloudflare
   bindings are absent in development; the app's dev fallbacks cover them.
-  Production keeps the worker runtime, and `nub run build` covers it.
+  Production keeps the worker runtime, and `pnpm run build` covers it.
 - Effect UI is an experimental snapshot: updating it means changing the
   commit in every `package.json` URL and rerunning the tests.
 

@@ -22,7 +22,7 @@ MCP server agents read and control the app through.
 - Port 4775 is deliberate: 4774 is the default and the user's `sonar` project
   already runs an Effect UI DevTools server there.
 
-Start it with `nub run dev`, which prints:
+Start it with `pnpm run dev`, which prints:
 
 ```text
 Effect UI DevTools: http://127.0.0.1:4775
@@ -64,7 +64,7 @@ no TanStack route. Vite serves it from a small middleware in `vite.config.ts`
 that bypasses the TanStack Start handler:
 
 ```sh
-nub run dev
+pnpm run dev
 open http://localhost:3000/effect-ui-sandbox.html
 ```
 
