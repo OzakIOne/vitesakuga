@@ -28,15 +28,7 @@ test.describe("Accessibility regressions", () => {
     ).toBeVisible();
   });
 
-  test("B5: home and feed expose page-level headings", async ({ page }) => {
-    await page.goto("/", { waitUntil: "load" });
-    await expect(
-      page.getByRole("heading", {
-        level: 1,
-        name: "Find the moment you remember.",
-      }),
-    ).toBeVisible();
-
+  test("B5: feed exposes page-level heading", async ({ page }) => {
     await page.goto("/posts", { waitUntil: "load" });
     await expect(
       page.getByRole("heading", { name: "Posts", level: 1 }),

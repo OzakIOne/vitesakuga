@@ -38,17 +38,21 @@ const curlStatus = (url: string) =>
     Effect.catch(() => Effect.succeed("000")),
   );
 
+const isRunning = Effect.gen(function* () {
+  const status = yield* curlStatus(`${RUSTFS_ENDPOINT}/`);
+  return status === "403" || status === "200";
+});
+
 const waitForHealth = Effect.gen(function* () {
   yield* Effect.log("Waiting for RustFS...");
 
   yield* Effect.retry(
     Effect.gen(function* () {
-      yield* Effect.sleep(Duration.seconds(1));
-      const status = yield* curlStatus(`${RUSTFS_ENDPOINT}/`);
-      if (status === "403" || status === "200") return;
+      const ready = yield* isRunning;
+      if (ready) return;
       return yield* Effect.fail("not ready");
     }),
-    Schedule.recurs(30),
+    { schedule: Schedule.spaced(Duration.millis(250)), times: 120 },
   ).pipe(
     Effect.catch(() =>
       Effect.fail(
@@ -126,18 +130,15 @@ const migrateDatabase = Effect.gen(function* () {
   yield* Effect.log("Applying database migrations...");
 
   yield* Effect.retry(
-    Effect.gen(function* () {
-      yield* Effect.sleep(Duration.seconds(1));
-      yield* exec("node e2e/migrate-local.mjs", {
-        cwd: REPO_ROOT,
-        env: {
-          ...process.env,
-          DATABASE_URL: E2E_DATABASE_URL,
-          VITESAKUGA_E2E_POSTGRES_PORT: E2E_POSTGRES_PORT,
-        },
-      }).pipe(Effect.catch(() => Effect.fail("migrations not ready")));
-    }),
-    Schedule.recurs(30),
+    exec("node e2e/migrate-local.mjs", {
+      cwd: REPO_ROOT,
+      env: {
+        ...process.env,
+        DATABASE_URL: E2E_DATABASE_URL,
+        VITESAKUGA_E2E_POSTGRES_PORT: E2E_POSTGRES_PORT,
+      },
+    }).pipe(Effect.catch(() => Effect.fail("migrations not ready"))),
+    { schedule: Schedule.spaced(Duration.millis(250)), times: 120 },
   ).pipe(
     Effect.catch(() =>
       Effect.fail(
@@ -153,10 +154,13 @@ const migrateDatabase = Effect.gen(function* () {
 });
 
 const setup = Effect.gen(function* () {
-  yield* startRustFS;
-  yield* ensurePostgres;
-  yield* migrateDatabase;
-  yield* createBucket;
+  yield* Effect.all(
+    [
+      startRustFS.pipe(Effect.andThen(createBucket)),
+      ensurePostgres.pipe(Effect.andThen(migrateDatabase)),
+    ],
+    { concurrency: "unbounded" },
+  );
 });
 
 export default async function globalSetup(): Promise<void> {

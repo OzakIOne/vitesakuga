@@ -445,6 +445,7 @@ const homeView = HomeDef.view((h, model) => {
             onUpdate: ({ value }) =>
               HomeMessage.UpdatedSearchQuery({ query: value }),
           })
+            .attr("id", "search-input")
             .attr("aria-label", "Search posts")
             .attr("type", "search")
             .attr("placeholder", "One piece...")

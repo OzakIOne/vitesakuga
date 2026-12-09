@@ -7,6 +7,7 @@ Use `pnpm` for all project commands:
 ```sh
 pnpm exec vitest run                 # all unit/integration tests
 pnpm exec vitest run path/to/test.ts # one test file
+pnpm run test:effect-ui              # Effect UI Story/HtmlScene/HtmlPlay/SSR tests
 pnpm run test:deployment             # deployment monitor/rollback decisions
 pnpm run test                        # Vitest watch mode
 pnpm run test:browser                # Browser Mode component tests

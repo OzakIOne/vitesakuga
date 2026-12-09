@@ -69,12 +69,6 @@ jobs:
       - name: Run unit and integration tests
         run: pnpm exec vitest run --maxWorkers=1
 
-      - name: Install Chromium for browser tests
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run Effect UI browser tests
-        run: pnpm run test:browser src/features/effect-ui/home.browser.test.tsx src/features/effect-ui/home-navigation.browser.test.tsx
-
       - name: Run Effect UI tests
         run: pnpm run test:effect-ui
 

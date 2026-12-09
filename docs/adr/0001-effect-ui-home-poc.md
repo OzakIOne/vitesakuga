@@ -78,11 +78,12 @@ StrictMode's replay from interrupting the live root.
 
 ### Tests
 
-`vitest.effect-ui.config.ts` runs Effect UI tests without the RustFS setup:
-a `Story` for draft/emits/subscription keys, `Play` tests that advance
-`TestClock` for the 500 ms debounce, and an `ssr` test proving the server
-markup is adopted without query misses or refetches. React browser tests cover
-the host, navigation, saved-search dialogs and the tag combobox.
+`vitest.effect-ui.config.ts` runs Effect UI tests without browser or RustFS setup:
+a `Story` for draft/emits/subscription keys, `HtmlScene` tests for view rendering,
+URL seeding, saved-search dialogs, tag links and access controls, `HtmlPlay` tests
+that drive the combobox and advance `TestClock` for the 500 ms debounce and unmount
+cancellation, route-mapping checks, and an `ssr` test proving the server markup is
+adopted without query misses or refetches.
 
 ### DevTools
 
