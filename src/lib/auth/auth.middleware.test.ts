@@ -9,9 +9,8 @@ import {
 } from "../auth/context";
 import { makeE2EAuthService } from "./better-auth.adapter.server";
 import { PERMISSION_CATALOG } from "./capabilities";
-import { authorize } from "./policy";
+import { authorize, type AuthorizedActor } from "./policy";
 import { SessionService, SessionServiceLive } from "./session.effect";
-import type { AuthorizedActor } from "./session.effect";
 import { makeAuthSession, makeSessionUser } from "./session.fixture";
 
 let mockGetSession: Mock<AuthSessionLookupFn>;

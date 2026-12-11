@@ -6,8 +6,12 @@ import {
   CommunityActivityServiceLive,
 } from "../activity/community-activity.service";
 import { changeUserRoleInTransaction } from "../auth/account-governance";
-import { authorize, type PolicyError } from "../auth/policy";
-import { SessionService, type AuthorizedActor } from "../auth/session.effect";
+import {
+  authorize,
+  type AuthorizedActor,
+  type PolicyError,
+} from "../auth/policy";
+import { SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError, type EffectTransaction } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";

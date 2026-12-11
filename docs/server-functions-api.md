@@ -128,7 +128,7 @@ Post edits, video replacement/restoration, and post updates also use optimistic 
 - Public reads use `baseLayerFactories.db`; middleware-only session reads use `resolveMiddlewareLayer()`
 - `SessionService` in `src/lib/auth/session.effect.ts` exposes `getSession()`, `getUser()`, `getActor()`, `requireUser()`, `requireActor()` (mutations; refuses unknown roles and suspended accounts), and `requireReadActor()` (reads) over Better Auth plus request headers
 - `src/lib/auth/auth.middleware.ts` exposes the client-safe TanStack server function `getUserSession`, which resolves the middleware layer and reads the session through `SessionService`
-- Ownership checks are performed within the Effect service method using `Effect.fail(new UnauthorizedError({...}))` or `Effect.fail(new ForbiddenError({...}))`
+- Authorization runs inside the Effect service method, after `requireActor`/`requireReadActor`: `authorize({ actor, permission })` for a permission, `authorizeOwned({ actor, resource, selectOwnerId, own, any, notFound, forbidden })` for an owned row, and `requireRecentSignIn({ actor })` for high-risk admin actions (all in `src/lib/auth/policy.ts`). Each runs a named policy from `src/lib/auth/access-policy.ts` as the actor, traced as a `Policy.<name>` span with a `policy.decision` attribute (`allow`, `deny`, `error`). A denial is a client-safe `ForbiddenError`, so the handler maps it like any other tagged error
 
 ## Effective Service Files
 

@@ -27,7 +27,7 @@ const RANK_HELPER =
 const ROLE_LABEL_LOOKUP = /\b(getUserRole|roleOf)\b/;
 
 const RANK_FIX =
-  "decide with authorize({ actor, permission }) or authorizeOwned({ actor, resource, selectOwnerId, own, any, notFound, forbidden }) from src/lib/auth/policy.ts, naming a permission in its catalog";
+  "decide with authorize({ actor, permission }) or authorizeOwned({ actor, resource, selectOwnerId, own, any, notFound, forbidden }) from src/lib/auth/policy.ts (each runs the access-policy named after its permission), naming a permission in its catalog";
 const ROLE_LOOKUP_FIX =
   "take the actor from SessionService.requireActor (its role is validated) and check a named permission; roleOf is for display in components and routes only";
 const UI_PERMISSION_FIX =
@@ -97,7 +97,7 @@ describe("authorization boundary", () => {
   it("keeps rank checks and role-label lookups inside the policy module", () => {
     expect(
       findViolations(),
-      "Authorization goes through src/lib/auth/policy.ts: authorize/authorizeOwned with a named permission, and actors from SessionService.requireActor.",
+      "Authorization goes through src/lib/auth/policy.ts: authorize/authorizeOwned run the named access policy of a permission (src/lib/auth/access-policy.ts), with actors from SessionService.requireActor.",
     ).toEqual([]);
   });
 });

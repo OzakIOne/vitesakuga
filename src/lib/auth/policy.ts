@@ -1,13 +1,26 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import {
   ForbiddenError,
   ReauthenticationRequiredError,
   UnauthorizedError,
 } from "../errors";
+import { make } from "./access-policy";
 import type { Permission } from "./capabilities";
-import type { Role } from "./roles";
-import type { AuthorizedActor, SessionFetchError } from "./session.effect";
+import { RoleSchema, type Role } from "./roles";
+import type { SessionFetchError } from "./session.effect";
+
+/**
+ * The signed-in account as authorization sees it: a validated role and the
+ * creation time of the Better Auth session. `SessionService` decodes one.
+ */
+export const AuthorizedActorSchema = Schema.Struct({
+  id: Schema.String,
+  role: RoleSchema,
+  signedInAt: Schema.Date,
+});
+
+export type AuthorizedActor = typeof AuthorizedActorSchema.Type;
 
 /** Every failure a signed-in authorization check can produce. */
 export type PolicyError =
@@ -82,49 +95,81 @@ export const roleHasPermission = (
 // ---------------------------------------------------------------------------
 
 const ADMIN_SESSION_FRESHNESS_WINDOW_MS = 15 * 60 * 1_000;
-const DEFAULT_FORBIDDEN_MESSAGE =
-  "You do not have permission to perform this action.";
+
+/**
+ * The application's authorization toolkit (`src/lib/auth/access-policy.ts`):
+ * every policy below is named, traced as `Policy.<name>`, and runs as the
+ * actor `SessionService.requireActor` returned.
+ */
+const Access = make({
+  actor: AuthorizedActorSchema,
+  denialMessage: "You do not have permission to perform this action.",
+  key: "vitesakuga/Access",
+});
+
+/** The policy named `permission`: allows an actor whose role grants it. */
+const permissionPolicy = (permission: Permission) =>
+  Access.policy(permission, (actor) =>
+    roleHasPermission(actor.role, permission),
+  );
 
 /**
  * Fails with `ForbiddenError` unless the actor's role grants `permission`.
  * The actor must come from `SessionService.requireActor`, so the role is
  * already validated and the caller is signed in.
  */
-export const authorize = Effect.fn("authorize")(function* (input: {
+export const authorize = (input: {
   readonly actor: AuthorizedActor;
   readonly permission: Permission;
   readonly forbiddenMessage?: string | undefined;
-}) {
-  if (!roleHasPermission(input.actor.role, input.permission)) {
-    return yield* new ForbiddenError({
-      message: input.forbiddenMessage ?? DEFAULT_FORBIDDEN_MESSAGE,
-    });
-  }
-});
+}): Effect.Effect<void, ForbiddenError> => {
+  const policy = permissionPolicy(input.permission);
+  const forbiddenMessage = input.forbiddenMessage;
+  const guarded =
+    forbiddenMessage === undefined
+      ? policy
+      : policy.pipe(
+          Access.denyAs(
+            () => new ForbiddenError({ message: forbiddenMessage }),
+          ),
+        );
+  return guarded.pipe(Access.provide(input.actor));
+};
 
-export const requireRecentSignIn = Effect.fn("requireRecentSignIn")(
-  function* (input: { readonly actor: AuthorizedActor }) {
-    const now = yield* DateTime.now;
+/** The policy `recent-sign-in`: allows an actor signed in within the last 15 minutes. */
+const recentSignInPolicy = Access.policyEffect("recent-sign-in", (actor) =>
+  Effect.map(DateTime.now, (now) => {
     const ageMillis =
-      DateTime.toDate(now).getTime() - input.actor.signedInAt.getTime();
-    if (
-      !Number.isFinite(ageMillis) ||
-      ageMillis < 0 ||
-      ageMillis > ADMIN_SESSION_FRESHNESS_WINDOW_MS
-    ) {
-      return yield* new ReauthenticationRequiredError({
-        message:
-          "Your sign-in is too old for this admin action. Please sign in again.",
-      });
-    }
-  },
+      DateTime.toDate(now).getTime() - actor.signedInAt.getTime();
+    return (
+      Number.isFinite(ageMillis) &&
+      ageMillis >= 0 &&
+      ageMillis <= ADMIN_SESSION_FRESHNESS_WINDOW_MS
+    );
+  }),
 );
+
+/** Fails with `ReauthenticationRequiredError` unless the actor signed in recently. */
+export const requireRecentSignIn = (input: {
+  readonly actor: AuthorizedActor;
+}): Effect.Effect<void, ReauthenticationRequiredError> =>
+  recentSignInPolicy.pipe(
+    Access.denyAs(
+      () =>
+        new ReauthenticationRequiredError({
+          message:
+            "Your sign-in is too old for this admin action. Please sign in again.",
+        }),
+    ),
+    Access.provide(input.actor),
+  );
 
 /**
  * Loads-and-guards a resource the actor may change. Fails with `notFound`
- * when the row is absent. When the actor owns it, the `own` permission must
- * hold; otherwise the `any` permission, when given, grants access to others'
- * rows and everything else fails with `forbidden`. Returns the owned row.
+ * when the row is absent. The `own` policy allows the row's owner when the
+ * `own` permission holds; otherwise the `any` policy, when given, allows
+ * anyone holding the `any` permission. A denial fails with `forbidden`.
+ * Returns the row.
  */
 export const authorizeOwned = <A, ENotFound, EForbidden>(input: {
   readonly actor: AuthorizedActor;
@@ -132,17 +177,26 @@ export const authorizeOwned = <A, ENotFound, EForbidden>(input: {
   readonly selectOwnerId: (row: NoInfer<A>) => string;
   readonly own: Permission;
   readonly any?: Permission | undefined;
-  readonly notFound: Effect.Effect<NoInfer<A>, ENotFound>;
-  readonly forbidden: Effect.Effect<never, EForbidden>;
+  readonly notFound: ENotFound;
+  readonly forbidden: EForbidden;
 }): Effect.Effect<A, ENotFound | EForbidden> =>
   Option.match(input.resource, {
-    onNone: () => input.notFound,
+    onNone: () => Effect.fail(input.notFound),
     onSome: (row) => {
-      const ownsRow = input.selectOwnerId(row) === input.actor.id;
-      const granted = ownsRow
-        ? roleHasPermission(input.actor.role, input.own)
-        : input.any !== undefined &&
-          roleHasPermission(input.actor.role, input.any);
-      return granted ? Effect.succeed(row) : input.forbidden;
+      const ownerId = input.selectOwnerId(row);
+      const ownPolicy = Access.policy(
+        input.own,
+        (actor) =>
+          actor.id === ownerId && roleHasPermission(actor.role, input.own),
+      );
+      const guard =
+        input.any === undefined
+          ? ownPolicy
+          : Access.any(ownPolicy, permissionPolicy(input.any));
+      return guard.pipe(
+        Access.denyAs(() => input.forbidden),
+        Effect.as(row),
+        Access.provide(input.actor),
+      );
     },
   });

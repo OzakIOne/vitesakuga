@@ -3,15 +3,16 @@ import { TestClock } from "effect/testing";
 import { describe, expect, it } from "vitest";
 
 import { ForbiddenError, ReauthenticationRequiredError } from "../errors";
+import { audit } from "./access-policy";
 import { PERMISSION_CATALOG, type Permission } from "./capabilities";
 import {
   authorize,
   authorizeOwned,
   requireRecentSignIn,
   roleHasPermission,
+  type AuthorizedActor,
 } from "./policy";
 import type { Role } from "./roles";
-import type { AuthorizedActor } from "./session.effect";
 
 const GRANTS_BY_ROLE: ReadonlyArray<{
   readonly role: Role;
@@ -141,6 +142,13 @@ describe("authorize", () => {
     expect(error.message).toBe("Only admins can assign roles.");
   });
 
+  it("evaluates the policy named after the permission", async () => {
+    const audited = await Effect.runPromise(
+      audit(authorize({ actor: moderator, permission: "moderation:view" })),
+    );
+    expect(audited.policies).toEqual(["moderation:view"]);
+  });
+
   it("succeeds when the role grants the permission", async () => {
     await expect(
       Effect.runPromise(
@@ -166,8 +174,8 @@ const guardOwned = (args: {
     selectOwnerId: (row) => row.ownerId,
     own: "posts:edit-own",
     any: args.any,
-    notFound: Effect.fail("missing" as const),
-    forbidden: Effect.fail("forbidden" as const),
+    notFound: "missing" as const,
+    forbidden: "forbidden" as const,
   });
 
 describe("requireRecentSignIn", () => {
@@ -239,6 +247,19 @@ describe("authorizeOwned", () => {
       }),
     );
     expect(row).toEqual({ ownerId: "someone-else" });
+  });
+
+  it("tries the own policy before the any policy", async () => {
+    const audited = await Effect.runPromise(
+      audit(
+        guardOwned({
+          actor: moderator,
+          resource: ownedBy("someone-else"),
+          any: "posts:edit-any",
+        }),
+      ),
+    );
+    expect(audited.policies).toEqual(["posts:edit-own", "posts:edit-any"]);
   });
 
   it("refuses another user's row when no any permission is given", async () => {

@@ -2,12 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 import { UpdateObject } from "kysely";
 
-import { authorizeOwned } from "../auth/policy";
-import {
-  SessionFetchError,
-  SessionService,
-  type AuthorizedActor,
-} from "../auth/session.effect";
+import { authorizeOwned, type AuthorizedActor } from "../auth/policy";
+import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import {
   SqlError,

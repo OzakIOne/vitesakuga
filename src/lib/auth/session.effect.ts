@@ -15,20 +15,13 @@ import {
   AuthService,
   RequestHeadersService,
 } from "./context";
-import { permissionsForRole } from "./policy";
-import { RoleSchema, type Role } from "./roles";
+import {
+  AuthorizedActorSchema,
+  permissionsForRole,
+  type AuthorizedActor,
+} from "./policy";
 import type { AuthSession, AuthenticatedUser } from "./types";
 export type { AuthSession, AuthenticatedUser } from "./types";
-
-/**
- * The signed-in account as authorization sees it: a validated role and the
- * creation time of the Better Auth session. SessionService produces one.
- */
-export type AuthorizedActor = {
-  readonly id: string;
-  readonly role: Role;
-  readonly signedInAt: Date;
-};
 
 export class SessionFetchError extends Schema.TaggedError<SessionFetchError>()(
   "SessionFetchError",
@@ -173,14 +166,13 @@ export class SessionService extends Context.Service<
       return session.user;
     });
 
-    const decodeActor = Schema.decodeUnknownOption(
-      Schema.Struct({ id: Schema.String, role: RoleSchema }),
-    );
+    const decodeActor = Schema.decodeUnknownOption(AuthorizedActorSchema);
     const actorFromSession = (session: AuthSession) =>
-      Option.map(decodeActor(session.user), (actor) => ({
-        ...actor,
+      decodeActor({
+        id: session.user.id,
+        role: session.user.role,
         signedInAt: session.session.createdAt,
-      }));
+      });
 
     const getClientSession = Effect.fn("SessionService.getClientSession")(
       function* () {

@@ -5,9 +5,12 @@ import {
   CommunityActivityService,
   CommunityActivityServiceLive,
 } from "../activity/community-activity.service";
-import { authorize, roleHasPermission } from "../auth/policy";
+import {
+  authorize,
+  roleHasPermission,
+  type AuthorizedActor,
+} from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
-import type { AuthorizedActor } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import {
   type EffectTransaction,

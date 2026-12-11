@@ -10,13 +10,10 @@ import {
   authorize,
   requireRecentSignIn,
   roleHasPermission,
+  type AuthorizedActor,
 } from "../auth/policy";
 import { RoleSchema, type Role } from "../auth/roles";
-import {
-  SessionFetchError,
-  SessionService,
-  type AuthorizedActor,
-} from "../auth/session.effect";
+import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
 import type { ModerationEventKind } from "../db/schema/sakuga.schema";
