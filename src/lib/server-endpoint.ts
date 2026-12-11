@@ -1,6 +1,16 @@
 import { Context, Effect, Layer } from "effect";
 
+import { enforce } from "./auth/access-policy";
 import { createHandler } from "./server-fn.handler";
+
+/**
+ * How an endpoint is authorized. `"policy"` endpoints run under `enforce`:
+ * a success that evaluated no named policy (`authorize`, `authorizeOwned`,
+ * `authorizeRule`, `authorizeOwnData`, `requireRecentSignIn`) becomes a
+ * `PolicyNotEvaluated` defect. `"public"` endpoints are open to anyone,
+ * signed in or not, and may personalize their result for a viewer.
+ */
+export type EndpointAccess = "public" | "policy";
 
 type OperationKey<Methods, Provided> = {
   [Key in Extract<keyof Methods, string>]-?: Methods[Key] extends (
@@ -57,24 +67,28 @@ export const createEndpointHandler = <
 >(config: {
   readonly service: Context.Key<Identifier, Methods>;
   readonly operation: Operation;
+  readonly access: EndpointAccess;
   readonly layer?: Layer.Layer<ServiceOut, ServiceError, ServiceIn>;
   readonly base: () => Promise<Layer.Layer<BaseOut, BaseError, never>>;
 }) => {
-  const runOperation = Effect.fn(`${config.service.key}.${config.operation}`)(
-    function* (data: OperationInput<Methods, Operation>) {
-      const instance = yield* config.service;
-      // SAFETY: `Operation` is constrained to keys whose value is an operation
-      // with requirements the layers provide, so the member has this signature.
-      const call = instance[config.operation] as (
-        data: OperationInput<Methods, Operation>,
-      ) => Effect.Effect<
-        OperationSuccess<Methods, Operation>,
-        OperationFailure<Methods, Operation>,
-        ServiceOut | BaseOut
-      >;
-      return yield* call(data);
-    },
-  );
+  const operationName = `${config.service.key}.${config.operation}`;
+  const authorization = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+    config.access === "policy" ? enforce(operationName)(self) : self;
+  const runOperation = Effect.fn(operationName)(function* (
+    data: OperationInput<Methods, Operation>,
+  ) {
+    const instance = yield* config.service;
+    // SAFETY: `Operation` is constrained to keys whose value is an operation
+    // with requirements the layers provide, so the member has this signature.
+    const call = instance[config.operation] as (
+      data: OperationInput<Methods, Operation>,
+    ) => Effect.Effect<
+      OperationSuccess<Methods, Operation>,
+      OperationFailure<Methods, Operation>,
+      ServiceOut | BaseOut
+    >;
+    return yield* call(data);
+  }, authorization);
   // SAFETY: when `layer` is omitted `ServiceOut` is `never`, so `Layer.empty`
   // matches the caller's type parameter; `Identifier` is then supplied by `base`.
   const layer = (config.layer ?? Layer.empty) as Layer.Layer<

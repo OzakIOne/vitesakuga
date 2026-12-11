@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
+import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
@@ -46,7 +47,7 @@ const requireInboxReaderId = Effect.fn(
 )(function* (message: string) {
   const sessions = yield* SessionService;
   const user = yield* sessions.requireReadActor(message);
-  return user.id;
+  return yield* authorizeOwnData({ ownerId: user.id });
 });
 
 const requireInboxWriterId = Effect.fn(
@@ -54,7 +55,7 @@ const requireInboxWriterId = Effect.fn(
 )(function* (message: string) {
   const sessions = yield* SessionService;
   const user = yield* sessions.requireActor(message);
-  return user.id;
+  return yield* authorizeOwnData({ ownerId: user.id });
 });
 
 export class NotificationsService extends Context.Service<
@@ -168,6 +169,7 @@ export const fetchNotifications = createServerFn({
   createEndpointHandler({
     service: NotificationsService,
     operation: "list",
+    access: "policy",
     layer: NotificationsServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -179,6 +181,7 @@ export const markAllNotificationsRead = createServerFn({
   createEndpointHandler({
     service: NotificationsService,
     operation: "markAllRead",
+    access: "policy",
     layer: NotificationsServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -190,6 +193,7 @@ export const markNotificationRead = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: NotificationsService,
       operation: "markRead",
+      access: "policy",
       layer: NotificationsServiceLive,
       base: baseLayerFactories.auth,
     }),

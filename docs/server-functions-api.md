@@ -17,7 +17,7 @@ Each `*.service.ts` file follows this layered pattern (top to bottom):
 1. **Imports** — Effect, TanStack Start, domain schemas (Effect Schema), layer factories, `createEndpointHandler`
 2. **Service class** — Effect `Context.Service<Self, Shape>()("Name", { make })` with the typed interface as `Shape` and the implementation as `make`
 3. **Live layer** — `Layer.effect(Service, Service.make)` providing the service
-4. **Server functions** — TanStack Start `createServerFn` instances with Effect Schema validators whose `.handler(...)` is `createEndpointHandler({ service, operation, layer, base })`
+4. **Server functions** — TanStack Start `createServerFn` instances with Effect Schema validators whose `.handler(...)` is `createEndpointHandler({ service, operation, access, layer, base })`
 
 There is one way to expose an operation. Service classes have no static accessors, and no `createHandler` lambdas appear in service files: `src/lib/service-endpoint-boundary.test.ts` fails on both. Code that needs an operation outside a server function (tests, other services) yields the service tag: `Effect.flatMap(CommentsService, (service) => service.fetch(postId))`.
 
@@ -47,6 +47,7 @@ export const fetchComments = createServerFn()
     createEndpointHandler({
       service: CommentsService,
       operation: "fetch",
+      access: "public",
       layer: CommentsServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -58,6 +59,7 @@ export const addComment = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: CommentsService,
       operation: "add",
+      access: "policy",
       layer: CommentsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -70,6 +72,7 @@ export const deleteComment = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: CommentsService,
       operation: "delete_",
+      access: "policy",
       layer: CommentsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -81,6 +84,7 @@ export const deleteComment = createServerFn({ method: "POST" })
 `createEndpointHandler` (`src/lib/server-endpoint.ts`) builds the `.handler(...)` argument for an operation on a service:
 
 - `service`: the service tag; `operation`: a key of its shape whose requirements the layers provide (anything else is a compile error)
+- `access`: `"public"` or `"policy"`; a `"policy"` operation runs under `enforce` and must evaluate a named policy on every success path
 - `layer`: the service's live layer; `base`: the base-layer factory (`baseLayerFactories.auth` or `baseLayerFactories.db`)
 - Input, success and failure types come from the operation's signature.
 
@@ -128,7 +132,7 @@ Post edits, video replacement/restoration, and post updates also use optimistic 
 - Public reads use `baseLayerFactories.db`; middleware-only session reads use `resolveMiddlewareLayer()`
 - `SessionService` in `src/lib/auth/session.effect.ts` exposes `getSession()`, `getUser()`, `getActor()`, `requireUser()`, `requireActor()` (mutations; refuses unknown roles and suspended accounts), and `requireReadActor()` (reads) over Better Auth plus request headers
 - `src/lib/auth/auth.middleware.ts` exposes the client-safe TanStack server function `getUserSession`, which resolves the middleware layer and reads the session through `SessionService`
-- Authorization runs inside the Effect service method, after `requireActor`/`requireReadActor`: `authorize({ actor, permission })` for a permission, `authorizeOwned({ actor, resource, selectOwnerId, own, any, notFound, forbidden })` for an owned row, and `requireRecentSignIn({ actor })` for high-risk admin actions (all in `src/lib/auth/policy.ts`). Each runs a named policy from `src/lib/auth/access-policy.ts` as the actor, traced as a `Policy.<name>` span with a `policy.decision` attribute (`allow`, `deny`, `error`). A denial is a client-safe `ForbiddenError`, so the handler maps it like any other tagged error
+- Authorization runs inside the Effect service method, after `requireActor`/`requireReadActor`: `authorize({ actor, permission })` for a permission, `authorizeOwned({ actor, resource, selectOwnerId, own, any, notFound, forbidden })` for an owned row, and `requireRecentSignIn({ actor })` for high-risk admin actions (all in `src/lib/auth/policy.ts`). Each runs a named policy from `src/lib/auth/access-policy.ts` as the actor, traced as a `Policy.<name>` span with a `policy.decision` attribute (`allow`, `deny`, `error`). A denial is a client-safe `ForbiddenError`, so the handler maps it like any other tagged error. Every endpoint declares `access`: `"public"` (open to anyone, signed in or not; may personalize for a viewer) or `"policy"`. `createEndpointHandler` runs a `"policy"` operation under `enforce`, so a success that evaluated no named policy becomes a `PolicyNotEvaluated` defect and the client gets the generic debug-ID error. Operations that only touch the caller's own rows (votes, saved searches, notifications, tag follows, account, comment/report/playlist creation) declare it with `authorizeOwnData({ ownerId })`, which returns the id to scope queries with; rules combining permissions with resource facts use `authorizeRule({ actor, name, allows, forbiddenMessage })`.
 
 ## Effective Service Files
 

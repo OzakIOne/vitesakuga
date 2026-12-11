@@ -541,6 +541,7 @@ export const previewGc = createServerFn().handler(
   createEndpointHandler({
     service: VideosService,
     operation: "gcPreview",
+    access: "policy",
     layer: VideosServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -550,6 +551,7 @@ export const runGc = createServerFn({ method: "POST" }).handler(
   createEndpointHandler({
     service: VideosService,
     operation: "gcRun",
+    access: "policy",
     layer: VideosServiceLive,
     base: baseLayerFactories.auth,
   }),

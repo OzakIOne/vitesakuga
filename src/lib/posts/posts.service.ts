@@ -663,6 +663,7 @@ export const searchPosts = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: PostsReadService,
       operation: "search",
+      access: "public",
       layer: PostsReadServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -674,6 +675,7 @@ export const fetchRandomPostId = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: PostsReadService,
       operation: "fetchRandomPost",
+      access: "public",
       layer: PostsReadServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -685,6 +687,7 @@ export const fetchSeriesHub = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: PostsReadService,
       operation: "fetchSeriesHub",
+      access: "public",
       layer: PostsReadServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -698,6 +701,7 @@ export const fetchPostDetailVersion = createServerFn({
     createEndpointHandler({
       service: PostsReadService,
       operation: "fetchDetailVersion",
+      access: "public",
       layer: PostsReadServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -709,6 +713,7 @@ export const fetchPostDetail = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: PostsReadService,
       operation: "fetchDetail",
+      access: "public",
       layer: PostsReadServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -746,6 +751,7 @@ export const uploadPost = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostsService,
       operation: "upload",
+      access: "policy",
       layer: PostsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -757,6 +763,7 @@ export const createVideoUploadUrl = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostsService,
       operation: "createVideoUploadUrl",
+      access: "policy",
       layer: PostsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -768,6 +775,7 @@ export const updatePost = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostsService,
       operation: "update",
+      access: "policy",
       layer: PostsServiceLive,
       base: baseLayerFactories.auth,
     }),

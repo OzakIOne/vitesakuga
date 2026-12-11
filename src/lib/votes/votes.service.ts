@@ -5,6 +5,7 @@ import {
   CommunityActivityService,
   CommunityActivityServiceLive,
 } from "../activity/community-activity.service";
+import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
@@ -171,6 +172,7 @@ export class PostVotesService extends Context.Service<
       const session = yield* sessions.requireActor(
         "You must be logged in to vote on posts",
       );
+      yield* authorizeOwnData({ ownerId: session.id });
 
       const postOption = yield* db.executeTakeFirstOption(
         db
@@ -226,6 +228,7 @@ export class PostVotesService extends Context.Service<
       const session = yield* sessions.requireActor(
         "You must be logged in to vote on posts",
       );
+      yield* authorizeOwnData({ ownerId: session.id });
 
       yield* db.execute(
         db
@@ -253,6 +256,7 @@ export class PostVotesService extends Context.Service<
         const session = yield* sessions.requireReadActor(
           "You must be logged in to view your liked posts",
         );
+        yield* authorizeOwnData({ ownerId: session.id });
 
         const countResult = yield* db.executeTakeFirstOrUndefined(
           db
@@ -340,6 +344,7 @@ export const fetchPostVotes = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: PostVotesService,
       operation: "get",
+      access: "public",
       layer: PostVotesServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -351,6 +356,7 @@ export const setPostVote = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostVotesService,
       operation: "set",
+      access: "policy",
       layer: PostVotesServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -362,6 +368,7 @@ export const removePostVote = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostVotesService,
       operation: "remove",
+      access: "policy",
       layer: PostVotesServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -375,6 +382,7 @@ export const fetchLikedPosts = createServerFn({
     createEndpointHandler({
       service: PostVotesService,
       operation: "fetchLikedPosts",
+      access: "policy",
       layer: PostVotesServiceLive,
       base: baseLayerFactories.auth,
     }),

@@ -474,6 +474,7 @@ export const fetchPromotionQueue = createServerFn().handler(
   createEndpointHandler({
     service: PromotionsService,
     operation: "queue",
+    access: "policy",
     layer: PromotionsServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -485,6 +486,7 @@ export const approvePromotion = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PromotionsService,
       operation: "approve",
+      access: "policy",
       layer: PromotionsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -496,6 +498,7 @@ export const rejectPromotion = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PromotionsService,
       operation: "reject",
+      access: "policy",
       layer: PromotionsServiceLive,
       base: baseLayerFactories.auth,
     }),

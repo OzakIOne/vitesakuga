@@ -433,6 +433,7 @@ export const fetchModerationOverview = createServerFn().handler(
   createEndpointHandler({
     service: ModerationService,
     operation: "overview",
+    access: "policy",
     layer: ModerationServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -448,6 +449,7 @@ export const fetchAccountModerationEvents = createServerFn()
     createEndpointHandler({
       service: ModerationService,
       operation: "listRecentAccountModerationEvents",
+      access: "policy",
       layer: ModerationServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -469,6 +471,7 @@ export const suspendUser = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: ModerationService,
       operation: "suspendUser",
+      access: "policy",
       layer: ModerationServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -480,6 +483,7 @@ export const unsuspendUser = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: ModerationService,
       operation: "unsuspendUser",
+      access: "policy",
       layer: ModerationServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -501,6 +505,7 @@ export const assignUserRole = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: ModerationService,
       operation: "setUserRole",
+      access: "policy",
       layer: ModerationServiceLive,
       base: baseLayerFactories.auth,
     }),

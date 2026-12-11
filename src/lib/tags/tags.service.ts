@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
+import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
@@ -102,6 +103,7 @@ export class TagsService extends Context.Service<
       const user = yield* sessions.requireActor(
         "You must be logged in to follow tags",
       );
+      yield* authorizeOwnData({ ownerId: user.id });
       const tag = yield* db.executeTakeFirstOption(
         db.selectFrom("tags").select("id").where("name", "=", data.tagName),
       );
@@ -140,6 +142,7 @@ export const getAllTags = createServerFn().handler(
   createEndpointHandler({
     service: TagsService,
     operation: "all",
+    access: "public",
     layer: TagsServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -149,6 +152,7 @@ export const getAllPopularTags = createServerFn().handler(
   createEndpointHandler({
     service: TagsService,
     operation: "popular",
+    access: "public",
     layer: TagsServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -160,6 +164,7 @@ export const getTagFollowState = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: TagsService,
       operation: "getFollowState",
+      access: "public",
       layer: TagsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -174,6 +179,7 @@ export const setTagFollowed = createServerFn({
     createEndpointHandler({
       service: TagsService,
       operation: "setFollowed",
+      access: "policy",
       layer: TagsServiceLive,
       base: baseLayerFactories.auth,
     }),

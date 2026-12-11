@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option } from "effect";
 
+import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
@@ -51,6 +52,7 @@ export class PostReportsService extends Context.Service<
       const session = yield* sessions.requireActor(
         "You must be logged in to report posts",
       );
+      yield* authorizeOwnData({ ownerId: session.id });
 
       const postOption = yield* db.executeTakeFirstOption(
         db.selectFrom("posts").select("id").where("id", "=", data.postId),
@@ -109,6 +111,7 @@ export const submitPostReport = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostReportsService,
       operation: "submit",
+      access: "policy",
       layer: PostReportsServiceLive,
       base: baseLayerFactories.auth,
     }),

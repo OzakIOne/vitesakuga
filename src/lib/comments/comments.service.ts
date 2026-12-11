@@ -5,7 +5,7 @@ import {
   CommunityActivityService,
   CommunityActivityServiceLive,
 } from "../activity/community-activity.service";
-import { authorizeOwned } from "../auth/policy";
+import { authorizeOwnData, authorizeOwned } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError, SqlNoFirstResult } from "../db/effect-kysely";
@@ -155,6 +155,7 @@ export class CommentsService extends Context.Service<
       const user = yield* sessions.requireActor(
         "You must be logged in to comment",
       );
+      yield* authorizeOwnData({ ownerId: user.id });
 
       const canonical = yield* community.canonicalizeCommentMentions({
         authorId: user.id,
@@ -330,6 +331,7 @@ export const fetchComments = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: CommentsService,
       operation: "fetch",
+      access: "public",
       layer: CommentsServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -344,6 +346,7 @@ export const addComment = createServerFn({
     createEndpointHandler({
       service: CommentsService,
       operation: "add",
+      access: "policy",
       layer: CommentsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -355,6 +358,7 @@ export const deleteComment = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: CommentsService,
       operation: "delete_",
+      access: "policy",
       layer: CommentsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -366,6 +370,7 @@ export const updateComment = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: CommentsService,
       operation: "update",
+      access: "policy",
       layer: CommentsServiceLive,
       base: baseLayerFactories.auth,
     }),

@@ -14,6 +14,7 @@ import {
 import { createEndpointHandler } from "../server-endpoint";
 import { baseLayerFactories } from "../server-fn.handler";
 import { anonymizeUserInTransaction } from "./account-governance";
+import { authorizeOwnData } from "./policy";
 import { SessionFetchError, SessionService } from "./session.effect";
 
 export const deleteAccountInputSchema = Schema.Struct({
@@ -69,6 +70,7 @@ export class AccountService extends Context.Service<
       function* () {
         const sessions = yield* SessionService;
         const user = yield* sessions.requireUser("You must be logged in");
+        yield* authorizeOwnData({ ownerId: user.id });
         const passwordHash = yield* findCredentialPasswordHash(user.id);
         return { hasPassword: Boolean(passwordHash) };
       },
@@ -79,7 +81,7 @@ export class AccountService extends Context.Service<
     ) {
       const sessions = yield* SessionService;
       const user = yield* sessions.requireActor("You must be logged in");
-      const userId = user.id;
+      const userId = yield* authorizeOwnData({ ownerId: user.id });
 
       const passwordHash = yield* findCredentialPasswordHash(userId);
       if (passwordHash) {
@@ -137,6 +139,7 @@ export const getAccountSecurity = createServerFn().handler(
   createEndpointHandler({
     service: AccountService,
     operation: "getHasPassword",
+    access: "policy",
     layer: AccountServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -150,6 +153,7 @@ export const deleteAccount = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: AccountService,
       operation: "deleteAccount",
+      access: "policy",
       layer: AccountServiceLive,
       base: baseLayerFactories.auth,
     }),

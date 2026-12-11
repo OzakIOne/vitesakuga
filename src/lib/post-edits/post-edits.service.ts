@@ -7,6 +7,8 @@ import {
 } from "../activity/community-activity.service";
 import {
   authorize,
+  authorizeOwnData,
+  authorizeRule,
   roleHasPermission,
   type AuthorizedActor,
 } from "../auth/policy";
@@ -238,31 +240,33 @@ export class PostEditsService extends Context.Service<
           });
         }
 
-        if (edit.suggestedBy === user.id) {
-          return yield* new ForbiddenError({
-            message:
-              "You cannot approve or reject your own edit suggestion — wait for peer review.",
-          });
-        }
+        const postOwnerId = postOption.value.userId;
+        yield* authorizeRule({
+          actor: user,
+          name: "edits:not-own-suggestion",
+          allows: (actor) => actor.id !== edit.suggestedBy,
+          forbiddenMessage:
+            "You cannot approve or reject your own edit suggestion — wait for peer review.",
+        });
+        yield* authorizeRule({
+          actor: user,
+          name: "edits:review",
+          allows: (actor) =>
+            actor.id === postOwnerId ||
+            roleHasPermission(actor.role, "edits:approve") ||
+            roleHasPermission(actor.role, "posts:suggest-edit"),
+          forbiddenMessage:
+            "Only uploaders, staff or the post owner can review suggestions.",
+        });
 
-        const isOwner = postOption.value.userId === user.id;
+        const isOwner = postOwnerId === user.id;
         const canStaffDecide = roleHasPermission(user.role, "edits:approve");
-        const canVote =
-          isOwner ||
-          canStaffDecide ||
-          roleHasPermission(user.role, "posts:suggest-edit");
-        if (!canVote) {
-          return yield* new ForbiddenError({
-            message:
-              "Only uploaders, staff or the post owner can review suggestions.",
-          });
-        }
 
         return {
           edit,
           isInstantDecider: isOwner || canStaffDecide,
           isStaffOrOwner: isOwner || canStaffDecide,
-          postOwnerId: postOption.value.userId,
+          postOwnerId,
           userId: user.id,
         };
       });
@@ -370,7 +374,10 @@ export class PostEditsService extends Context.Service<
       return yield* lifecycle.runOperation({
         kind: "edit-apply",
         operationKey: input.operationKey,
-        replay: () => Effect.succeed({ applied: true }),
+        replay: () =>
+          authorizeOwnData({ ownerId: user.id }).pipe(
+            Effect.as({ applied: true }),
+          ),
         request: { payload: { editId, phase: "approve" } },
         userId: user.id,
         run: (operation) =>
@@ -499,11 +506,13 @@ export class PostEditsService extends Context.Service<
       const context = yield* db.transaction((trx) =>
         Effect.gen(function* () {
           const context = yield* resolveDecisionContext(editId, user, trx);
-          if (!context.isStaffOrOwner) {
-            return yield* new ForbiddenError({
-              message: "Only staff or the post owner can reject a suggestion.",
-            });
-          }
+          yield* authorizeRule({
+            actor: user,
+            name: "edits:reject",
+            allows: () => context.isStaffOrOwner,
+            forbiddenMessage:
+              "Only staff or the post owner can reject a suggestion.",
+          });
           const now = yield* DateTime.now;
           yield* trx.execute(
             trx
@@ -605,6 +614,7 @@ export const proposeEdit = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostEditsService,
       operation: "propose",
+      access: "policy",
       layer: PostEditsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -616,6 +626,7 @@ export const approveEdit = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostEditsService,
       operation: "approve",
+      access: "policy",
       layer: PostEditsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -627,6 +638,7 @@ export const rejectEdit = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PostEditsService,
       operation: "reject",
+      access: "policy",
       layer: PostEditsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -638,6 +650,7 @@ export const fetchPostEdits = createServerFn({ strict: { output: false } })
     createEndpointHandler({
       service: PostEditsService,
       operation: "listForPost",
+      access: "public",
       layer: PostEditsServiceLive,
       base: baseLayerFactories.db,
     }),

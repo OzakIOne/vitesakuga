@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { authorizeOwnData } from "./auth/policy";
 import { ForbiddenError, ValidationError } from "./errors";
 import { createEndpointHandler } from "./server-endpoint";
 
@@ -29,6 +30,7 @@ type ProbeShape = {
   readonly invalid: () => Effect.Effect<never, ValidationError>;
   readonly unmarked: () => Effect.Effect<never, UnmarkedError>;
   readonly defect: () => Effect.Effect<never>;
+  readonly ownData: () => Effect.Effect<string>;
 };
 
 class ProbeService extends Context.Service<ProbeService, ProbeShape>()(
@@ -52,13 +54,19 @@ const ProbeLive = Layer.effect(
     unmarked: () =>
       Effect.fail(new UnmarkedError({ message: "row shape drifted" })),
     defect: () => Effect.die(new Error("driver exploded")),
+    ownData: () => authorizeOwnData({ ownerId: "user-1" }),
   }),
 );
 
 const markerBase = () =>
   Promise.resolve(Layer.succeed(MarkerService, { label: "from-base" }));
 
-const probe = { service: ProbeService, layer: ProbeLive, base: markerBase };
+const probe = {
+  service: ProbeService,
+  layer: ProbeLive,
+  base: markerBase,
+  access: "public",
+} as const;
 
 const GENERIC_MESSAGE_PATTERN =
   /^Something went wrong\. Debug ID: [0-9a-f-]{36}$/;
@@ -81,6 +89,7 @@ describe("createEndpointHandler", () => {
       service: ProbeService,
       // @ts-expect-error -- OtherService is not provided by markerBase
       operation: "needsOther",
+      access: "public",
       layer: ProbeLive,
       base: markerBase,
     });
@@ -121,5 +130,32 @@ describe("createEndpointHandler", () => {
     await expect(handler({ data: undefined })).rejects.toThrow(
       GENERIC_MESSAGE_PATTERN,
     );
+  });
+
+  it("fails a policy endpoint whose operation evaluated no policy", async () => {
+    const handler = createEndpointHandler({
+      ...probe,
+      access: "policy",
+      operation: "echo",
+    });
+    await expect(handler({ data: { value: 1 } })).rejects.toThrow(
+      GENERIC_MESSAGE_PATTERN,
+    );
+  });
+
+  it("runs a policy endpoint whose operation evaluated a named policy", async () => {
+    const handler = createEndpointHandler({
+      ...probe,
+      access: "policy",
+      operation: "ownData",
+    });
+    await expect(handler({ data: undefined })).resolves.toBe("user-1");
+  });
+
+  it("runs a public endpoint without any policy", async () => {
+    const handler = createEndpointHandler({ ...probe, operation: "echo" });
+    await expect(handler({ data: { value: 2 } })).resolves.toEqual({
+      doubled: 4,
+    });
   });
 });

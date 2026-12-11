@@ -8,6 +8,7 @@ export const getUserSessionContext = createServerFn().handler(
   createEndpointHandler({
     service: SessionService,
     operation: "getClientSession",
+    access: "public",
     base: resolveMiddlewareLayer,
   }),
 );

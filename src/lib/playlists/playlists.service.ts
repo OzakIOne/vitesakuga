@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 import { UpdateObject } from "kysely";
 
-import { authorizeOwned, type AuthorizedActor } from "../auth/policy";
+import {
+  authorizeOwnData,
+  authorizeOwned,
+  type AuthorizedActor,
+} from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import {
@@ -359,6 +363,7 @@ export class PlaylistsService extends Context.Service<
       data: Schema.Schema.Type<typeof createPlaylistInputSchema>,
     ) {
       const user = yield* requireAuth();
+      yield* authorizeOwnData({ ownerId: user.id });
 
       const playlist = yield* db.executeTakeFirstOrError(
         db
@@ -906,6 +911,7 @@ export class PlaylistsService extends Context.Service<
     ) {
       const postId = asPostId(rawPostId);
       const user = yield* requireReadAuth();
+      yield* authorizeOwnData({ ownerId: user.id });
 
       const playlists = yield* db.execute(
         db
@@ -965,6 +971,7 @@ export const createPlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "create",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -976,6 +983,7 @@ export const updatePlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "update",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -987,6 +995,7 @@ export const deletePlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "delete_",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -998,6 +1007,7 @@ export const addPostToPlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "addPost",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1009,6 +1019,7 @@ export const removePostFromPlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "removePost",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1020,6 +1031,7 @@ export const bulkAddPostsToPlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "bulkAddPosts",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1031,6 +1043,7 @@ export const bulkRemovePostsFromPlaylist = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "bulkRemovePosts",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1042,6 +1055,7 @@ export const reorderPlaylistPosts = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: PlaylistsService,
       operation: "reorder",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1055,6 +1069,7 @@ export const fetchUserPlaylists = createServerFn({
     createEndpointHandler({
       service: PlaylistsService,
       operation: "fetchUserPlaylists",
+      access: "public",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1068,6 +1083,7 @@ export const fetchPublicPlaylists = createServerFn({
     createEndpointHandler({
       service: PlaylistsService,
       operation: "fetchPublicPlaylists",
+      access: "public",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -1081,6 +1097,7 @@ export const fetchPlaylistDetail = createServerFn({
     createEndpointHandler({
       service: PlaylistsService,
       operation: "fetchDetail",
+      access: "public",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -1094,6 +1111,7 @@ export const fetchPlaylistsForPost = createServerFn({
     createEndpointHandler({
       service: PlaylistsService,
       operation: "fetchForPost",
+      access: "policy",
       layer: PlaylistsServiceLive,
       base: baseLayerFactories.auth,
     }),

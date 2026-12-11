@@ -136,6 +136,34 @@ export const authorize = (input: {
   return guarded.pipe(Access.provide(input.actor));
 };
 
+/**
+ * The policy `name`: allows the actor when `allows` holds for it. For a rule
+ * that combines permissions with facts about one resource, such as "the post
+ * owner or a holder of `edits:approve`".
+ */
+export const authorizeRule = (input: {
+  readonly actor: AuthorizedActor;
+  readonly name: string;
+  readonly allows: (actor: AuthorizedActor) => boolean;
+  readonly forbiddenMessage: string;
+}): Effect.Effect<void, ForbiddenError> =>
+  Access.policy(input.name, input.allows).pipe(
+    Access.denyAs(
+      () => new ForbiddenError({ message: input.forbiddenMessage }),
+    ),
+    Access.provide(input.actor),
+  );
+
+/**
+ * The policy `own-data`: declares that the operation only reads or writes
+ * rows owned by `ownerId`, the signed-in caller. Returns `ownerId` so the
+ * operation scopes its queries with the id it declared.
+ */
+export const authorizeOwnData = (input: {
+  readonly ownerId: string;
+}): Effect.Effect<string> =>
+  Access.named("own-data", Effect.succeed(input.ownerId));
+
 /** The policy `recent-sign-in`: allows an actor signed in within the last 15 minutes. */
 const recentSignInPolicy = Access.policyEffect("recent-sign-in", (actor) =>
   Effect.map(DateTime.now, (now) => {

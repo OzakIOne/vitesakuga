@@ -358,6 +358,7 @@ export const fetchUsers = createServerFn().handler(
   createEndpointHandler({
     service: UsersService,
     operation: "all",
+    access: "public",
     layer: UsersServiceLive,
     base: baseLayerFactories.db,
   }),
@@ -371,6 +372,7 @@ export const fetchMentionableUsers = createServerFn({
     createEndpointHandler({
       service: UsersService,
       operation: "searchMentionable",
+      access: "public",
       layer: UsersServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -382,6 +384,7 @@ export const fetchUserPosts = createServerFn()
     createEndpointHandler({
       service: UsersService,
       operation: "userPosts",
+      access: "public",
       layer: UsersServiceLive,
       base: baseLayerFactories.db,
     }),
@@ -393,6 +396,7 @@ export const fetchContributorProfile = createServerFn()
     createEndpointHandler({
       service: UsersService,
       operation: "contributorProfile",
+      access: "public",
       layer: UsersServiceLive,
       base: baseLayerFactories.db,
     }),

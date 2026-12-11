@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
+import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError, SqlNoFirstResult } from "../db/effect-kysely";
@@ -85,14 +86,18 @@ export class SavedSearchesService extends Context.Service<
     const requireAuth = Effect.fn("SavedSearchesService.requireAuth")(
       function* () {
         const sessions = yield* SessionService;
-        return yield* sessions.requireActor("You must be logged in");
+        const actor = yield* sessions.requireActor("You must be logged in");
+        yield* authorizeOwnData({ ownerId: actor.id });
+        return actor;
       },
     );
 
     const requireReadAuth = Effect.fn("SavedSearchesService.requireReadAuth")(
       function* () {
         const sessions = yield* SessionService;
-        return yield* sessions.requireReadActor("You must be logged in");
+        const actor = yield* sessions.requireReadActor("You must be logged in");
+        yield* authorizeOwnData({ ownerId: actor.id });
+        return actor;
       },
     );
 
@@ -174,6 +179,7 @@ export const saveSearch = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: SavedSearchesService,
       operation: "save",
+      access: "policy",
       layer: SavedSearchesServiceLive,
       base: baseLayerFactories.auth,
     }),
@@ -185,6 +191,7 @@ export const fetchSavedSearches = createServerFn({
   createEndpointHandler({
     service: SavedSearchesService,
     operation: "list",
+    access: "policy",
     layer: SavedSearchesServiceLive,
     base: baseLayerFactories.auth,
   }),
@@ -196,6 +203,7 @@ export const deleteSavedSearch = createServerFn({ method: "POST" })
     createEndpointHandler({
       service: SavedSearchesService,
       operation: "delete_",
+      access: "policy",
       layer: SavedSearchesServiceLive,
       base: baseLayerFactories.auth,
     }),
