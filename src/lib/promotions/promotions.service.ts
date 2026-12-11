@@ -13,7 +13,11 @@ import {
 } from "../auth/policy";
 import { SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
-import { SqlError, type EffectTransaction } from "../db/effect-kysely";
+import {
+  requireTransaction,
+  SqlError,
+  type EffectKysely,
+} from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { parseStrict } from "../effect/schema.utils";
 import {
@@ -51,7 +55,7 @@ type QueueRow = {
 
 /** Both the root connection and an open transaction satisfy these reads. */
 type PromotionExecutor = Pick<
-  EffectTransaction<DB>,
+  EffectKysely<DB>,
   | "execute"
   | "executeTakeFirstOption"
   | "executeTakeFirstOrUndefined"
@@ -240,6 +244,7 @@ export class PromotionsService extends Context.Service<
                   message: `User ${targetUserId} is not awaiting promotion`,
                 }),
           ),
+          requireTransaction,
         );
 
     const batchActivityCounts = (candidateIds: ReadonlyArray<string>) =>

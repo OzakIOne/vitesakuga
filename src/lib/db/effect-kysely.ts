@@ -1,5 +1,4 @@
 import {
-  Cause,
   Context,
   Duration,
   Effect,
@@ -7,10 +6,9 @@ import {
   Option,
   Schedule,
   Schema,
-  Stream,
 } from "effect";
-// oxlint-disable effecttsgo/any-unknown-in-error-context -- Kysely callbacks cross an untyped Promise boundary; Effect preserves the caller context and validates rejected values before narrowing.
-// oxlint-disable effecttsgo/async-function -- Kysely requires a Promise callback to own the transaction lifecycle.
+// oxlint-disable effecttsgo/any-unknown-in-error-context -- the generic transaction wrapper accepts effects of any error and requirement; `InTransaction` restores the precise types at every call site.
+// oxlint-disable effecttsgo/async-function -- Kysely's executor and transaction commands are Promise APIs; these callbacks only adapt them at the boundary.
 import {
   AuthenticationError,
   AuthorizationError,
@@ -30,21 +28,21 @@ import type {
   AbortableQueryOptions,
   AccessMode,
   Compilable,
+  ControlledTransaction,
+  ControlledTransactionBuilder,
   IsolationLevel,
-  KyselyPlugin,
   Kysely,
-  QueryExecutorProvider,
-  QueryResult,
+  KyselyPlugin,
+  QueryExecutor,
   RawBuilder,
-  StreamOptions,
-  Transaction,
-  TransactionBuilder,
 } from "kysely";
-import { sql } from "kysely";
+
+// Adapted from neolectron/slayers `@slayers/effect-kysely`: queries join the
+// current transaction wherever they run, and `Transaction` in the requirements
+// channel proves an effect runs inside one.
 
 export type SqlTransactionStage =
   | "begin"
-  | "callback"
   | "commit"
   | "rollback"
   | "release"
@@ -61,7 +59,6 @@ export type SqlTransactionOutcome =
 
 const SqlTransactionStageSchema = Schema.Literals([
   "begin",
-  "callback",
   "commit",
   "rollback",
   "release",
@@ -86,6 +83,10 @@ export class SqlError extends Schema.TaggedError<SqlError>()("SqlError", {
   reason: SqlErrorReasonSchema,
   stage: Schema.optional(SqlTransactionStageSchema),
 }) {
+  /**
+   * A transaction-control failure is only safe to retry before anything ran:
+   * a rejected COMMIT may still have reached the server.
+   */
   get isRetryable() {
     if (this.stage !== undefined) {
       return this.stage === "begin" && this.reason.isRetryable;
@@ -105,7 +106,7 @@ type PostgresErrorFields = {
   readonly cause?: unknown;
 };
 
-export type SqlFailureCause = Error | PostgresErrorFields;
+type SqlFailureCause = Error | PostgresErrorFields;
 
 const PostgresErrorSchema = Schema.Struct({
   code: Schema.optional(Schema.String),
@@ -191,29 +192,25 @@ export const makeSqlError = <Cause>(options: {
 };
 
 export type SqlTransactionError = SqlError & {
-  readonly operation: string;
   readonly stage: SqlTransactionStage;
   readonly outcome: SqlTransactionOutcome;
 };
-
-export type DatabaseError = SqlError;
 
 export const makeSqlTransactionError = <Cause>(options: {
   readonly cause: Cause;
   readonly stage: SqlTransactionStage;
   readonly outcome: SqlTransactionOutcome;
-}) => {
+}): SqlTransactionError => {
   const transactionCause = decodeSqlFailure(options.cause);
   const operation = `transaction:${options.stage}`;
   const detail =
     transactionCause instanceof Error
       ? transactionCause.message
       : "An error occurred while managing a transaction";
-  const message = `[${operation}] SqlError: ${detail}`;
   return Object.assign(
     makeSqlError({
       cause: transactionCause,
-      message,
+      message: `[${operation}] SqlError: ${detail}`,
       operation,
       outcome: options.outcome,
       stage: options.stage,
@@ -221,6 +218,11 @@ export const makeSqlTransactionError = <Cause>(options: {
     { outcome: options.outcome, stage: options.stage },
   );
 };
+
+const isSqlError = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Driver rejections are validated by the error schema.
+  error: unknown,
+): error is SqlError => Schema.is(SqlError)(error);
 
 export type TransactionRetryPolicy = {
   readonly maxRetries: number;
@@ -237,25 +239,11 @@ type Executable<O> = {
   execute: (options?: AbortableQueryOptions) => Promise<undefined | O[]>;
 } & Compilable<O>;
 
-type ExecutableRaw<O> = Executable<O> & QueryExecutorProvider;
 type Query<O> = Executable<O> | RawBuilder<O>;
-type QueryRaw<O> = ExecutableRaw<O> | RawBuilder<O>;
 
-type Streamable<O> = Compilable<O> & {
-  stream: (options?: StreamOptions | number) => AsyncIterableIterator<O>;
-};
-
-type AfterCommitEffect = Effect.Effect<void, never, never>;
-
-const transactionAdapterPlugin: KyselyPlugin = {
-  transformQuery: ({ node }) => node,
-  transformResult: ({ result }) => Promise.resolve(result),
-};
+type AfterCommitEffect = Effect.Effect<void>;
 
 type EffectExecutor = {
-  executeRaw: <O>(
-    query: QueryRaw<O>,
-  ) => Effect.Effect<QueryResult<O>, SqlError>;
   execute: <O>(query: Query<O>) => Effect.Effect<O[], SqlError>;
   executeTakeFirstOption: <O>(
     query: Query<O>,
@@ -267,44 +255,104 @@ type EffectExecutor = {
     query: Query<O>,
   ) => Effect.Effect<O, SqlError | SqlNoFirstResult>;
   executeTakeFirstOrDie: <O>(query: Query<O>) => Effect.Effect<O, SqlError>;
-  stream: <O>(
-    query: Streamable<O>,
-    options?: StreamOptions | number,
-  ) => Stream.Stream<O, SqlError>;
 };
 
-export type EffectTransaction<DB> = Omit<
-  Transaction<DB>,
-  "connection" | "destroy" | "executeQuery" | "startTransaction" | "transaction"
-> &
-  EffectExecutor & {
-    savepoint: <A, E, R>(
-      label: string,
-      f: (trx: EffectTransaction<DB>) => Effect.Effect<A, E, R>,
-    ) => Effect.Effect<A, E | DatabaseError, R>;
-    afterCommit: (effect: AfterCommitEffect) => Effect.Effect<void>;
-  };
+/**
+ * Proof, in the requirements channel, that an effect runs inside a
+ * transaction. Only `db.transaction`, `db.transactionWith` and `transactional`
+ * provide it, and they remove it from the requirements of what they wrap.
+ */
+export class Transaction extends Context.Service<
+  Transaction,
+  { readonly options: TransactionOptions }
+>()("vitesakuga/kysely/Transaction") {}
+
+/**
+ * Makes `self` require a `Transaction`: calling it outside `db.transaction` is
+ * a type error, and every caller inherits the requirement up to the one that
+ * opens the transaction. Use it on work that is only correct inside one, such
+ * as `forUpdate()` row locks, which PostgreSQL releases when the statement
+ * ends outside a transaction.
+ */
+export const requireTransaction = <A, E, R>(
+  self: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R | Transaction> =>
+  Effect.flatMap(Transaction, () => self);
+
+/**
+ * The effect a transaction returns: the wrapped one, which may also fail with
+ * `SqlError`, and no longer requires a `Transaction` (a savepoint still does).
+ */
+export type Transacted<F, Requires = never> =
+  F extends Effect.Effect<infer A, infer E, infer R>
+    ? Effect.Effect<A, E | SqlError, Exclude<R, Transaction> | Requires>
+    : never;
+
+export type InTransaction<DB, Requires = never> = <
+  X extends
+    | Effect.Effect<unknown, unknown, unknown>
+    | ((trx: EffectKysely<DB>) => Effect.Effect<unknown, unknown, unknown>),
+>(
+  effectOrUse: X,
+) => Transacted<X extends (trx: never) => infer F ? F : X, Requires>;
 
 export type EffectKysely<DB> = Omit<
   Kysely<DB>,
-  "connection" | "executeQuery" | "startTransaction" | "transaction"
+  | "connection"
+  | "executeQuery"
+  | "startTransaction"
+  | "transaction"
+  | "withPlugin"
+  | "withoutPlugins"
+  | "withSchema"
+  | "withTables"
 > &
   EffectExecutor & {
-    transaction: <A, E, R>(
-      optionsOrUse: TransactionOptions | TransactionCallback<DB, A, E, R>,
-      use?: TransactionCallback<DB, A, E, R>,
-    ) => Effect.Effect<A, E | DatabaseError, R>;
+    /**
+     * Runs `effect` in a transaction. Every query `effect` runs through this
+     * database joins it, at any depth of the call stack. It commits when
+     * `effect` succeeds and rolls back when it fails, dies or is interrupted.
+     * Inside another transaction it becomes a savepoint. Pipeable:
+     * `effect.pipe(db.transaction)`, or the last argument of `Effect.fn`.
+     * The callback form `db.transaction((trx) => …)` hands over this database.
+     */
+    transaction: InTransaction<DB>;
+    /** `transaction` with an isolation level, an access mode or retries. */
+    transactionWith: (options: TransactionOptions) => InTransaction<DB>;
+    /** Runs `effect` in a savepoint: a failure only undoes its own writes. */
+    savepoint: (label: string) => InTransaction<DB, Transaction>;
+    /**
+     * Runs `effect` once the current transaction commits, and never if the
+     * scope that registered it rolls back. Outside a transaction it runs now.
+     */
+    afterCommit: (effect: AfterCommitEffect) => Effect.Effect<void>;
+    /** Whether the current fiber is inside a transaction of this database. */
+    inTransaction: Effect.Effect<boolean>;
+    withPlugin: (plugin: KyselyPlugin) => EffectKysely<DB>;
+    withoutPlugins: () => EffectKysely<DB>;
+    withSchema: (schema: string) => EffectKysely<DB>;
   };
 
 type TransactionFrame<DB> = {
-  readonly transaction: Transaction<DB>;
+  readonly transaction: ControlledTransaction<DB, string[]>;
   readonly hooks: AfterCommitEffect[];
   readonly counter: { value: number };
 };
 
-type TransactionCallback<DB, A, E, R> = (
-  trx: EffectTransaction<DB>,
-) => Effect.Effect<A, E, R>;
+/**
+ * How a query finds its transaction. The transaction is fiber state
+ * (`current`), but Kysely asks its executor for a connection from a promise,
+ * outside the fiber. The abort signal each query is given carries it there:
+ * `execute` registers the signal with the current transaction, and the
+ * executor hands such a query the transaction's connection.
+ */
+type Routing<DB> = {
+  readonly current: Context.Reference<TransactionFrame<DB> | undefined>;
+  readonly connections: WeakMap<
+    AbortSignal,
+    ControlledTransaction<DB, string[]>
+  >;
+};
 
 let databaseInstanceId = 0;
 
@@ -317,24 +365,53 @@ type MarkedKysely<DB> = Kysely<DB> & {
 const isMarkedKysely = <DB>(kysely: Kysely<DB>): kysely is MarkedKysely<DB> =>
   EFFECT_KYSELY_MARKER in kysely;
 
+const routeToTransactions = <DB>(
+  executor: QueryExecutor,
+  routing: Routing<DB>,
+) => {
+  const pooled = executor.provideConnection.bind(executor);
+  const routed: QueryExecutor["provideConnection"] = (consumer, options) => {
+    const transaction =
+      options?.signal === undefined
+        ? undefined
+        : routing.connections.get(options.signal);
+    return transaction === undefined
+      ? pooled(consumer, options)
+      : transaction.getExecutor().provideConnection(consumer);
+  };
+  Object.assign(executor, { provideConnection: routed });
+};
+
+const inCurrentTransaction = <DB, A>(
+  routing: Routing<DB>,
+  run: (signal: AbortSignal) => Promise<A>,
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Promise rejections are untyped; the handler classifies them.
+  onError: (cause: unknown) => SqlError,
+) =>
+  Effect.flatMap(routing.current, (frame) =>
+    Effect.tryPromise({
+      try: (signal) => {
+        if (frame !== undefined) {
+          routing.connections.set(signal, frame.transaction);
+        }
+        return run(signal);
+      },
+      catch: onError,
+    }),
+  );
+
 const isRawBuilder = <O>(
   query: Compilable<O> | RawBuilder<O>,
 ): query is RawBuilder<O> => "isRawBuilder" in query && query.isRawBuilder;
 
-const compileQuery = <DB>(
-  client: Kysely<DB>,
-  query: Query<unknown> | QueryRaw<unknown> | Streamable<unknown>,
-) => (isRawBuilder(query) ? query.compile(client) : query.compile());
-
-const isSqlError = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Driver rejections are validated by the error schema.
-  error: unknown,
-): error is SqlError => Schema.is(SqlError)(error);
+const compileQuery = <DB>(client: Kysely<DB>, query: Query<unknown>) =>
+  isRawBuilder(query) ? query.compile(client) : query.compile();
 
 const queryError = <DB>(
   client: Kysely<DB>,
-  query: Query<unknown> | QueryRaw<unknown> | Streamable<unknown>,
+  query: Query<unknown>,
   operation: string,
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Driver rejections are untyped Promise values.
   cause: unknown,
 ) => {
   if (isSqlError(cause)) return cause;
@@ -348,13 +425,9 @@ const queryError = <DB>(
   });
 };
 
-const executeSpan = <DB>(
-  client: Kysely<DB>,
-  query: Query<unknown> | QueryRaw<unknown> | Streamable<unknown>,
-  operation: string,
-) =>
+const executeSpan = <DB>(client: Kysely<DB>, query: Query<unknown>) =>
   Effect.withSpan(
-    `kysely.${operation}`,
+    "kysely.execute",
     {
       kind: "client",
       attributes: { "db.query.text": compileQuery(client, query).sql },
@@ -362,47 +435,17 @@ const executeSpan = <DB>(
     { captureStackTrace: false },
   );
 
-const executeRaw =
-  <DB>(client: Kysely<DB>) =>
-  <O>(query: QueryRaw<O>) =>
-    Effect.tryPromise({
-      try: (signal) =>
-        isRawBuilder(query)
-          ? query.execute(client, { signal })
-          : query.execute({ signal }).then((rows) => ({ rows: rows ?? [] })),
-      catch: (cause) => queryError(client, query, "executeRaw", cause),
-    }).pipe(executeSpan(client, query, "executeRaw"));
-
-const executeOperation =
-  <DB>(client: Kysely<DB>) =>
-  <O>(query: Query<O>, operation: string) =>
-    Effect.tryPromise({
-      try: (signal) =>
-        isRawBuilder(query)
-          ? query.execute(client, { signal }).then((result) => result.rows)
-          : query.execute({ signal }).then((rows) => rows ?? []),
-      catch: (cause) => queryError(client, query, operation, cause),
-    }).pipe(executeSpan(client, query, operation));
-
 const execute =
-  <DB>(client: Kysely<DB>) =>
-  <O>(query: Query<O>) =>
-    executeOperation(client)(query, "execute");
-
-const executeTakeFirstOption =
-  <DB>(client: Kysely<DB>) =>
-  <O>(query: Query<O>) =>
-    execute(client)(query).pipe(
-      Effect.map((rows) => {
-        const first = rows[0];
-        return first === undefined ? Option.none() : Option.some(first);
-      }),
-    );
-
-const executeTakeFirstOrUndefined =
-  <DB>(client: Kysely<DB>) =>
-  <O>(query: Query<O>) =>
-    execute(client)(query).pipe(Effect.map((rows) => rows[0]));
+  <DB>(client: Kysely<DB>, routing: Routing<DB>) =>
+  <O>(query: Query<O>): Effect.Effect<O[], SqlError> =>
+    inCurrentTransaction(
+      routing,
+      async (signal) =>
+        isRawBuilder(query)
+          ? (await query.execute(client, { signal })).rows
+          : ((await query.execute({ signal })) ?? []),
+      (cause) => queryError(client, query, "execute", cause),
+    ).pipe(executeSpan(client, query));
 
 export class SqlNoFirstResult extends Schema.TaggedError<SqlNoFirstResult>()(
   "SqlNoFirstResult",
@@ -410,132 +453,56 @@ export class SqlNoFirstResult extends Schema.TaggedError<SqlNoFirstResult>()(
 ) {}
 
 const executeTakeFirstOrError =
-  <DB>(client: Kysely<DB>) =>
+  (executeAll: <O>(query: Query<O>) => Effect.Effect<O[], SqlError>) =>
   <O>(query: Query<O>) =>
-    executeTakeFirstOrUndefined(client)(query).pipe(
-      Effect.flatMap((first) =>
-        first === undefined
+    executeAll(query).pipe(
+      Effect.flatMap((rows) => {
+        const first = rows[0];
+        return first === undefined
           ? Effect.fail(new SqlNoFirstResult())
-          : Effect.succeed(first),
-      ),
-    );
-
-const executeTakeFirstOrDie =
-  <DB>(client: Kysely<DB>) =>
-  <O>(query: Query<O>) =>
-    executeTakeFirstOrError(client)(query).pipe(
-      Effect.catchTag("SqlNoFirstResult", Effect.die),
-    );
-
-const stream =
-  <DB>(client: Kysely<DB>) =>
-  <O>(
-    query: Streamable<O>,
-    options?: StreamOptions | number,
-  ): Stream.Stream<O, SqlError> =>
-    Stream.suspend(() =>
-      Stream.fromAsyncIterable(query.stream(options), (cause) =>
-        queryError(client, query, "stream", cause),
-      ),
-    ).pipe(
-      Stream.withSpan("kysely.stream", {
-        kind: "client",
-        attributes: { "db.query.text": compileQuery(client, query).sql },
+          : Effect.succeed(first);
       }),
     );
 
-const makeExecutor = <DB>(
-  client: Kysely<DB>,
-  drainQueries = false,
-): EffectExecutor => {
-  const protect = <A, E>(effect: Effect.Effect<A, E>) =>
-    drainQueries ? Effect.uninterruptible(effect) : effect;
-  return {
-    executeRaw: <O>(query: QueryRaw<O>) => protect(executeRaw(client)(query)),
-    execute: <O>(query: Query<O>) => protect(execute(client)(query)),
-    executeTakeFirstOption: <O>(query: Query<O>) =>
-      protect(executeTakeFirstOption(client)(query)),
-    executeTakeFirstOrUndefined: <O>(query: Query<O>) =>
-      protect(executeTakeFirstOrUndefined(client)(query)),
-    executeTakeFirstOrError: <O>(query: Query<O>) =>
-      protect(executeTakeFirstOrError(client)(query)),
-    executeTakeFirstOrDie: <O>(query: Query<O>) =>
-      protect(executeTakeFirstOrDie(client)(query)),
-    stream: <O>(query: Streamable<O>, options?: StreamOptions | number) =>
-      stream(client)(query, options),
-  };
-};
-
-class TransactionCallbackFailure<E> {
-  readonly _tag = "TransactionCallbackFailure";
-
-  constructor(readonly cause: Cause.Cause<E>) {}
-}
-
-const isTransactionCallbackFailure = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Promise rejection values cross Kysely's untyped transaction callback boundary.
-  error: unknown,
-): error is TransactionCallbackFailure<unknown> =>
-  error instanceof TransactionCallbackFailure;
-
-const isSqlTransactionError = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Kysely rejects with an untyped Promise value.
-  error: unknown,
-): error is SqlTransactionError =>
-  isSqlError(error) && error.stage !== undefined && error.outcome !== undefined;
-
-const isTransactionCallback = <DB, A, E, R>(
-  optionsOrUse: TransactionOptions | TransactionCallback<DB, A, E, R>,
-): optionsOrUse is TransactionCallback<DB, A, E, R> =>
-  typeof optionsOrUse === "function";
-
-const transactionError = (
-  cause: unknown,
-  stage: SqlTransactionStage = "unknown",
-  outcome: SqlTransactionOutcome = "unknown",
-): DatabaseError => {
-  if (isSqlError(cause)) return cause;
-  return makeSqlTransactionError({
-    cause: decodeSqlFailure(cause),
-    stage,
-    outcome,
+const transactionOperation = <A>(
+  stage: SqlTransactionStage,
+  run: () => Promise<A>,
+) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) =>
+      isSqlError(cause)
+        ? cause
+        : makeSqlTransactionError({ cause, stage, outcome: "unknown" }),
   });
-};
 
-const logCleanupFailure = (error: DatabaseError) =>
+/** A release failure after a confirmed COMMIT or ROLLBACK is cleanup only. */
+const isConfirmedReleaseFailure = (error: SqlError) =>
+  error.stage === "release" &&
+  (error.outcome === "commit-confirmed" ||
+    error.outcome === "rollback-confirmed");
+
+const logCleanupFailure = (error: SqlError) =>
   Effect.logWarning("Kysely transaction cleanup failed", error);
 
-const resumeWithCleanupFailure = <A, E>(
-  resume: (effect: Effect.Effect<A, E>) => void,
-  effect: Effect.Effect<A, E>,
-  cleanupFailure?: DatabaseError,
-) =>
-  resume(
-    cleanupFailure
-      ? logCleanupFailure(cleanupFailure).pipe(Effect.flatMap(() => effect))
-      : effect,
-  );
-
-const resumeCause = <A, E, C>(
-  resume: (effect: Effect.Effect<A, E>) => void,
-  cause: Cause.Cause<C>,
-  cleanupFailure?: DatabaseError,
+const configureTransaction = <DB>(
+  builder: ControlledTransactionBuilder<DB>,
+  options: TransactionOptions,
 ) => {
-  // SAFETY: replay the callback's original Cause unchanged into its declared E | SqlError channel.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- Effect.callback's generic error channel is wider than the runtime Cause captured from that callback.
-  const failure = Effect.failCause(cause) as unknown as Effect.Effect<A, E>;
-  return resumeWithCleanupFailure(resume, failure, cleanupFailure);
+  let configured = builder;
+  if (options.accessMode !== undefined) {
+    configured = configured.setAccessMode(options.accessMode);
+  }
+  if (options.isolationLevel !== undefined) {
+    configured = configured.setIsolationLevel(options.isolationLevel);
+  }
+  return configured;
 };
 
 const isRetryableSqlError = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect retry examines values from the typed error channel.
   error: unknown,
-): error is DatabaseError => {
-  if (isSqlTransactionError(error)) {
-    return error.stage === "begin" && error.reason.isRetryable;
-  }
-  return isSqlError(error) && error.isRetryable;
-};
+): error is SqlError => isSqlError(error) && error.isRetryable;
 
 const withRetry = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
@@ -554,80 +521,56 @@ const withRetry = <A, E, R>(
   return Effect.retry(effect, { schedule, while: isRetryableSqlError });
 };
 
-const quoteSavepoint = (name: string) => `"${name.replaceAll('"', '""')}"`;
-
-const runSavepointStatement = <DB>(
-  transaction: Transaction<DB>,
-  operation: string,
-  statement: string,
+/**
+ * Kysely sends transaction-control statements straight to the connection.
+ * Issued while an interrupted query is still running, such a statement would
+ * race it. Kysely releases the connection only once that query has settled,
+ * so wait for that release first.
+ */
+const afterInterruptedQuery = <DB, A>(
+  transaction: ControlledTransaction<DB, string[]>,
+  statement: () => Promise<A>,
 ) =>
-  executeOperation(transaction)(sql.raw(statement), operation).pipe(
-    Effect.asVoid,
-  );
-
-const makeEffectTransaction = <DB>(
-  frame: TransactionFrame<DB>,
-  currentTransaction: Context.Reference<TransactionFrame<DB> | undefined>,
-): EffectTransaction<DB> => {
-  const transaction = frame.transaction.withPlugin(transactionAdapterPlugin);
-  return Object.assign(transaction, makeExecutor(transaction, true), {
-    savepoint: <A, E, R>(
-      label: string,
-      f: (trx: EffectTransaction<DB>) => Effect.Effect<A, E, R>,
-    ) => runSavepoint(frame, currentTransaction, label, f),
-    afterCommit: (effect: AfterCommitEffect) =>
-      Effect.sync(() => {
-        frame.hooks.push(effect);
-      }),
-  });
-};
+  transaction
+    .getExecutor()
+    .provideConnection(async () => {})
+    .then(statement);
 
 const runSavepoint = <DB, A, E, R>(
   parent: TransactionFrame<DB>,
-  currentTransaction: Context.Reference<TransactionFrame<DB> | undefined>,
+  current: Context.Reference<TransactionFrame<DB> | undefined>,
   label: string,
-  f: (trx: EffectTransaction<DB>) => Effect.Effect<A, E, R>,
-): Effect.Effect<A, E | DatabaseError, R> => {
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | SqlError, R> => {
   const name = `effect_sp_${++parent.counter.value}`;
-  const identifier = quoteSavepoint(name);
-  const childFrame: TransactionFrame<DB> = {
-    counter: parent.counter,
-    hooks: [],
-    transaction: parent.transaction,
-  };
+  const transaction = parent.transaction;
 
   return Effect.acquireUseRelease(
-    runSavepointStatement(
-      parent.transaction,
+    transactionOperation(
       "savepoint",
-      `SAVEPOINT ${identifier}`,
-    ).pipe(Effect.as(childFrame)),
+      async (): Promise<TransactionFrame<DB>> => ({
+        transaction: await transaction.savepoint(name).execute(),
+        hooks: [],
+        counter: parent.counter,
+      }),
+    ),
     (child) =>
-      f(makeEffectTransaction(child, currentTransaction)).pipe(
-        Effect.provideService(currentTransaction, child),
+      effect.pipe(
+        Effect.provideService(current, child),
         Effect.map((value) => ({ value, hooks: child.hooks })),
       ),
     (_child, exit) => {
-      if (Exit.isSuccess(exit)) {
-        return runSavepointStatement(
-          parent.transaction,
-          "releaseSavepoint",
-          `RELEASE SAVEPOINT ${identifier}`,
-        );
-      }
-      return runSavepointStatement(
-        parent.transaction,
-        "rollbackToSavepoint",
-        `ROLLBACK TO SAVEPOINT ${identifier}`,
-      ).pipe(
-        Effect.andThen(
-          runSavepointStatement(
-            parent.transaction,
-            "releaseSavepoint",
-            `RELEASE SAVEPOINT ${identifier}`,
-          ),
+      const release = transactionOperation("releaseSavepoint", () =>
+        afterInterruptedQuery(transaction, () =>
+          transaction.releaseSavepoint(name).execute(),
         ),
       );
+      if (Exit.isSuccess(exit)) return release;
+      return transactionOperation("rollbackToSavepoint", () =>
+        afterInterruptedQuery(transaction, () =>
+          transaction.rollbackToSavepoint(name).execute(),
+        ),
+      ).pipe(Effect.andThen(release));
     },
   ).pipe(
     Effect.tap(({ hooks }) => Effect.sync(() => parent.hooks.push(...hooks))),
@@ -640,191 +583,186 @@ const runSavepoint = <DB, A, E, R>(
   );
 };
 
-const runKyselyTransaction = <DB, A, E, R>(
-  builder: TransactionBuilder<DB>,
-  currentTransaction: Context.Reference<TransactionFrame<DB> | undefined>,
-  use: (trx: EffectTransaction<DB>) => Effect.Effect<A, E, R>,
-): Effect.Effect<A, E | DatabaseError, R> =>
-  Effect.contextWith((context) =>
-    Effect.flatMap(Effect.option(Effect.currentSpan), (parentSpan) =>
-      Effect.callback<A, E | DatabaseError>((resume, signal) => {
-        let callbackExit: Exit.Exit<A, E> | undefined;
-        let transactionFrame: TransactionFrame<DB> | undefined;
-        let cleanupFailure: DatabaseError | undefined;
+const rollbackAfterFailedCommit = <DB>(
+  transaction: ControlledTransaction<DB, string[]>,
+) =>
+  transaction.isCommitted || transaction.isRolledBack
+    ? Effect.void
+    : transactionOperation("rollback", () =>
+        transaction.rollback().execute(),
+      ).pipe(Effect.ignore);
 
-        const complete = builder.execute(async (transaction) => {
-          const frame: TransactionFrame<DB> = {
-            counter: { value: 0 },
-            hooks: [],
-            transaction,
-          };
-          transactionFrame = frame;
-          const callback = Effect.suspend(() =>
-            signal.aborted
-              ? Effect.interrupt
-              : use(makeEffectTransaction(frame, currentTransaction)),
-          ).pipe(Effect.provideService(currentTransaction, frame));
-          const contextualCallback = Option.match(parentSpan, {
-            onNone: () => callback,
-            onSome: (span) => Effect.withParentSpan(callback, span),
-          });
-          callbackExit = await Effect.runPromiseExitWith(context)(
-            contextualCallback,
-            { signal },
-          );
-          if (Exit.isFailure(callbackExit)) {
-            throw new TransactionCallbackFailure(callbackExit.cause);
-          }
-          return callbackExit.value;
-        });
-
-        const resumeAfterCommit = (value: A, failure?: DatabaseError) => {
-          const hooks = transactionFrame?.hooks ?? [];
-          const afterCommit = Effect.uninterruptible(
-            Effect.forEach(hooks, (hook) => hook, { discard: true }),
-          ).pipe(Effect.as(value));
-          resumeWithCleanupFailure(resume, afterCommit, failure);
-        };
-
-        void complete.then(
-          (value) => resumeAfterCommit(value),
-          // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Kysely rejects with Promise values that need runtime classification.
-          (error: unknown) => {
-            if (callbackExit && Exit.isFailure(callbackExit)) {
-              if (
-                isSqlTransactionError(error) &&
-                error.stage === "release" &&
-                error.outcome === "rollback-confirmed"
-              ) {
-                cleanupFailure = error;
-                return resumeCause(resume, callbackExit.cause, error);
-              }
-
-              if (isTransactionCallbackFailure(error)) {
-                return resumeCause(resume, error.cause);
-              }
-
-              const rollbackError = transactionError(
-                error,
-                isSqlTransactionError(error) ? error.stage : "unknown",
-                isSqlTransactionError(error) ? error.outcome : "unknown",
-              );
-              return resumeCause(
-                resume,
-                Cause.combine(callbackExit.cause, Cause.fail(rollbackError)),
-              );
-            }
-
-            if (
-              callbackExit &&
-              Exit.isSuccess(callbackExit) &&
-              isSqlTransactionError(error) &&
-              error.stage === "release" &&
-              error.outcome === "commit-confirmed"
-            ) {
-              cleanupFailure = error;
-              return resumeAfterCommit(callbackExit.value, error);
-            }
-
-            return resume(
-              Effect.fail(transactionError(error, "unknown", "unknown")),
-            );
-          },
-        );
-
-        return Effect.uninterruptible(
-          Effect.promise(() =>
-            complete.then(
-              () => undefined,
-              () => undefined,
-            ),
-          ).pipe(
-            Effect.flatMap(() =>
-              cleanupFailure ? logCleanupFailure(cleanupFailure) : Effect.void,
-            ),
-          ),
-        );
-      }),
-    ),
-  );
-
-const configureTransaction = <DB>(
-  builder: TransactionBuilder<DB>,
-  options: TransactionOptions,
+const finishTransaction = <DB>(
+  frame: TransactionFrame<DB>,
+  exit: Exit.Exit<unknown, unknown>,
 ) => {
-  let configured = builder;
-  if (options.accessMode !== undefined) {
-    configured = configured.setAccessMode(options.accessMode);
-  }
-  if (options.isolationLevel !== undefined) {
-    configured = configured.setIsolationLevel(options.isolationLevel);
-  }
-  return configured;
+  const transaction = frame.transaction;
+  const finish = Exit.isSuccess(exit)
+    ? transactionOperation("commit", () =>
+        afterInterruptedQuery(transaction, () =>
+          transaction.commit().execute(),
+        ),
+      ).pipe(Effect.tapError(() => rollbackAfterFailedCommit(transaction)))
+    : transactionOperation("rollback", () =>
+        afterInterruptedQuery(transaction, () =>
+          transaction.rollback().execute(),
+        ),
+      );
+  return finish.pipe(
+    Effect.catchIf(isConfirmedReleaseFailure, logCleanupFailure),
+  );
 };
 
-export const makeFromKysely = <DB>(kysely: Kysely<DB>): EffectKysely<DB> => {
-  if (isMarkedKysely(kysely)) return kysely[EFFECT_KYSELY_MARKER];
-  const createTransactionBuilder = kysely.transaction.bind(kysely);
-
-  const currentTransaction = Context.Reference<
-    TransactionFrame<DB> | undefined
-  >(`vitesakuga/kysely/current-transaction/${databaseInstanceId++}`, {
-    defaultValue: () => undefined,
-  });
-
-  const transaction: EffectKysely<DB>["transaction"] = <A, E, R>(
-    optionsOrUse: TransactionOptions | TransactionCallback<DB, A, E, R>,
-    use?: TransactionCallback<DB, A, E, R>,
-  ): Effect.Effect<A, E | DatabaseError, R> => {
-    const options: TransactionOptions = isTransactionCallback<DB, A, E, R>(
-      optionsOrUse,
-    )
-      ? {}
-      : optionsOrUse;
-    const callback = isTransactionCallback<DB, A, E, R>(optionsOrUse)
-      ? optionsOrUse
-      : use;
-    if (callback === undefined) {
-      return Effect.die(new Error("A transaction callback is required"));
-    }
-
-    return Effect.flatMap(currentTransaction, (active) => {
-      if (active !== undefined) {
-        if (
-          options.accessMode !== undefined ||
-          options.isolationLevel !== undefined ||
-          options.retry !== undefined
-        ) {
-          return Effect.fail(
-            makeSqlError({
-              cause: new Error(
-                "Nested transactions cannot set transaction options",
-              ),
-              message: "Nested transactions cannot set transaction options",
-              operation: "nestedTransaction",
-            }),
-          );
-        }
-        return runSavepoint(
-          active,
-          currentTransaction,
-          "nested-transaction",
-          callback,
+const runTransaction = <DB, A, E, R>(
+  start: () => ControlledTransactionBuilder<DB>,
+  current: Context.Reference<TransactionFrame<DB> | undefined>,
+  options: TransactionOptions,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | SqlError, R> =>
+  Effect.flatMap(current, (active) => {
+    if (active !== undefined) {
+      if (
+        options.accessMode !== undefined ||
+        options.isolationLevel !== undefined ||
+        options.retry !== undefined
+      ) {
+        return Effect.fail(
+          makeSqlError({
+            cause: new Error(
+              "Nested transactions cannot set transaction options",
+            ),
+            message: "Nested transactions cannot set transaction options",
+            operation: "nestedTransaction",
+          }),
         );
       }
+      return runSavepoint(active, current, "nested-transaction", effect);
+    }
 
-      const builder = configureTransaction(createTransactionBuilder(), options);
-      return withRetry(
-        runKyselyTransaction(builder, currentTransaction, callback),
-        options.retry,
-      );
-    });
-  };
+    const transaction = Effect.acquireUseRelease(
+      transactionOperation(
+        "begin",
+        async (): Promise<TransactionFrame<DB>> => ({
+          transaction: await configureTransaction(start(), options).execute(),
+          hooks: [],
+          counter: { value: 0 },
+        }),
+      ),
+      (frame) =>
+        effect.pipe(
+          Effect.provideService(current, frame),
+          Effect.map((value) => ({ value, hooks: frame.hooks })),
+        ),
+      finishTransaction,
+    ).pipe(
+      Effect.tap(({ hooks }) =>
+        Effect.uninterruptible(
+          Effect.forEach(hooks, (hook) => hook, { discard: true }),
+        ),
+      ),
+      Effect.map(({ value }) => value),
+      Effect.withSpan(
+        "kysely.transaction",
+        {
+          attributes: {
+            "db.transaction.access_mode": options.accessMode ?? "default",
+            "db.transaction.isolation_level":
+              options.isolationLevel ?? "default",
+          },
+        },
+        { captureStackTrace: false },
+      ),
+    );
+
+    return withRetry(transaction, options.retry);
+  });
+
+const make = <DB>(
+  kysely: Kysely<DB>,
+  routing: Routing<DB>,
+): EffectKysely<DB> => {
+  if (isMarkedKysely(kysely)) return kysely[EFFECT_KYSELY_MARKER];
+  routeToTransactions(kysely.getExecutor(), routing);
+  // Derived instances share the parent's tables, so they share its routing.
+  const derive = <DB2>(derived: Kysely<DB2>): EffectKysely<DB2> =>
+    // SAFETY: `routing` only stores transactions of this database; a derived
+    // instance runs on the same connections, whatever its table typing.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- `Routing` is invariant in DB, but derived instances share the parent's connections.
+    make(derived, routing as unknown as Routing<DB2>);
+  const withPlugin = kysely.withPlugin.bind(kysely);
+  const withoutPlugins = kysely.withoutPlugins.bind(kysely);
+  const withSchema = kysely.withSchema.bind(kysely);
+  const executeAll = execute(kysely, routing);
+  const takeFirstOrError = executeTakeFirstOrError(executeAll);
+  // Filled by `Object.assign` below: the callback form hands this very object to its callback.
+  let self: EffectKysely<DB> | undefined;
+  const inTransaction =
+    <Requires = never>(
+      run: <A, E, R>(
+        effect: Effect.Effect<A, E, R>,
+      ) => Effect.Effect<A, E | SqlError, R>,
+    ): InTransaction<DB, Requires> =>
+    (effectOrUse) =>
+      // SAFETY: `InTransaction` carries the precise types at every call
+      // site; inside, both forms are an effect of unknowns.
+      // oxlint-disable-next-line anti-slop/no-type-assertion -- the conditional `Transacted` type cannot be produced by a generic implementation.
+      run(
+        Effect.isEffect(effectOrUse)
+          ? effectOrUse
+          : Effect.suspend(() => {
+              if (self === undefined) {
+                return Effect.die(new Error("EffectKysely is not ready"));
+              }
+              return effectOrUse(self);
+            }),
+      ) as never;
+  const transactionWith = (options: TransactionOptions) =>
+    inTransaction((effect) =>
+      runTransaction(
+        () => kysely.startTransaction(),
+        routing.current,
+        options,
+        Effect.provideService(effect, Transaction, { options }),
+      ),
+    );
 
   const wrapped: EffectKysely<DB> = Object.assign(kysely, {
-    ...makeExecutor(kysely),
-    transaction,
+    execute: executeAll,
+    executeTakeFirstOption: <O>(query: Query<O>) =>
+      executeAll(query).pipe(
+        Effect.map((rows) => Option.fromUndefinedOr(rows[0])),
+      ),
+    executeTakeFirstOrUndefined: <O>(query: Query<O>) =>
+      executeAll(query).pipe(Effect.map((rows) => rows[0])),
+    executeTakeFirstOrError: takeFirstOrError,
+    executeTakeFirstOrDie: <O>(query: Query<O>) =>
+      takeFirstOrError(query).pipe(
+        Effect.catchTag("SqlNoFirstResult", Effect.die),
+      ),
+    transaction: transactionWith({}),
+    transactionWith,
+    savepoint: (label: string) =>
+      inTransaction<Transaction>((effect) =>
+        Effect.flatMap(routing.current, (frame) =>
+          frame === undefined
+            ? Effect.die(new Error(`savepoint ${label} needs a transaction`))
+            : runSavepoint(frame, routing.current, label, effect),
+        ),
+      ),
+    afterCommit: (effect: AfterCommitEffect) =>
+      Effect.flatMap(routing.current, (frame) =>
+        frame === undefined
+          ? effect
+          : Effect.sync(() => {
+              frame.hooks.push(effect);
+            }),
+      ),
+    inTransaction: Effect.map(routing.current, (frame) => frame !== undefined),
+    withPlugin: (plugin: KyselyPlugin) => derive(withPlugin(plugin)),
+    withoutPlugins: () => derive(withoutPlugins()),
+    withSchema: (schema: string) => derive(withSchema(schema)),
   });
+  self = wrapped;
 
   Object.defineProperty(kysely, EFFECT_KYSELY_MARKER, {
     configurable: false,
@@ -835,3 +773,31 @@ export const makeFromKysely = <DB>(kysely: Kysely<DB>): EffectKysely<DB> => {
 
   return wrapped;
 };
+
+/**
+ * Turns a Kysely instance into an `EffectKysely`: the same query builder, plus
+ * terminal operators that return Effects failing with `SqlError`, and
+ * transactions that queries join wherever they run. Idempotent per instance.
+ */
+export const fromKysely = <DB>(kysely: Kysely<DB>): EffectKysely<DB> =>
+  make(kysely, {
+    current: Context.Reference<TransactionFrame<DB> | undefined>(
+      `vitesakuga/kysely/current-transaction/${databaseInstanceId++}`,
+      { defaultValue: () => undefined },
+    ),
+    connections: new WeakMap(),
+  });
+
+/**
+ * `transaction` of the database behind `database`, as a pipeable: the last
+ * argument of an `Effect.fn` makes the whole use case one transaction.
+ */
+export const transactional =
+  <I, DB>(
+    database: Context.Service<I, EffectKysely<DB>>,
+    options: TransactionOptions = {},
+  ) =>
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+  ): Effect.Effect<A, E | SqlError, Exclude<R, Transaction> | I> =>
+    Effect.flatMap(database, (db) => db.transactionWith(options)(effect));

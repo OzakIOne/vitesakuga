@@ -25,6 +25,7 @@ import {
   type SqlTransactionError,
   type SqlTransactionOutcome,
 } from "./effect-kysely";
+import { postgresSavepoints } from "./postgres-savepoints";
 
 type NeonClient = NeonQueryFunction<false, true>;
 
@@ -233,6 +234,10 @@ class NeonTransactionDriver implements Driver {
     }
     await transactionConnection.rollbackTransaction();
   }
+
+  readonly savepoint = postgresSavepoints.savepoint;
+  readonly rollbackToSavepoint = postgresSavepoints.rollbackToSavepoint;
+  readonly releaseSavepoint = postgresSavepoints.releaseSavepoint;
 
   async releaseConnection(): Promise<void> {}
 

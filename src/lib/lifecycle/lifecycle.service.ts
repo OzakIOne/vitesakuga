@@ -16,7 +16,9 @@ import { KyselyDB } from "../db/context";
 import {
   SqlError,
   SqlNoFirstResult,
-  type EffectTransaction,
+  requireTransaction,
+  type EffectKysely,
+  type Transaction,
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import type {
@@ -140,7 +142,7 @@ export type OperationHandle<Result extends MediaOperationResult> = {
   readonly finish: (
     trx: LifecycleTransaction,
     result: Result,
-  ) => Effect.Effect<void, LifecycleError>;
+  ) => Effect.Effect<void, LifecycleError, Transaction>;
   readonly operationId: string;
 };
 
@@ -372,7 +374,7 @@ export type LifecycleError =
   | StorageError;
 
 /** The transaction shape accepted by the integration helpers below. */
-export type LifecycleTransaction = EffectTransaction<DB>;
+export type LifecycleTransaction = EffectKysely<DB>;
 
 const isTerminalStatus = (status: MediaOperationStatus): boolean =>
   status === "completed" || status === "conflict" || status === "failed";
@@ -443,37 +445,42 @@ const ensureOperation = (
   operationId: string,
   fence: number,
   now: Date,
-): Effect.Effect<OperationSnapshot, LifecycleError> =>
-  Effect.gen(function* () {
-    const option = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_operations")
-        .selectAll()
-        .where("id", "=", operationId)
-        .forUpdate(),
-    );
-    if (Option.isNone(option) || option.value.fence !== fence) {
-      return yield* new OperationFenceError({
-        message: "Lifecycle operation fence is no longer current",
-        operationId,
-      });
-    }
-    const operation = toOperationSnapshot(option.value);
-    if (isTerminalStatus(operation.status)) {
-      return yield* new LifecycleStateError({
-        message: "Lifecycle operation is already terminal",
-        resourceId: operationId,
-      });
-    }
-    if (operation.status !== "in-progress" && operation.status !== "unknown") {
-      return yield* new LifecycleStateError({
-        message: "Lifecycle operation is not active",
-        resourceId: operationId,
-      });
-    }
-    void now;
-    return operation;
-  });
+): Effect.Effect<OperationSnapshot, LifecycleError, Transaction> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      const option = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("media_operations")
+          .selectAll()
+          .where("id", "=", operationId)
+          .forUpdate(),
+      );
+      if (Option.isNone(option) || option.value.fence !== fence) {
+        return yield* new OperationFenceError({
+          message: "Lifecycle operation fence is no longer current",
+          operationId,
+        });
+      }
+      const operation = toOperationSnapshot(option.value);
+      if (isTerminalStatus(operation.status)) {
+        return yield* new LifecycleStateError({
+          message: "Lifecycle operation is already terminal",
+          resourceId: operationId,
+        });
+      }
+      if (
+        operation.status !== "in-progress" &&
+        operation.status !== "unknown"
+      ) {
+        return yield* new LifecycleStateError({
+          message: "Lifecycle operation is not active",
+          resourceId: operationId,
+        });
+      }
+      void now;
+      return operation;
+    }),
+  );
 
 const assertObjectInput = (
   input: ReserveObjectInput,
@@ -516,219 +523,231 @@ const claimInTransaction = (
   trx: LifecycleTransaction,
   input: ClaimOperationInput,
   now: Date,
-): Effect.Effect<ClaimOperationResult, LifecycleError> =>
-  Effect.gen(function* () {
-    // INSERT ... DO NOTHING makes the unique constraint the owner election;
-    // a concurrent loser reads the committed row and never fabricates a
-    // second operation id.
-    // oxlint-disable-next-line effecttsgo/crypto-random-uuid-in-effect -- operation ids are unguessable durable identities and are generated only for a new claim
-    const operationId = crypto.randomUUID();
-    const inserted = yield* trx.executeTakeFirstOption(
-      trx
-        .insertInto("media_operations")
-        .values({
-          fence: 1,
-          id: operationId,
-          createdAt: now,
-          kind: input.kind,
-          operationKey: input.operationKey,
-          requestFingerprint: input.requestFingerprint,
-          result: null,
-          status: "in-progress",
-          updatedAt: now,
-          userId: input.userId,
-        })
-        .onConflict((oc) => oc.columns(["userId", "operationKey"]).doNothing())
-        .returningAll(),
-    );
+): Effect.Effect<ClaimOperationResult, LifecycleError, Transaction> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      // INSERT ... DO NOTHING makes the unique constraint the owner election;
+      // a concurrent loser reads the committed row and never fabricates a
+      // second operation id.
+      // oxlint-disable-next-line effecttsgo/crypto-random-uuid-in-effect -- operation ids are unguessable durable identities and are generated only for a new claim
+      const operationId = crypto.randomUUID();
+      const inserted = yield* trx.executeTakeFirstOption(
+        trx
+          .insertInto("media_operations")
+          .values({
+            fence: 1,
+            id: operationId,
+            createdAt: now,
+            kind: input.kind,
+            operationKey: input.operationKey,
+            requestFingerprint: input.requestFingerprint,
+            result: null,
+            status: "in-progress",
+            updatedAt: now,
+            userId: input.userId,
+          })
+          .onConflict((oc) =>
+            oc.columns(["userId", "operationKey"]).doNothing(),
+          )
+          .returningAll(),
+      );
 
-    if (Option.isSome(inserted)) {
-      const operation = toOperationSnapshot(inserted.value);
+      if (Option.isSome(inserted)) {
+        const operation = toOperationSnapshot(inserted.value);
+        return {
+          fence: operation.fence,
+          operation,
+          operationId: operation.id,
+          outcome: "claimed",
+        } as const;
+      }
+
+      const existing = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("media_operations")
+          .selectAll()
+          .where("userId", "=", input.userId)
+          .where("operationKey", "=", input.operationKey)
+          .forUpdate(),
+      );
+      if (Option.isNone(existing)) {
+        return yield* new OperationFenceError({
+          message: "Lifecycle operation disappeared before it could be claimed",
+          operationId,
+        });
+      }
+
+      const row = existing.value;
+      if (
+        row.kind !== input.kind ||
+        row.requestFingerprint !== input.requestFingerprint
+      ) {
+        return yield* new OperationConflictError({
+          message: "Operation key is already bound to another request",
+          operationKey: input.operationKey,
+        });
+      }
+
+      const operation = toOperationSnapshot(row);
+      // A terminal row is authoritative. It is replayed before any caller-side
+      // expected-version check, so a lost response cannot become a stale-version
+      // error on retry.
+      if (isTerminalStatus(operation.status)) {
+        return {
+          operation,
+          operationId: operation.id,
+          outcome: "replayed",
+          result: operation.result,
+        } as const;
+      }
+
+      const reclaimed = yield* trx.executeTakeFirstOrError(
+        trx
+          .updateTable("media_operations")
+          .set({
+            fence: sql<number>`"fence" + 1`,
+            status: "in-progress",
+            updatedAt: now,
+          })
+          .where("id", "=", operation.id)
+          .where("userId", "=", input.userId)
+          .returningAll(),
+      );
+      const current = toOperationSnapshot(reclaimed);
       return {
-        fence: operation.fence,
-        operation,
-        operationId: operation.id,
+        fence: current.fence,
+        operation: current,
+        operationId: current.id,
         outcome: "claimed",
       } as const;
-    }
-
-    const existing = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_operations")
-        .selectAll()
-        .where("userId", "=", input.userId)
-        .where("operationKey", "=", input.operationKey)
-        .forUpdate(),
-    );
-    if (Option.isNone(existing)) {
-      return yield* new OperationFenceError({
-        message: "Lifecycle operation disappeared before it could be claimed",
-        operationId,
-      });
-    }
-
-    const row = existing.value;
-    if (
-      row.kind !== input.kind ||
-      row.requestFingerprint !== input.requestFingerprint
-    ) {
-      return yield* new OperationConflictError({
-        message: "Operation key is already bound to another request",
-        operationKey: input.operationKey,
-      });
-    }
-
-    const operation = toOperationSnapshot(row);
-    // A terminal row is authoritative. It is replayed before any caller-side
-    // expected-version check, so a lost response cannot become a stale-version
-    // error on retry.
-    if (isTerminalStatus(operation.status)) {
-      return {
-        operation,
-        operationId: operation.id,
-        outcome: "replayed",
-        result: operation.result,
-      } as const;
-    }
-
-    const reclaimed = yield* trx.executeTakeFirstOrError(
-      trx
-        .updateTable("media_operations")
-        .set({
-          fence: sql<number>`"fence" + 1`,
-          status: "in-progress",
-          updatedAt: now,
-        })
-        .where("id", "=", operation.id)
-        .where("userId", "=", input.userId)
-        .returningAll(),
-    );
-    const current = toOperationSnapshot(reclaimed);
-    return {
-      fence: current.fence,
-      operation: current,
-      operationId: current.id,
-      outcome: "claimed",
-    } as const;
-  });
+    }),
+  );
 
 const reserveInTransaction = (
   trx: LifecycleTransaction,
   input: ReserveObjectInput,
   now: Date,
-): Effect.Effect<ReserveObjectResult, LifecycleError> =>
-  Effect.gen(function* () {
-    yield* assertObjectInput(input);
-    yield* ensureOperation(trx, input.operationId, input.fence, now);
+): Effect.Effect<ReserveObjectResult, LifecycleError, Transaction> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      yield* assertObjectInput(input);
+      yield* ensureOperation(trx, input.operationId, input.fence, now);
 
-    const existing = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_objects")
-        .selectAll()
-        .where("key", "=", input.key)
-        .forUpdate(),
-    );
-    if (Option.isNone(existing)) {
-      const inserted = yield* trx.executeTakeFirstOrError(
+      const existing = yield* trx.executeTakeFirstOption(
         trx
-          .insertInto("media_objects")
-          .values({
-            contentLength: input.contentLength,
-            contentType: input.contentType,
-            createdAt: now,
-            deletingCommittedAt: null,
-            fence: input.fence,
-            fingerprint: input.fingerprint,
-            key: input.key,
-            kind: input.kind,
-            operationId: input.operationId,
-            state: "reserved",
-            updatedAt: now,
-            userId: input.userId,
-          })
-          .returningAll(),
+          .selectFrom("media_objects")
+          .selectAll()
+          .where("key", "=", input.key)
+          .forUpdate(),
       );
+      if (Option.isNone(existing)) {
+        const inserted = yield* trx.executeTakeFirstOrError(
+          trx
+            .insertInto("media_objects")
+            .values({
+              contentLength: input.contentLength,
+              contentType: input.contentType,
+              createdAt: now,
+              deletingCommittedAt: null,
+              fence: input.fence,
+              fingerprint: input.fingerprint,
+              key: input.key,
+              kind: input.kind,
+              operationId: input.operationId,
+              state: "reserved",
+              updatedAt: now,
+              userId: input.userId,
+            })
+            .returningAll(),
+        );
+        return {
+          object: toObjectSnapshot(inserted),
+          outcome: "reserved",
+        } as const;
+      }
+
+      const row = existing.value;
+      const sameIdentity =
+        row.operationId === input.operationId &&
+        row.userId === input.userId &&
+        row.kind === input.kind &&
+        row.fingerprint === input.fingerprint &&
+        row.contentType === input.contentType &&
+        row.contentLength === input.contentLength;
+      if (!sameIdentity) {
+        // Do not return the existing owner or its fingerprint to another user.
+        return yield* new ObjectConflictError({
+          message: "Managed media key is already bound to another object",
+        });
+      }
+      if (row.state === "deleting" || row.state === "deleted") {
+        return yield* new ObjectNotAdoptableError({
+          key: input.key,
+          message: "Deleting and deleted media objects are never reusable",
+        });
+      }
+      if (row.state === "unknown") {
+        return yield* new ObjectNotAdoptableError({
+          key: input.key,
+          message: "An unknown media object requires reconciliation first",
+        });
+      }
+
+      // A reclaimed operation may already have completed the remote upload before
+      // its response was lost. Transfer the ready object's fence to the current
+      // claim so the retry can safely finish, while the old fence remains stale.
+      const current =
+        row.fence === input.fence
+          ? row
+          : yield* trx.executeTakeFirstOrError(
+              trx
+                .updateTable("media_objects")
+                .set({ fence: input.fence, updatedAt: now })
+                .where("key", "=", input.key)
+                .where("operationId", "=", input.operationId)
+                .where("fence", "=", row.fence)
+                .returningAll(),
+            );
       return {
-        object: toObjectSnapshot(inserted),
-        outcome: "reserved",
+        object: toObjectSnapshot(current),
+        outcome: "reused",
       } as const;
-    }
-
-    const row = existing.value;
-    const sameIdentity =
-      row.operationId === input.operationId &&
-      row.userId === input.userId &&
-      row.kind === input.kind &&
-      row.fingerprint === input.fingerprint &&
-      row.contentType === input.contentType &&
-      row.contentLength === input.contentLength;
-    if (!sameIdentity) {
-      // Do not return the existing owner or its fingerprint to another user.
-      return yield* new ObjectConflictError({
-        message: "Managed media key is already bound to another object",
-      });
-    }
-    if (row.state === "deleting" || row.state === "deleted") {
-      return yield* new ObjectNotAdoptableError({
-        key: input.key,
-        message: "Deleting and deleted media objects are never reusable",
-      });
-    }
-    if (row.state === "unknown") {
-      return yield* new ObjectNotAdoptableError({
-        key: input.key,
-        message: "An unknown media object requires reconciliation first",
-      });
-    }
-
-    // A reclaimed operation may already have completed the remote upload before
-    // its response was lost. Transfer the ready object's fence to the current
-    // claim so the retry can safely finish, while the old fence remains stale.
-    const current =
-      row.fence === input.fence
-        ? row
-        : yield* trx.executeTakeFirstOrError(
-            trx
-              .updateTable("media_objects")
-              .set({ fence: input.fence, updatedAt: now })
-              .where("key", "=", input.key)
-              .where("operationId", "=", input.operationId)
-              .where("fence", "=", row.fence)
-              .returningAll(),
-          );
-    return {
-      object: toObjectSnapshot(current),
-      outcome: "reused",
-    } as const;
-  });
+    }),
+  );
 
 const loadObjectForFence = (
   trx: LifecycleTransaction,
   input: ObjectFenceInput,
-): Effect.Effect<Selectable<DB["media_objects"]>, LifecycleError> =>
-  Effect.gen(function* () {
-    const option = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_objects")
-        .selectAll()
-        .where("key", "=", input.key)
-        .forUpdate(),
-    );
-    if (Option.isNone(option)) {
-      return yield* new ObjectNotFoundError({
-        key: input.key,
-        message: "Managed media object was not found",
-      });
-    }
-    const row = option.value;
-    if (row.operationId !== input.operationId || row.fence !== input.fence) {
-      return yield* new OperationFenceError({
-        message: "Managed media object fence is no longer current",
-        operationId: input.operationId,
-      });
-    }
-    return row;
-  });
+): Effect.Effect<
+  Selectable<DB["media_objects"]>,
+  LifecycleError,
+  Transaction
+> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      const option = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("media_objects")
+          .selectAll()
+          .where("key", "=", input.key)
+          .forUpdate(),
+      );
+      if (Option.isNone(option)) {
+        return yield* new ObjectNotFoundError({
+          key: input.key,
+          message: "Managed media object was not found",
+        });
+      }
+      const row = option.value;
+      if (row.operationId !== input.operationId || row.fence !== input.fence) {
+        return yield* new OperationFenceError({
+          message: "Managed media object fence is no longer current",
+          operationId: input.operationId,
+        });
+      }
+      return row;
+    }),
+  );
 
 const checkObservedObject = (
   row: Selectable<DB["media_objects"]>,
@@ -753,7 +772,7 @@ const markPreparingInTransaction = (
   trx: LifecycleTransaction,
   input: ObjectFenceInput,
   now: Date,
-): Effect.Effect<ObjectTransitionResult, LifecycleError> =>
+): Effect.Effect<ObjectTransitionResult, LifecycleError, Transaction> =>
   Effect.gen(function* () {
     yield* ensureOperation(trx, input.operationId, input.fence, now);
     const row = yield* loadObjectForFence(trx, input);
@@ -800,7 +819,7 @@ const markReadyInTransaction = (
   trx: LifecycleTransaction,
   input: MarkReadyInput,
   now: Date,
-): Effect.Effect<ObjectTransitionResult, LifecycleError> =>
+): Effect.Effect<ObjectTransitionResult, LifecycleError, Transaction> =>
   Effect.gen(function* () {
     yield* ensureOperation(trx, input.operationId, input.fence, now);
     const row = yield* loadObjectForFence(trx, input);
@@ -848,7 +867,7 @@ const adoptInTransaction = (
   trx: LifecycleTransaction,
   input: AdoptObjectInput,
   now: Date,
-): Effect.Effect<ObjectTransitionResult, LifecycleError> =>
+): Effect.Effect<ObjectTransitionResult, LifecycleError, Transaction> =>
   Effect.gen(function* () {
     yield* ensureOperation(trx, input.operationId, input.fence, now);
     const row = yield* loadObjectForFence(trx, input);
@@ -885,241 +904,248 @@ const finishInTransaction = (
   trx: LifecycleTransaction,
   input: FinishOperationInput,
   now: Date,
-): Effect.Effect<FinishOperationResult, LifecycleError> =>
-  Effect.gen(function* () {
-    const option = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_operations")
-        .selectAll()
-        .where("id", "=", input.operationId)
-        .forUpdate(),
-    );
-    if (Option.isNone(option)) {
-      return yield* new OperationFenceError({
-        message: "Lifecycle operation was not found",
-        operationId: input.operationId,
-      });
-    }
-    const current = toOperationSnapshot(option.value);
-    if (isTerminalStatus(current.status)) {
+): Effect.Effect<FinishOperationResult, LifecycleError, Transaction> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      const option = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("media_operations")
+          .selectAll()
+          .where("id", "=", input.operationId)
+          .forUpdate(),
+      );
+      if (Option.isNone(option)) {
+        return yield* new OperationFenceError({
+          message: "Lifecycle operation was not found",
+          operationId: input.operationId,
+        });
+      }
+      const current = toOperationSnapshot(option.value);
+      if (isTerminalStatus(current.status)) {
+        return {
+          operation: current,
+          outcome: "replayed",
+          result: current.result,
+        } as const;
+      }
+      if (current.fence !== input.fence) {
+        return yield* new OperationFenceError({
+          message: "Lifecycle operation fence is no longer current",
+          operationId: input.operationId,
+        });
+      }
+
+      const objects = yield* trx.execute(
+        trx
+          .selectFrom("media_objects")
+          .select(["key", "state"])
+          .where("operationId", "=", input.operationId),
+      );
+      // A restore reuses an already-ready managed object owned by its original
+      // operation, so it has no new media_objects row to reserve. All operations
+      // that create or replace bytes still require their reserved objects to be
+      // ready before completion.
+      if (
+        (objects.length === 0 &&
+          current.kind !== "video-restore" &&
+          current.kind !== "post-update" &&
+          current.kind !== "edit-propose" &&
+          current.kind !== "edit-apply") ||
+        objects.some((object) => object.state !== "ready")
+      ) {
+        return yield* new OperationNotReadyError({
+          message:
+            "Every reserved media object must be ready before completion",
+          operationId: input.operationId,
+        });
+      }
+
+      const completed = yield* trx.executeTakeFirstOrError(
+        trx
+          .updateTable("media_operations")
+          .set({
+            completedAt: now,
+            failureCode: null,
+            result: input.result,
+            status: "completed",
+            updatedAt: now,
+          })
+          .where("id", "=", input.operationId)
+          .where("fence", "=", input.fence)
+          .where("status", "in", ["in-progress", "unknown"])
+          .returningAll(),
+      );
+      const operation = toOperationSnapshot(completed);
       return {
-        operation: current,
-        outcome: "replayed",
-        result: current.result,
+        operation,
+        outcome: "completed",
+        result: operation.result,
       } as const;
-    }
-    if (current.fence !== input.fence) {
-      return yield* new OperationFenceError({
-        message: "Lifecycle operation fence is no longer current",
-        operationId: input.operationId,
-      });
-    }
-
-    const objects = yield* trx.execute(
-      trx
-        .selectFrom("media_objects")
-        .select(["key", "state"])
-        .where("operationId", "=", input.operationId),
-    );
-    // A restore reuses an already-ready managed object owned by its original
-    // operation, so it has no new media_objects row to reserve. All operations
-    // that create or replace bytes still require their reserved objects to be
-    // ready before completion.
-    if (
-      (objects.length === 0 &&
-        current.kind !== "video-restore" &&
-        current.kind !== "post-update" &&
-        current.kind !== "edit-propose" &&
-        current.kind !== "edit-apply") ||
-      objects.some((object) => object.state !== "ready")
-    ) {
-      return yield* new OperationNotReadyError({
-        message: "Every reserved media object must be ready before completion",
-        operationId: input.operationId,
-      });
-    }
-
-    const completed = yield* trx.executeTakeFirstOrError(
-      trx
-        .updateTable("media_operations")
-        .set({
-          completedAt: now,
-          failureCode: null,
-          result: input.result,
-          status: "completed",
-          updatedAt: now,
-        })
-        .where("id", "=", input.operationId)
-        .where("fence", "=", input.fence)
-        .where("status", "in", ["in-progress", "unknown"])
-        .returningAll(),
-    );
-    const operation = toOperationSnapshot(completed);
-    return {
-      operation,
-      outcome: "completed",
-      result: operation.result,
-    } as const;
-  });
+    }),
+  );
 
 const beginDeleteInTransaction = (
   trx: LifecycleTransaction,
   input: BeginDeleteInput,
   now: Date,
-): Effect.Effect<BeginDeleteResult, LifecycleError> =>
-  Effect.gen(function* () {
-    const option = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_objects")
-        .selectAll()
-        .where("key", "=", input.key)
-        .forUpdate(),
-    );
-    if (Option.isNone(option)) {
-      return yield* new ObjectNotFoundError({
-        key: input.key,
-        message: "Managed media object was not found",
-      });
-    }
-    const row = option.value;
-    if (row.state === "deleted") {
-      return yield* new ObjectNotAdoptableError({
-        key: input.key,
-        message: "Deleted media object is a permanent tombstone",
-      });
-    }
-    if (row.state === "deleting") {
-      if (row.operationId !== input.operationId) {
+): Effect.Effect<BeginDeleteResult, LifecycleError, Transaction> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      const option = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("media_objects")
+          .selectAll()
+          .where("key", "=", input.key)
+          .forUpdate(),
+      );
+      if (Option.isNone(option)) {
+        return yield* new ObjectNotFoundError({
+          key: input.key,
+          message: "Managed media object was not found",
+        });
+      }
+      const row = option.value;
+      if (row.state === "deleted") {
+        return yield* new ObjectNotAdoptableError({
+          key: input.key,
+          message: "Deleted media object is a permanent tombstone",
+        });
+      }
+      if (row.state === "deleting") {
+        if (row.operationId !== input.operationId) {
+          return yield* new OperationFenceError({
+            message: "Managed media object fence is no longer current",
+            operationId: input.operationId,
+          });
+        }
+        return {
+          fence: row.fence,
+          key: row.key,
+          outcome: "already-deleting",
+        } as const;
+      }
+      if (row.operationId !== input.operationId || row.fence !== input.fence) {
         return yield* new OperationFenceError({
           message: "Managed media object fence is no longer current",
           operationId: input.operationId,
         });
       }
-      return {
-        fence: row.fence,
-        key: row.key,
-        outcome: "already-deleting",
-      } as const;
-    }
-    if (row.operationId !== input.operationId || row.fence !== input.fence) {
-      return yield* new OperationFenceError({
-        message: "Managed media object fence is no longer current",
-        operationId: input.operationId,
-      });
-    }
-    if (row.state !== "ready") {
-      return yield* new LifecycleStateError({
-        message: "Only ready media objects can be deleted",
-        resourceId: input.key,
-      });
-    }
+      if (row.state !== "ready") {
+        return yield* new LifecycleStateError({
+          message: "Only ready media objects can be deleted",
+          resourceId: input.key,
+        });
+      }
 
-    const postRef = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("posts")
-        .select("id")
-        .where((eb) =>
-          eb.or([
-            eb("videoKey", "=", input.key),
-            eb("thumbnailKey", "=", input.key),
-          ]),
-        )
-        .limit(1),
-    );
-    const imageRef = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("post_images")
-        .select("postId")
-        .where("storageKey", "=", input.key)
-        .limit(1),
-    );
-    const revisionRef = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("video_revisions")
-        .select("id")
-        .where("videoKey", "=", input.key)
-        .limit(1),
-    );
-    if (
-      Option.isSome(postRef) ||
-      Option.isSome(imageRef) ||
-      Option.isSome(revisionRef)
-    ) {
-      return {
-        fence: row.fence,
-        key: row.key,
-        outcome: "protected",
-      } as const;
-    }
+      const postRef = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("posts")
+          .select("id")
+          .where((eb) =>
+            eb.or([
+              eb("videoKey", "=", input.key),
+              eb("thumbnailKey", "=", input.key),
+            ]),
+          )
+          .limit(1),
+      );
+      const imageRef = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("post_images")
+          .select("postId")
+          .where("storageKey", "=", input.key)
+          .limit(1),
+      );
+      const revisionRef = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("video_revisions")
+          .select("id")
+          .where("videoKey", "=", input.key)
+          .limit(1),
+      );
+      if (
+        Option.isSome(postRef) ||
+        Option.isSome(imageRef) ||
+        Option.isSome(revisionRef)
+      ) {
+        return {
+          fence: row.fence,
+          key: row.key,
+          outcome: "protected",
+        } as const;
+      }
 
-    const updated = yield* trx.executeTakeFirstOrError(
-      trx
-        .updateTable("media_objects")
-        .set({
-          deletingCommittedAt: now,
-          fence: sql<number>`"fence" + 1`,
-          state: "deleting",
-          updatedAt: now,
-        })
-        .where("key", "=", input.key)
-        .where("operationId", "=", input.operationId)
-        .where("fence", "=", input.fence)
-        .where("state", "=", "ready")
-        .returning(["fence", "key"]),
-    );
-    return {
-      fence: updated.fence,
-      key: updated.key,
-      outcome: "deleting",
-    } as const;
-  });
+      const updated = yield* trx.executeTakeFirstOrError(
+        trx
+          .updateTable("media_objects")
+          .set({
+            deletingCommittedAt: now,
+            fence: sql<number>`"fence" + 1`,
+            state: "deleting",
+            updatedAt: now,
+          })
+          .where("key", "=", input.key)
+          .where("operationId", "=", input.operationId)
+          .where("fence", "=", input.fence)
+          .where("state", "=", "ready")
+          .returning(["fence", "key"]),
+      );
+      return {
+        fence: updated.fence,
+        key: updated.key,
+        outcome: "deleting",
+      } as const;
+    }),
+  );
 
 const completeDeleteInTransaction = (
   trx: LifecycleTransaction,
   input: ObjectFenceInput,
   now: Date,
-): Effect.Effect<CompleteDeleteResult, LifecycleError> =>
-  Effect.gen(function* () {
-    const option = yield* trx.executeTakeFirstOption(
-      trx
-        .selectFrom("media_objects")
-        .selectAll()
-        .where("key", "=", input.key)
-        .forUpdate(),
-    );
-    if (Option.isNone(option)) {
-      return yield* new ObjectNotFoundError({
-        key: input.key,
-        message: "Managed media object was not found",
-      });
-    }
-    const row = option.value;
-    if (row.state === "deleted" && row.operationId === input.operationId) {
-      return { key: input.key, outcome: "already-deleted" } as const;
-    }
-    if (row.operationId !== input.operationId || row.fence !== input.fence) {
-      return yield* new OperationFenceError({
-        message: "Managed media object fence is no longer current",
-        operationId: input.operationId,
-      });
-    }
-    if (row.state !== "deleting") {
-      return yield* new LifecycleStateError({
-        message: "Only a committed deleting object can become deleted",
-        resourceId: input.key,
-      });
-    }
-    yield* trx.execute(
-      trx
-        .updateTable("media_objects")
-        .set({ state: "deleted", updatedAt: now })
-        .where("key", "=", input.key)
-        .where("operationId", "=", input.operationId)
-        .where("fence", "=", input.fence)
-        .where("state", "=", "deleting"),
-    );
-    return { key: input.key, outcome: "deleted" } as const;
-  });
+): Effect.Effect<CompleteDeleteResult, LifecycleError, Transaction> =>
+  requireTransaction(
+    Effect.gen(function* () {
+      const option = yield* trx.executeTakeFirstOption(
+        trx
+          .selectFrom("media_objects")
+          .selectAll()
+          .where("key", "=", input.key)
+          .forUpdate(),
+      );
+      if (Option.isNone(option)) {
+        return yield* new ObjectNotFoundError({
+          key: input.key,
+          message: "Managed media object was not found",
+        });
+      }
+      const row = option.value;
+      if (row.state === "deleted" && row.operationId === input.operationId) {
+        return { key: input.key, outcome: "already-deleted" } as const;
+      }
+      if (row.operationId !== input.operationId || row.fence !== input.fence) {
+        return yield* new OperationFenceError({
+          message: "Managed media object fence is no longer current",
+          operationId: input.operationId,
+        });
+      }
+      if (row.state !== "deleting") {
+        return yield* new LifecycleStateError({
+          message: "Only a committed deleting object can become deleted",
+          resourceId: input.key,
+        });
+      }
+      yield* trx.execute(
+        trx
+          .updateTable("media_objects")
+          .set({ state: "deleted", updatedAt: now })
+          .where("key", "=", input.key)
+          .where("operationId", "=", input.operationId)
+          .where("fence", "=", input.fence)
+          .where("state", "=", "deleting"),
+      );
+      return { key: input.key, outcome: "deleted" } as const;
+    }),
+  );
 
 const quarantineInTransaction = (
   trx: LifecycleTransaction,
@@ -1142,7 +1168,7 @@ type SwapPostVideoInput = {
   readonly expectedVersion: number;
   readonly finish: (
     trx: LifecycleTransaction,
-  ) => Effect.Effect<void, LifecycleError>;
+  ) => Effect.Effect<void, LifecycleError, Transaction>;
   readonly nextVideoKey: string;
   readonly postId: number;
   readonly previousVideo: {
@@ -1155,7 +1181,7 @@ type SwapPostVideoInput = {
 const swapPostVideoInTransaction = (
   trx: LifecycleTransaction,
   input: SwapPostVideoInput,
-): Effect.Effect<void, LifecycleError> =>
+): Effect.Effect<void, LifecycleError, Transaction> =>
   Effect.gen(function* () {
     if (input.previousVideo !== null) {
       yield* trx.executeTakeFirstOrError(
@@ -1183,7 +1209,11 @@ export class LifecycleService extends Context.Service<
   {
     readonly commitPostMedia: <A, E, R>(
       input: CommitPostMediaInput<A, E, R>,
-    ) => Effect.Effect<A, E | LifecycleError | ValidationError, R>;
+    ) => Effect.Effect<
+      A,
+      E | LifecycleError | ValidationError,
+      Exclude<R, Transaction>
+    >;
     readonly deleteManagedKeys: (
       keys: ReadonlyArray<string>,
     ) => Effect.Effect<DeleteManagedKeysResult, LifecycleError>;

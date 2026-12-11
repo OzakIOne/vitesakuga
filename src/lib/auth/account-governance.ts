@@ -1,14 +1,19 @@
 import { DateTime, Effect, Option } from "effect";
 import { map, some } from "effect/Array";
 
-import type { EffectTransaction, SqlError } from "../db/effect-kysely";
+import {
+  requireTransaction,
+  type EffectKysely,
+  type SqlError,
+  type Transaction,
+} from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { DELETED_USER_NAME } from "../db/schema";
 import { LastAdminError, UserNotFoundError } from "../errors";
 import type { Role } from "./roles";
 
 const lockActiveAdminIds = Effect.fn("lockActiveAdminIds")(function* (
-  executor: EffectTransaction<DB>,
+  executor: EffectKysely<DB>,
 ) {
   const rows = yield* executor.execute(
     executor
@@ -20,7 +25,7 @@ const lockActiveAdminIds = Effect.fn("lockActiveAdminIds")(function* (
       .forUpdate(),
   );
   return map(rows, (row) => row.id);
-});
+}, requireTransaction);
 
 const ensureAdminRemains = Effect.fn("ensureAdminRemains")(function* (input: {
   readonly activeAdminIds: ReadonlyArray<string>;
@@ -39,7 +44,7 @@ const ensureAdminRemains = Effect.fn("ensureAdminRemains")(function* (input: {
 });
 
 const lockTargetUser = Effect.fn("lockTargetUser")(function* (
-  trx: EffectTransaction<DB>,
+  trx: EffectKysely<DB>,
   userId: string,
 ) {
   const target = yield* trx.executeTakeFirstOption(
@@ -56,12 +61,12 @@ const lockTargetUser = Effect.fn("lockTargetUser")(function* (
     });
   }
   return target.value;
-});
+}, requireTransaction);
 
 export const changeUserRoleInTransaction = Effect.fn(
   "accountGovernance.changeUserRoleInTransaction",
 )(function* (
-  trx: EffectTransaction<DB>,
+  trx: EffectKysely<DB>,
   input: {
     readonly actorUserId: string;
     readonly expectedCurrentRole?: Role;
@@ -116,7 +121,7 @@ export const changeUserRoleInTransaction = Effect.fn(
 });
 
 export const suspendUserInTransaction = <E, R>(
-  trx: EffectTransaction<DB>,
+  trx: EffectKysely<DB>,
   input: {
     readonly actorUserId: string;
     readonly authorizeTarget: (targetRole: Role) => Effect.Effect<void, E, R>;
@@ -127,7 +132,7 @@ export const suspendUserInTransaction = <E, R>(
 ): Effect.Effect<
   boolean,
   E | LastAdminError | SqlError | UserNotFoundError,
-  R
+  R | Transaction
 > =>
   Effect.gen(function* () {
     const activeAdminIds = yield* lockActiveAdminIds(trx);
@@ -165,13 +170,13 @@ export const suspendUserInTransaction = <E, R>(
   });
 
 export const unsuspendUserInTransaction = <E, R>(
-  trx: EffectTransaction<DB>,
+  trx: EffectKysely<DB>,
   input: {
     readonly actorUserId: string;
     readonly authorizeTarget: (targetRole: Role) => Effect.Effect<void, E, R>;
     readonly targetUserId: string;
   },
-): Effect.Effect<boolean, E | SqlError | UserNotFoundError, R> =>
+): Effect.Effect<boolean, E | SqlError | UserNotFoundError, R | Transaction> =>
   Effect.gen(function* () {
     const target = yield* lockTargetUser(trx, input.targetUserId);
     yield* input.authorizeTarget(target.role);
@@ -200,7 +205,7 @@ export const unsuspendUserInTransaction = <E, R>(
 export const anonymizeUserInTransaction = Effect.fn(
   "accountGovernance.anonymizeUserInTransaction",
 )(function* (
-  trx: EffectTransaction<DB>,
+  trx: EffectKysely<DB>,
   input: {
     readonly anonymizedAt: Date;
     readonly placeholderEmail: string;

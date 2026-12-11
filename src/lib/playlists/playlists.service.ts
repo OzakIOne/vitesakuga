@@ -8,7 +8,7 @@ import { KyselyDB } from "../db/context";
 import {
   SqlError,
   SqlNoFirstResult,
-  type EffectTransaction,
+  type EffectKysely,
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
@@ -311,7 +311,7 @@ export class PlaylistsService extends Context.Service<
 
     /** Next sequential position for appending to a playlist. */
     const nextPosition = Effect.fn("PlaylistsService.nextPosition")(function* (
-      trx: EffectTransaction<DB>,
+      trx: EffectKysely<DB>,
       playlistId: PlaylistId,
     ) {
       const maxResults = yield* trx.execute(
@@ -332,7 +332,7 @@ export class PlaylistsService extends Context.Service<
      */
     const resequencePositions = Effect.fn(
       "PlaylistsService.resequencePositions",
-    )(function* (trx: EffectTransaction<DB>, playlistId: PlaylistId) {
+    )(function* (trx: EffectKysely<DB>, playlistId: PlaylistId) {
       const remaining = yield* trx.execute(
         trx
           .selectFrom("playlist_posts")
@@ -424,7 +424,7 @@ export class PlaylistsService extends Context.Service<
 
     const withLockedPlaylist = <A, E, R>(
       playlistId: number,
-      run: (trx: EffectTransaction<DB>) => Effect.Effect<A, E, R>,
+      run: (trx: EffectKysely<DB>) => Effect.Effect<A, E, R>,
     ) =>
       db.transaction((trx) =>
         Effect.gen(function* () {

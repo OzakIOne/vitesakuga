@@ -33,7 +33,7 @@ import {
 } from "../storage/storage.adapter";
 import { StorageError, StorageModule } from "../storage/storage.module";
 import { KyselyDB } from "./context";
-import { makeFromKysely } from "./effect-kysely";
+import { fromKysely } from "./effect-kysely";
 import type { DB } from "./kysely";
 import { PGliteDialect } from "./pglite-driver";
 
@@ -201,7 +201,7 @@ const makeTestLayer = (
     ),
   );
   return Layer.mergeAll(
-    Layer.succeed(KyselyDB)(makeFromKysely(db)),
+    Layer.succeed(KyselyDB)(fromKysely(db)),
     sessionLayer,
     storageLayer,
     LOG_LAYER,

@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from "effect";
 import { sql } from "kysely";
 
 import { clientSafeAnnotations } from "../client-safe-error";
-import type { EffectTransaction, SqlError } from "../db/effect-kysely";
+import type { EffectKysely, SqlError } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 
 export type UpdatePostWithVersionInput = {
@@ -51,7 +51,7 @@ export type PostPatchError =
   | SqlError;
 
 export const applyPostPatchInTransaction = (
-  trx: EffectTransaction<DB>,
+  trx: EffectKysely<DB>,
   input: UpdatePostWithVersionInput,
 ): Effect.Effect<PostVersionResult, PostPatchError> =>
   Effect.gen(function* () {

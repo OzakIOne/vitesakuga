@@ -13,7 +13,7 @@ import { KyselyDB } from "../db/context";
 import {
   SqlError,
   SqlNoFirstResult,
-  type EffectTransaction,
+  type EffectKysely,
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { parse, parseStrict } from "../effect/schema.utils";
@@ -592,7 +592,7 @@ export class PostsService extends Context.Service<
 
 const resolveAndLinkTags = Effect.fn("resolveAndLinkTags")(function* (
   db: Pick<
-    EffectTransaction<DB>,
+    EffectKysely<DB>,
     "execute" | "executeTakeFirstOrError" | "insertInto" | "selectFrom"
   >,
   postId: PostId,

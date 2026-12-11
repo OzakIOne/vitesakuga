@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { startWorkstream3Harness } from "../../../scripts/workstream3-harness";
 import { KyselyDB } from "../db/context";
-import { makeFromKysely } from "../db/effect-kysely";
+import { fromKysely } from "../db/effect-kysely";
 import { imageObjectKey } from "../storage/keys";
 import { makeRustFSStorageLayerAt } from "../storage/storage.adapter";
 import { StorageModule } from "../storage/storage.module";
@@ -28,7 +28,7 @@ beforeAll(async () => {
     secretAccessKey: "rustfsadmin",
   });
   const baseLayer = Layer.mergeAll(
-    Layer.succeed(KyselyDB)(makeFromKysely(harness.db)),
+    Layer.succeed(KyselyDB)(fromKysely(harness.db)),
     storage,
   );
   const layer = LifecycleServiceLive.pipe(Layer.provideMerge(baseLayer));

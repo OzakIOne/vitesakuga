@@ -4,7 +4,15 @@ import { TestClock } from "effect/testing";
 import { Kysely, sql } from "kysely";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { makeFromKysely, SqlError } from "./effect-kysely";
+import {
+  fromKysely,
+  makeSqlError,
+  requireTransaction,
+  SqlError,
+  Transaction,
+  transactional,
+  type EffectKysely,
+} from "./effect-kysely";
 import type { DB } from "./kysely";
 import { PGliteDialect, type PGliteDriverHooks } from "./pglite-driver";
 
@@ -33,12 +41,12 @@ class RollbackSignal extends Schema.TaggedError<RollbackSignal>()(
 const flipFailure = async <E>(effect: Effect.Effect<unknown, E>) =>
   Effect.runPromise(Effect.flip(effect));
 
-describe("makeFromKysely", () => {
+describe("fromKysely", () => {
   it("is idempotent when applied multiple times to the same instance", async () => {
     const kysely = await createKysely();
 
-    const first = makeFromKysely(kysely);
-    const second = makeFromKysely(kysely);
+    const first = fromKysely(kysely);
+    const second = fromKysely(kysely);
 
     expect(second).toBe(first);
 
@@ -60,7 +68,7 @@ describe("makeFromKysely", () => {
   describe("execute failure paths", () => {
     it("classifies a SQL failure and preserves its cause and query text", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       const query = kysely.selectFrom("tags").selectAll();
       const compiledSql = query.compile().sql;
 
@@ -79,16 +87,16 @@ describe("makeFromKysely", () => {
 
     it("maps a raw SQL failure to SqlError with the raw query in the message", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       const query = sql`select * from nonexistent_table_xyz`;
       const compiledSql = query.compile(kysely).sql;
 
-      const error = await flipFailure(db.executeRaw(query));
+      const error = await flipFailure(db.execute(query));
 
       expect(error._tag).toBe("SqlError");
       expect(error.cause).toBeInstanceOf(Error);
       expect(error.message).toContain(compiledSql);
-      expect(error.message).toContain("[executeRaw]");
+      expect(error.message).toContain("[execute]");
     });
   });
 
@@ -103,9 +111,9 @@ describe("makeFromKysely", () => {
           await beginGate.promise;
         },
       });
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table interrupt_before_begin_test (id serial primary key)`,
         ),
       );
@@ -171,9 +179,9 @@ describe("makeFromKysely", () => {
           await releaseGate.promise;
         },
       });
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table interrupt_during_query_test (id serial primary key)`,
         ),
       );
@@ -220,9 +228,9 @@ describe("makeFromKysely", () => {
       const callbackStarted = Promise.withResolvers<void>();
       let insertAttempted = false;
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table interrupt_during_promise_test (id serial primary key)`,
         ),
       );
@@ -269,7 +277,7 @@ describe("makeFromKysely", () => {
 
     it("preserves the caller's Effect context inside the transaction callback", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
 
       const now = await Effect.runPromise(
         Effect.gen(function* () {
@@ -285,7 +293,7 @@ describe("makeFromKysely", () => {
 
     it("preserves an arbitrary caller service inside the transaction callback", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       const RequestId = Context.Service<string>("vitesakuga/test-request-id");
 
       const requestId = await Effect.runPromise(
@@ -299,27 +307,24 @@ describe("makeFromKysely", () => {
 
     it("preserves the Effect callback context with transaction options", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       const RequestId = Context.Service<string>("vitesakuga/test-request-id");
 
       const requestId = await Effect.runPromise(
         db
-          .transaction(
-            {
-              isolationLevel: "serializable",
-              accessMode: "read write",
-            },
-            () => Effect.service(RequestId),
-          )
+          .transactionWith({
+            isolationLevel: "serializable",
+            accessMode: "read write",
+          })(() => Effect.service(RequestId))
           .pipe(Effect.provideService(RequestId, "request-456")),
       );
 
       expect(requestId).toBe("request-456");
     });
 
-    it("preserves the caller's span inside the transaction callback", async () => {
+    it("runs the transaction callback in a kysely.transaction span under the caller's span", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
 
       const [callerSpan, callbackSpan] = await Effect.runPromise(
         Effect.withSpan(
@@ -332,12 +337,15 @@ describe("makeFromKysely", () => {
         ),
       );
 
-      expect(callbackSpan.spanId).toBe(callerSpan.spanId);
+      expect(callbackSpan.name).toBe("kysely.transaction");
+      expect(Option.getOrUndefined(callbackSpan.parent)?.spanId).toBe(
+        callerSpan.spanId,
+      );
     });
 
     it("preserves defects from the transaction callback as defects", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       const defect = new Error("callback defect");
 
       const exit = await Effect.runPromiseExit(
@@ -356,7 +364,7 @@ describe("makeFromKysely", () => {
 
     it("preserves synchronous callback throws as defects", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       const defect = new Error("synchronous callback defect");
 
       const exit = await Effect.runPromiseExit(
@@ -377,9 +385,9 @@ describe("makeFromKysely", () => {
 
     it("propagates the original typed error and discards writes made inside the transaction", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table rollback_test (id serial primary key, name text)`,
         ),
       );
@@ -411,9 +419,9 @@ describe("makeFromKysely", () => {
       const kysely = await createKysely({
         commitTransaction: () => Promise.reject(commitFailure),
       });
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table commit_failure_test (id serial primary key, name text)`,
         ),
       );
@@ -455,9 +463,9 @@ describe("makeFromKysely", () => {
             : Promise.reject(releaseFailure);
         },
       });
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table release_failure_test (id serial primary key, name text)`,
         ),
       );
@@ -483,9 +491,9 @@ describe("makeFromKysely", () => {
       const kysely = await createKysely({
         rollbackTransaction: () => Promise.reject(rollbackFailure),
       });
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table rollback_failure_test (id serial primary key, name text)`,
         ),
       );
@@ -511,9 +519,9 @@ describe("makeFromKysely", () => {
 
     it("commits writes when the transaction effect succeeds", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table commit_test (id serial primary key, name text)`,
         ),
       );
@@ -536,9 +544,9 @@ describe("makeFromKysely", () => {
     // The table is created ad hoc via raw SQL and is not part of the DB
     // interface; the never-typed alias keeps Kysely's builder happy.
     const firstRowTest = "first_row_test" as never;
-    const setupTable = async (db: ReturnType<typeof makeFromKysely<DB>>) => {
+    const setupTable = async (db: ReturnType<typeof fromKysely<DB>>) => {
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table first_row_test (id serial primary key, name text)`,
         ),
       );
@@ -546,7 +554,7 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOption returns Option.none on empty results", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
 
       const result = await Effect.runPromise(
@@ -558,10 +566,10 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOption returns Option.some with the first row on hits", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`insert into first_row_test (name) values (${"a"}), (${"b"})`,
         ),
       );
@@ -576,7 +584,7 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOrUndefined returns undefined on empty results and the row on hits", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
       const query = kysely.selectFrom(firstRowTest).selectAll();
 
@@ -585,7 +593,7 @@ describe("makeFromKysely", () => {
       ).toBeUndefined();
 
       await Effect.runPromise(
-        db.executeRaw(sql`insert into first_row_test (name) values (${"hit"})`),
+        db.execute(sql`insert into first_row_test (name) values (${"hit"})`),
       );
       expect(
         await Effect.runPromise(db.executeTakeFirstOrUndefined(query)),
@@ -596,7 +604,7 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOrError fails with SqlNoFirstResult on empty results", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
 
       const error = await flipFailure(
@@ -608,12 +616,10 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOrError returns the first row on hits", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
       await Effect.runPromise(
-        db.executeRaw(
-          sql`insert into first_row_test (name) values (${"first"})`,
-        ),
+        db.execute(sql`insert into first_row_test (name) values (${"first"})`),
       );
 
       const row = await Effect.runPromise(
@@ -625,10 +631,10 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOrDie returns the first row on hits", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
       await Effect.runPromise(
-        db.executeRaw(sql`insert into first_row_test (name) values (${"hit"})`),
+        db.execute(sql`insert into first_row_test (name) values (${"hit"})`),
       );
 
       const row = await Effect.runPromise(
@@ -640,7 +646,7 @@ describe("makeFromKysely", () => {
 
     it("executeTakeFirstOrDie dies when the query returns no rows", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await setupTable(db);
 
       const exit = await Effect.runPromiseExit(
@@ -657,20 +663,20 @@ describe("makeFromKysely", () => {
   describe("transaction extensions", () => {
     it("classifies PostgreSQL constraint failures by SQLSTATE", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`create table unique_error_test (id serial primary key, value text unique)`,
         ),
       );
       await Effect.runPromise(
-        db.executeRaw(
+        db.execute(
           sql`insert into unique_error_test (value) values (${"duplicate"})`,
         ),
       );
 
       const error = await flipFailure(
-        db.executeRaw(
+        db.execute(
           sql`insert into unique_error_test (value) values (${"duplicate"})`,
         ),
       );
@@ -684,11 +690,9 @@ describe("makeFromKysely", () => {
 
     it("rolls back a failed savepoint and runs after-commit effects once", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
       await Effect.runPromise(
-        db.executeRaw(
-          sql`create table savepoint_test (id integer primary key)`,
-        ),
+        db.execute(sql`create table savepoint_test (id integer primary key)`),
       );
       const afterCommit: string[] = [];
 
@@ -697,7 +701,7 @@ describe("makeFromKysely", () => {
           Effect.gen(function* () {
             yield* trx.execute(sql`insert into savepoint_test values (1)`);
             yield* trx
-              .savepoint("discard-second-row", (nested) =>
+              .savepoint("discard-second-row")((nested) =>
                 Effect.gen(function* () {
                   yield* nested.execute(
                     sql`insert into savepoint_test values (2)`,
@@ -759,10 +763,10 @@ describe("makeFromKysely", () => {
           if (beginAttempts === 1) throw beginFailure;
         },
       });
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
 
       const rows = await Effect.runPromise(
-        db.transaction({ retry: { maxRetries: 1 } }, (trx) =>
+        db.transactionWith({ retry: { maxRetries: 1 } })((trx) =>
           trx.execute(sql<{ value: number }>`select 1 as value`),
         ),
       );
@@ -775,7 +779,7 @@ describe("makeFromKysely", () => {
   describe("RawBuilder input through execute", () => {
     it("executes a kysely sql template and returns its rows", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
 
       const rows = await Effect.runPromise(
         db.execute(sql<{ one: number }>`select 1 as one`),
@@ -786,7 +790,7 @@ describe("makeFromKysely", () => {
 
     it("executes a kysely sql template through a transaction", async () => {
       const kysely = await createKysely();
-      const db = makeFromKysely(kysely);
+      const db = fromKysely(kysely);
 
       const rows = await Effect.runPromise(
         db.transaction((trx) =>
@@ -795,6 +799,214 @@ describe("makeFromKysely", () => {
       );
 
       expect(rows).toEqual([{ one: 1 }]);
+    });
+  });
+
+  describe("ambient transactions", () => {
+    class TestDatabase extends Context.Service<
+      TestDatabase,
+      EffectKysely<DB>
+    >()("vitesakuga/test/TestDatabase") {}
+
+    type RequiresTransaction<T> =
+      T extends Effect.Effect<infer _A, infer _E, infer R>
+        ? [Extract<R, Transaction>] extends [never]
+          ? false
+          : true
+        : never;
+
+    const insertKey = (key: string) =>
+      TestDatabase.use((db) =>
+        db.execute(sql`insert into ambient_test (key) values (${key})`),
+      );
+
+    const storedKeys = TestDatabase.use((db) =>
+      db.execute(
+        sql<{ key: string }>`select key from ambient_test order by key`,
+      ),
+    ).pipe(Effect.map((rows) => rows.map((row) => row.key)));
+
+    const runWithDatabase = async <A, E>(
+      effect: Effect.Effect<A, E, TestDatabase>,
+    ) => {
+      const db = fromKysely(await createKysely());
+      await Effect.runPromise(
+        db.execute(sql`create table ambient_test (key text primary key)`),
+      );
+      return Effect.runPromise(
+        effect.pipe(Effect.provideService(TestDatabase, db)),
+      );
+    };
+
+    it("routes every query run through the database into the open transaction", async () => {
+      const result = await runWithDatabase(
+        Effect.gen(function* () {
+          const db = yield* TestDatabase;
+          const insideFlag = yield* Effect.gen(function* () {
+            yield* insertKey("committed");
+            return yield* db.inTransaction;
+          }).pipe(db.transaction);
+          const failure = yield* Effect.gen(function* () {
+            yield* insertKey("rolled-back");
+            return yield* new RollbackSignal();
+          }).pipe(db.transaction, Effect.flip);
+          return {
+            insideFlag,
+            failure,
+            outsideFlag: yield* db.inTransaction,
+            keys: yield* storedKeys,
+          };
+        }),
+      );
+
+      expect(result.insideFlag).toBe(true);
+      expect(result.outsideFlag).toBe(false);
+      expect(result.failure).toBeInstanceOf(RollbackSignal);
+      expect(result.keys).toEqual(["committed"]);
+    });
+
+    it("makes a whole Effect.fn one transaction with transactional", async () => {
+      const place = Effect.fn("test.place")(function* (key: string) {
+        yield* insertKey(key);
+        yield* insertKey(`${key}-line`);
+        if (key === "refused") return yield* new RollbackSignal();
+      }, transactional(TestDatabase));
+
+      const keys = await runWithDatabase(
+        Effect.gen(function* () {
+          yield* place("accepted");
+          yield* place("refused").pipe(Effect.ignore);
+          return yield* storedKeys;
+        }),
+      );
+
+      expect(keys).toEqual(["accepted", "accepted-line"]);
+    });
+
+    it("requires a transaction for requireTransaction work until one is opened", async () => {
+      const lockKey = TestDatabase.use((db) =>
+        db.execute(
+          sql`select key from ambient_test where key = ${"slot"} for update`,
+        ),
+      ).pipe(requireTransaction);
+      const book = Effect.gen(function* () {
+        yield* lockKey;
+        yield* insertKey("booked");
+      });
+      const booked = TestDatabase.use((db) => book.pipe(db.transaction));
+      const placed = Effect.fn("test.book")(function* () {
+        yield* book;
+      }, transactional(TestDatabase))();
+
+      const lockNeeds: RequiresTransaction<typeof lockKey> = true;
+      const bookNeeds: RequiresTransaction<typeof book> = true;
+      const bookedNeeds: RequiresTransaction<typeof booked> = false;
+      const placedNeeds: RequiresTransaction<typeof placed> = false;
+      expect([lockNeeds, bookNeeds, bookedNeeds, placedNeeds]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+
+      const keys = await runWithDatabase(
+        booked.pipe(Effect.andThen(storedKeys)),
+      );
+      expect(keys).toEqual(["booked"]);
+    });
+
+    it("refuses a savepoint outside a transaction at compile time and at runtime", async () => {
+      const exit = await runWithDatabase(
+        Effect.gen(function* () {
+          const db = yield* TestDatabase;
+          const outside = Effect.void.pipe(db.savepoint("nowhere"));
+          const outsideNeeds: RequiresTransaction<typeof outside> = true;
+          expect(outsideNeeds).toBe(true);
+          return yield* outside.pipe(
+            Effect.provideService(Transaction, { options: {} }),
+            Effect.exit,
+          );
+        }),
+      );
+
+      expect(Exit.isFailure(exit)).toBe(true);
+    });
+
+    it("keeps the transaction usable after a query fails inside a savepoint", async () => {
+      const result = await runWithDatabase(
+        Effect.gen(function* () {
+          const db = yield* TestDatabase;
+          const duplicate = yield* Effect.gen(function* () {
+            yield* insertKey("duplicate");
+            const error = yield* insertKey("duplicate").pipe(
+              db.savepoint("duplicate-write"),
+              Effect.flip,
+            );
+            yield* insertKey("after-error");
+            return error;
+          }).pipe(db.transaction);
+          return { duplicate, keys: yield* storedKeys };
+        }),
+      );
+
+      expect(result.duplicate.reason._tag).toBe("UniqueViolation");
+      expect(result.keys).toEqual(["after-error", "duplicate"]);
+    });
+
+    it("discards after-commit hooks registered by a rolled-back savepoint", async () => {
+      const hooks: string[] = [];
+      await runWithDatabase(
+        Effect.gen(function* () {
+          const db = yield* TestDatabase;
+          const hook = (name: string) =>
+            db.afterCommit(Effect.sync(() => hooks.push(name)));
+          yield* Effect.gen(function* () {
+            yield* hook("outer");
+            yield* hook("discarded").pipe(
+              Effect.andThen(new RollbackSignal()),
+              db.savepoint("discard-hook"),
+              Effect.ignore,
+            );
+            yield* hook("nested").pipe(db.transaction);
+            expect(hooks).toEqual([]);
+          }).pipe(db.transaction);
+          yield* hook("no-transaction");
+        }),
+      );
+
+      expect(hooks).toEqual(["outer", "nested", "no-transaction"]);
+    });
+
+    it("retries the whole transaction only for retryable failures", async () => {
+      let attempts = 0;
+      const serializationFailure = makeSqlError({
+        cause: Object.assign(new Error("serialization conflict"), {
+          code: "40001",
+        }),
+        operation: "test",
+      });
+
+      const result = await runWithDatabase(
+        Effect.gen(function* () {
+          const db = yield* TestDatabase;
+          yield* Effect.gen(function* () {
+            attempts += 1;
+            if (attempts === 1) return yield* serializationFailure;
+            yield* insertKey(`attempt-${attempts}`);
+          }).pipe(db.transactionWith({ retry: { maxRetries: 2 } }));
+          yield* Effect.sync(() => {
+            attempts += 1;
+          }).pipe(
+            Effect.andThen(new RollbackSignal()),
+            db.transactionWith({ retry: { maxRetries: 2 } }),
+            Effect.ignore,
+          );
+          return yield* storedKeys;
+        }),
+      );
+
+      expect(attempts).toBe(3);
+      expect(result).toEqual(["attempt-2"]);
     });
   });
 });

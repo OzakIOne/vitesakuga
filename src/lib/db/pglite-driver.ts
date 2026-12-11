@@ -21,6 +21,7 @@ import {
   makeSqlTransactionError,
   type SqlTransactionOutcome,
 } from "./effect-kysely";
+import { postgresSavepoints } from "./postgres-savepoints";
 
 type TransactionHook = () => void | Promise<void>;
 
@@ -171,6 +172,10 @@ class PGliteDriver implements Driver {
       throw makeTransactionError(cause, "rollback", "unknown");
     }
   }
+
+  readonly savepoint = postgresSavepoints.savepoint;
+  readonly rollbackToSavepoint = postgresSavepoints.rollbackToSavepoint;
+  readonly releaseSavepoint = postgresSavepoints.releaseSavepoint;
 
   async releaseConnection(connection: DatabaseConnection): Promise<void> {
     const release = this.#release;

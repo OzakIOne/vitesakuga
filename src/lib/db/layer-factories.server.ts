@@ -12,7 +12,7 @@ import { TracingLive } from "../effect/tracing";
 import { envInfra } from "../env/infra";
 import { StorageError, StorageModule } from "../storage/storage.module";
 import { KyselyDB } from "./context";
-import { makeFromKysely } from "./effect-kysely";
+import { fromKysely } from "./effect-kysely";
 
 const LOG_LAYER = withMinimumLogLevel("Debug");
 
@@ -135,7 +135,7 @@ export const makeDBLayer = async () => {
     dbLayerPromise = loadKyselyInstance()
       .then((kyselyInstance) =>
         Layer.mergeAll(
-          Layer.succeed(KyselyDB)(makeFromKysely(kyselyInstance)),
+          Layer.succeed(KyselyDB)(fromKysely(kyselyInstance)),
           LAZY_STORAGE_LAYER,
           LOG_LAYER,
           TracingLive,

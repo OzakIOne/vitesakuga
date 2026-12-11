@@ -1,7 +1,7 @@
 import { Clock, Context, Effect, Layer } from "effect";
 
 import { KyselyDB } from "../db/context";
-import { SqlError, type EffectTransaction } from "../db/effect-kysely";
+import { SqlError, type EffectKysely } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { startOfLocalDay } from "./local-day";
 import { POINTS_RULES, type PointAction } from "./points.config";
@@ -24,7 +24,7 @@ export type AwardOutcome =
   | { readonly kind: "daily-cap-reached" };
 
 type PointsQueryExecutor = Pick<
-  EffectTransaction<DB>,
+  EffectKysely<DB>,
   "executeTakeFirstOrUndefined" | "selectFrom"
 >;
 

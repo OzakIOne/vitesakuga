@@ -39,7 +39,7 @@ const kyselyDialect = createKyselyDialect();
 export const kysely = new Kysely<DB>({ dialect: kyselyDialect });
 
 // Better Auth calls `transaction()` on the instance it is given. The shared
-// `kysely` is wrapped by `makeFromKysely` (layer-factories.server.ts), which
+// `kysely` is wrapped by `fromKysely` (layer-factories.server.ts), which
 // replaces that method with the Effect transaction API, so Better Auth gets its
 // own unwrapped instance over the same dialect and pool.
 export const authKysely = new Kysely<DB>({ dialect: kyselyDialect });

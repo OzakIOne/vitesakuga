@@ -13,7 +13,8 @@ import {
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import {
-  type EffectTransaction,
+  requireTransaction,
+  type EffectKysely,
   SqlError,
   SqlNoFirstResult,
 } from "../db/effect-kysely";
@@ -163,7 +164,7 @@ export class PostEditsService extends Context.Service<
     const loadPostOwner = (
       postId: number,
       executor: Pick<
-        EffectTransaction<DB>,
+        EffectKysely<DB>,
         "executeTakeFirstOption" | "selectFrom"
       > = db,
     ) =>
@@ -171,26 +172,28 @@ export class PostEditsService extends Context.Service<
         executor.selectFrom("posts").selectAll().where("id", "=", postId),
       );
 
-    const loadEdit = (editId: number, trx: EffectTransaction<DB>) =>
-      trx.executeTakeFirstOption(
-        trx
-          .selectFrom("post_edits")
-          .select([
-            "basePostVersion",
-            "createdAt",
-            "id",
-            "payload",
-            "postId",
-            "status",
-            "suggestedBy",
-          ])
-          .where("id", "=", editId)
-          .forUpdate(),
-      );
+    const loadEdit = (editId: number, trx: EffectKysely<DB>) =>
+      trx
+        .executeTakeFirstOption(
+          trx
+            .selectFrom("post_edits")
+            .select([
+              "basePostVersion",
+              "createdAt",
+              "id",
+              "payload",
+              "postId",
+              "status",
+              "suggestedBy",
+            ])
+            .where("id", "=", editId)
+            .forUpdate(),
+        )
+        .pipe(requireTransaction);
 
     const approvalsFor = (
       editId: number,
-      executor: Pick<EffectTransaction<DB>, "execute" | "selectFrom"> = db,
+      executor: Pick<EffectKysely<DB>, "execute" | "selectFrom"> = db,
     ) =>
       executor.execute(
         executor
@@ -209,7 +212,7 @@ export class PostEditsService extends Context.Service<
     const resolveDecisionContext = (
       editId: number,
       user: AuthorizedActor,
-      trx: EffectTransaction<DB>,
+      trx: EffectKysely<DB>,
     ) =>
       Effect.gen(function* () {
         const editOption = yield* loadEdit(editId, trx);

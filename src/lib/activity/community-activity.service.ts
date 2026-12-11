@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Match } from "effect";
 
 import { KyselyDB } from "../db/context";
-import type { EffectTransaction, SqlError } from "../db/effect-kysely";
+import type { EffectKysely, SqlError } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import {
   canonicalizeMentionContent,
@@ -92,7 +92,7 @@ export class CommunityActivityService extends Context.Service<
      * mention notifications run after that commit, best-effort.
      */
     readonly recordInTransaction: (
-      trx: EffectTransaction<DB>,
+      trx: EffectKysely<DB>,
       event: CommentActivityEvent,
     ) => Effect.Effect<void, SqlError>;
 
@@ -184,7 +184,7 @@ export class CommunityActivityService extends Context.Service<
     const rewriteMentionRows = Effect.fn(
       "CommunityActivityService.rewriteMentionRows",
     )(function* (
-      trx: EffectTransaction<DB>,
+      trx: EffectKysely<DB>,
       args: {
         readonly commentId: number;
         readonly mentionedUserIds: ReadonlyArray<string>;
@@ -248,7 +248,7 @@ export class CommunityActivityService extends Context.Service<
 
     const recordInTransaction = Effect.fn(
       "CommunityActivityService.recordInTransaction",
-    )(function* (trx: EffectTransaction<DB>, event: CommentActivityEvent) {
+    )(function* (trx: EffectKysely<DB>, event: CommentActivityEvent) {
       const newlyMentioned = yield* rewriteMentionRows(trx, event);
       yield* trx.afterCommit(
         Effect.gen(function* () {
