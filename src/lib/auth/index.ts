@@ -2,7 +2,6 @@ import { getAuthenticatorName, passkey } from "@better-auth/passkey";
 import { betterAuth, getCurrentAdapter, type Logger } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { captcha, emailOTP, twoFactor, username } from "better-auth/plugins";
-import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { Option, Redacted, Schema } from "effect";
 import type { Kysely } from "kysely";
 import { envServer } from "src/lib/env/server";
@@ -325,10 +324,6 @@ export const makeAuth = (input: MakeAuthInput) =>
       // `@better-auth/infra`, which is not installed in this project yet.
       // Re-enable once the dependency and its API key config are provisioned.
       // dash(dashOptions),
-      // Cookie integration must come last so `Set-Cookie` headers from the
-      // plugins above (2FA challenge, passkey sessions) are forwarded to the
-      // TanStack Start cookie store.
-      tanstackStartCookies(),
     ],
 
     // https://www.better-auth.com/docs/concepts/session-management#session-caching

@@ -4,7 +4,7 @@ import {
   twoFactorClient,
   usernameClient,
 } from "better-auth/client/plugins";
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from "better-auth/client";
 import { envClient } from "src/lib/env/client";
 
 const authClient = createAuthClient({

@@ -159,7 +159,7 @@ export const makeAuthLayer = async () => {
   if (authLayerPromise === undefined) {
     authLayerPromise = Promise.all([
       import("../auth/instance"),
-      import("@tanstack/react-start/server"),
+      import("../server/request-context"),
       makeDBLayer(),
     ])
       .then(async ([{ auth }, { getRequestHeaders }, dbLayer]) => {
@@ -182,7 +182,7 @@ export const makeMiddlewareLayer = async () => {
   if (middlewareLayerPromise === undefined) {
     middlewareLayerPromise = Promise.all([
       import("../auth/instance"),
-      import("@tanstack/react-start/server"),
+      import("../server/request-context"),
     ])
       .then(async ([{ auth }, { getRequestHeaders }]) => {
         const sessionLayer = await buildSessionLayer(auth, getRequestHeaders);
