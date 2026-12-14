@@ -38,6 +38,11 @@ const copyFilePlugin = (): Plugin => ({
 const TEMPLATE_VIRTUAL_ID = "virtual:sigil/template";
 const TEMPLATE_RESOLVED_ID = `\0${TEMPLATE_VIRTUAL_ID}`;
 
+const isString = (value: string | Uint8Array): value is string =>
+  typeof value === "string";
+
+let builtTemplateHtml: string | undefined;
+
 const sigilTemplatePlugin = (): Plugin => {
   let root = import.meta.dirname;
   let devServer: ViteDevServer | undefined;
@@ -49,17 +54,29 @@ const sigilTemplatePlugin = (): Plugin => {
     configureServer(server) {
       devServer = server;
     },
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      if (this.environment?.name !== "client") {
+        return;
+      }
+      const indexAsset = bundle["index.html"];
+      if (
+        indexAsset !== undefined &&
+        indexAsset.type === "asset" &&
+        isString(indexAsset.source)
+      ) {
+        builtTemplateHtml = indexAsset.source;
+      }
+    },
     async load(id) {
       if (id !== TEMPLATE_RESOLVED_ID) {
         return undefined;
       }
-      const builtPath = path.resolve(root, ".output/public/index.html");
+      if (devServer === undefined && builtTemplateHtml !== undefined) {
+        return `export default ${JSON.stringify(builtTemplateHtml)};`;
+      }
       const sourcePath = path.resolve(root, "index.html");
-      const templatePath =
-        devServer === undefined && fs.existsSync(builtPath)
-          ? builtPath
-          : sourcePath;
-      const raw = fs.readFileSync(templatePath, "utf8");
+      const raw = fs.readFileSync(sourcePath, "utf8");
       const html =
         devServer === undefined
           ? raw
@@ -73,6 +90,7 @@ const sigilTemplatePlugin = (): Plugin => {
       }
       return undefined;
     },
+    sharedDuringBuild: true,
   };
 };
 
