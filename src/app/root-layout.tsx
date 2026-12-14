@@ -336,6 +336,8 @@ const mobileThemeRowClass = css.class({
   paddingTop: 1,
 });
 
+const mobileMenuId = "mobile-menu";
+
 const menuToggleMachine = valueMachine({
   events: {
     Close: {},
@@ -399,6 +401,36 @@ export const RootLayout = (match: {
         unread.send.Reset();
       }
     });
+
+    watch(() => {
+      if (!menu.value() || globalThis.window === undefined) {
+        return;
+      }
+      globalThis.window.requestAnimationFrame(() => {
+        globalThis.document
+          .getElementById(mobileMenuId)
+          ?.querySelector<HTMLElement>("a[href]")
+          ?.focus();
+      });
+    });
+
+    if (globalThis.window !== undefined) {
+      const closeMenuOnEscape = (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || !menu.value()) {
+          return;
+        }
+        menu.send.Close();
+        globalThis.document
+          .querySelector<HTMLElement>(`[aria-controls="${mobileMenuId}"]`)
+          ?.focus();
+      };
+      globalThis.window.addEventListener("keydown", closeMenuOnEscape);
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          globalThis.window.removeEventListener("keydown", closeMenuOnEscape);
+        }),
+      );
+    }
 
     const isStaff = () =>
       hasPermission({
@@ -694,6 +726,7 @@ export const RootLayout = (match: {
               </IconButton>
 
               <IconButton
+                aria-controls={mobileMenuId}
                 aria-expanded={menu.value}
                 aria-label="Menu"
                 onClick={() => menu.send.Toggle()}
@@ -709,7 +742,7 @@ export const RootLayout = (match: {
 
           {Show({
             children: () => (
-              <div class={mobileDrawerClass}>
+              <div class={mobileDrawerClass} id={mobileMenuId}>
                 <Link
                   class={linkResetClass}
                   onClick={() => menu.send.Close()}

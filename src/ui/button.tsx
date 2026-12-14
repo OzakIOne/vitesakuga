@@ -157,6 +157,7 @@ type ButtonVariant = keyof typeof buttonVariants;
 type ButtonSize = keyof typeof buttonSizes;
 
 export type ButtonProps = {
+  readonly "aria-controls"?: string;
   readonly "aria-current"?:
     | "page"
     | "step"
