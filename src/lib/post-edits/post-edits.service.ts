@@ -27,6 +27,7 @@ import {
   AccountSuspendedError,
   ForbiddenError,
   PostNotFoundError,
+  RowParseError,
   UnauthorizedError,
   ValidationError,
 } from "../errors";
@@ -41,6 +42,7 @@ import {
   decodePostEditPayload,
   type PostEditPayload,
   type PostEditPreviousPayload,
+  postEditPayloadSchema,
   postEditPreviousPayloadSchema,
 } from "./post-edits.schema";
 
@@ -88,6 +90,7 @@ export class PostEditsService extends Context.Service<
       | AccountSuspendedError
       | ForbiddenError
       | PostNotFoundError
+      | RowParseError
       | SessionFetchError
       | SqlError
       | SqlNoFirstResult
@@ -139,7 +142,10 @@ export class PostEditsService extends Context.Service<
     /** Full suggestion history for one post, with current approvals. */
     readonly listForPost: (input: {
       postId: number;
-    }) => Effect.Effect<ReadonlyArray<PostEditHistoryEntry>, SqlError>;
+    }) => Effect.Effect<
+      ReadonlyArray<PostEditHistoryEntry>,
+      RowParseError | SqlError
+    >;
   }
 >()("PostEditsService", {
   make: Effect.gen(function* () {
@@ -314,7 +320,7 @@ export class PostEditsService extends Context.Service<
         userId: user.id,
         run: (operation) =>
           Effect.gen(function* () {
-            const previousPayload = Schema.decodeUnknownSync(
+            const previousPayload = yield* Schema.decodeUnknownEffect(
               postEditPreviousPayloadSchema,
             )({
               animeTitle: post.animeTitle,
@@ -325,7 +331,15 @@ export class PostEditsService extends Context.Service<
               source: post.source,
               title: post.title,
               volumeNumber: post.volumeNumber,
-            });
+            }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new RowParseError({
+                    message: `Post ${input.postId} has fields that cannot be snapshotted`,
+                    cause,
+                  }),
+              ),
+            );
             const created = yield* db.transaction((trx) =>
               Effect.gen(function* () {
                 const created = yield* trx.executeTakeFirstOrError(
@@ -583,16 +597,25 @@ export class PostEditsService extends Context.Service<
             approvalsByEditId.set(approval.editId, [approval.userId]);
           }
         }
-        return rows.map(
-          (row) =>
-            ({
+        return yield* Effect.forEach(rows, (row) =>
+          Effect.gen(function* () {
+            const toRowParseError = (cause: Schema.SchemaError) =>
+              new RowParseError({
+                message: `Edit suggestion ${row.id} has a malformed payload`,
+                cause,
+              });
+            const payload = yield* Schema.decodeUnknownEffect(
+              postEditPayloadSchema,
+            )(row.payload).pipe(Effect.mapError(toRowParseError));
+            const previousPayload = yield* Schema.decodeUnknownEffect(
+              postEditPreviousPayloadSchema,
+            )(row.previous_payload).pipe(Effect.mapError(toRowParseError));
+            return {
               approvals: approvalsByEditId.get(row.id) ?? [],
               createdAt: toIsoTimestamp(row.createdAt),
               id: row.id,
-              payload: decodePostEditPayload(row.payload),
-              previousPayload: Schema.decodeUnknownSync(
-                postEditPreviousPayloadSchema,
-              )(row.previous_payload),
+              payload,
+              previousPayload,
               postId: row.postId,
               resolvedAt: row.resolvedAt
                 ? toIsoTimestamp(row.resolvedAt)
@@ -602,7 +625,8 @@ export class PostEditsService extends Context.Service<
               status: row.status,
               suggestedBy: row.suggestedBy,
               suggestedByName: row.suggestedByName ?? "Deleted user",
-            }) as const satisfies PostEditHistoryEntry,
+            } as const satisfies PostEditHistoryEntry;
+          }),
         );
       },
     );
