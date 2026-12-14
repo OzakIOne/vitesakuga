@@ -5,6 +5,7 @@ import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
 import { Link, type Route } from "sigil/router";
 import { watch } from "sigil/signal";
+import { copyPostLink } from "src/app/copy-post-link";
 import {
   loginRoute,
   postDetailRoute,
@@ -74,7 +75,7 @@ import {
 } from "src/ui/video-player";
 import { formatDateUtc } from "src/utils/date-format";
 
-import { PostCard } from "./PostCard";
+import { PostCard, type PostCardActions } from "./PostCard";
 
 type CommentItem = Schema.Schema.Type<typeof CommentsListSchema>[number];
 type EditHistoryItem = Schema.Schema.Type<typeof PostEditsResultSchema>[number];
@@ -1041,6 +1042,10 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
     const editReview = yield* useMachine(editReviewMachine);
     const seriesHub = yield* useMachine(seriesHubMachine);
     const modals = yield* usePostModals();
+    const toaster = yield* ToasterService;
+    const relatedCardActions: PostCardActions = {
+      onShare: (postId) => copyPostLink({ postId, toaster }),
+    };
 
     const deleteCommentId = yield* useMachine(
       valueMachine({
@@ -1581,7 +1586,9 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
               </div>
               <div class={moreSeriesGridClass}>
                 {For({
-                  children: (item) => <PostCard post={item} />,
+                  children: (item) => (
+                    <PostCard actions={relatedCardActions} post={item} />
+                  ),
                   each: moreFromSeries,
                   key: (item) => Number(item.id),
                 })}

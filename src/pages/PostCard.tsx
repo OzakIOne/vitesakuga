@@ -36,7 +36,7 @@ export type PostCardActions = {
   readonly canReport?: boolean;
   readonly onAddToPlaylist?: (postId: number) => void;
   readonly onReport?: (postId: number) => void;
-  readonly onShare?: (postId: number) => void;
+  readonly onShare: (postId: number) => void;
 };
 
 const cardClass = css.class({
@@ -336,7 +336,7 @@ const bindActionsMenu = (element: HTMLElement) => {
 };
 
 export const PostCard = (props: {
-  readonly actions?: PostCardActions;
+  readonly actions: PostCardActions;
   readonly post: PostCardItem;
 }) => {
   const { actions, post } = props;
@@ -347,17 +347,7 @@ export const PostCard = (props: {
 
   const handleShare = (event: MouseEvent) => {
     closeParentDetails(event.currentTarget);
-    if (actions?.onShare !== undefined) {
-      actions.onShare(post.id);
-      return;
-    }
-    if (
-      globalThis.window !== undefined &&
-      globalThis.navigator?.clipboard !== undefined
-    ) {
-      const url = `${globalThis.window.location.origin}/posts/${post.id}`;
-      void globalThis.navigator.clipboard.writeText(url);
-    }
+    actions.onShare(post.id);
   };
 
   return (
@@ -370,7 +360,7 @@ export const PostCard = (props: {
           to={postDetailRoute}
         >
           <img
-            alt={post.title}
+            alt=""
             class={thumbnailClass}
             loading="lazy"
             src={assetUrl(post.thumbnailKey)}
@@ -393,7 +383,7 @@ export const PostCard = (props: {
                 <IconShare2 size={13} />
                 Share
               </button>
-              {actions?.canAddToPlaylist &&
+              {actions.canAddToPlaylist &&
                 actions.onAddToPlaylist !== undefined && (
                   <button
                     class={menuItemClass}
@@ -407,7 +397,7 @@ export const PostCard = (props: {
                     Add to playlist
                   </button>
                 )}
-              {actions?.canReport && actions.onReport !== undefined && (
+              {actions.canReport && actions.onReport !== undefined && (
                 <button
                   class={menuItemClass}
                   onClick={(event) => {

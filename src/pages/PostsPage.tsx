@@ -4,6 +4,7 @@ import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
 import { Link, type Route, Router } from "sigil/router";
 import { watch } from "sigil/signal";
+import { copyPostLink } from "src/app/copy-post-link";
 import { loginRoute, postsRoute } from "src/app/route-defs";
 import { ToasterService } from "src/app/toaster";
 import { PostWithVotesSchema, searchPosts } from "src/lib/api/posts";
@@ -693,22 +694,7 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
       canReport: capabilities().hasMutationActor && !capabilities().suspended,
       onAddToPlaylist: (postId) => modals.openPlaylistModal(postId),
       onReport: (postId) => modals.openReportModal(postId),
-      onShare: (postId) => {
-        if (
-          globalThis.window !== undefined &&
-          globalThis.navigator?.clipboard !== undefined
-        ) {
-          const url = `${globalThis.window.location.origin}/posts/${postId}`;
-          void globalThis.navigator.clipboard.writeText(url).then(
-            () => toaster.push({ kind: "success", title: "Post link copied" }),
-            () =>
-              toaster.push({
-                kind: "error",
-                title: "Could not copy post link",
-              }),
-          );
-        }
-      },
+      onShare: (postId) => copyPostLink({ postId, toaster }),
     });
 
     const handleSubmit = (event: SubmitEvent) => {

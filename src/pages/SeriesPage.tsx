@@ -2,6 +2,7 @@
 import { Effect } from "effect";
 import { For, Show } from "sigil/render";
 import { Link, type Route } from "sigil/router";
+import { copyPostLink } from "src/app/copy-post-link";
 import { postsRoute, seriesRoute } from "src/app/route-defs";
 import { ToasterService } from "src/app/toaster";
 import { hasPermission } from "src/lib/auth/capabilities";
@@ -147,22 +148,7 @@ const SeriesPage = (match: Route.MatchHandle<typeof seriesRoute>) =>
       canReport: capabilities().hasMutationActor && !capabilities().suspended,
       onAddToPlaylist: (postId) => modals.openPlaylistModal(postId),
       onReport: (postId) => modals.openReportModal(postId),
-      onShare: (postId) => {
-        if (
-          globalThis.window !== undefined &&
-          globalThis.navigator?.clipboard !== undefined
-        ) {
-          const url = `${globalThis.window.location.origin}/posts/${postId}`;
-          void globalThis.navigator.clipboard.writeText(url).then(
-            () => toaster.push({ kind: "success", title: "Post link copied" }),
-            () =>
-              toaster.push({
-                kind: "error",
-                title: "Could not copy post link",
-              }),
-          );
-        }
-      },
+      onShare: (postId) => copyPostLink({ postId, toaster }),
     });
 
     const archive = () => buildSeriesArchive(match.data().posts);
