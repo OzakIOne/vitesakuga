@@ -188,7 +188,7 @@ export class PostEditsService extends Context.Service<
 
     const approvalsFor = (
       editId: number,
-      executor: Pick<EffectKysely<DB>, "execute" | "selectFrom"> = db,
+      executor: Pick<EffectKysely<DB>, "execute" | "selectFrom">,
     ) =>
       executor.execute(
         executor
@@ -563,11 +563,30 @@ export class PostEditsService extends Context.Service<
             .orderBy("post_edits.id", "desc")
             .limit(100),
         );
-        return yield* Effect.forEach(rows, (row) =>
-          Effect.gen(function* () {
-            const approvals = yield* approvalsFor(row.id);
-            return {
-              approvals: approvals.map((approval) => approval.userId),
+        const editIds = rows.map((row) => row.id);
+        const approvalRows =
+          editIds.length === 0
+            ? []
+            : yield* db.execute(
+                db
+                  .selectFrom("post_edit_approvals")
+                  .select(["editId", "userId"])
+                  .where("editId", "in", editIds)
+                  .orderBy("createdAt", "asc"),
+              );
+        const approvalsByEditId = new Map<number, string[]>();
+        for (const approval of approvalRows) {
+          const existing = approvalsByEditId.get(approval.editId);
+          if (existing) {
+            existing.push(approval.userId);
+          } else {
+            approvalsByEditId.set(approval.editId, [approval.userId]);
+          }
+        }
+        return rows.map(
+          (row) =>
+            ({
+              approvals: approvalsByEditId.get(row.id) ?? [],
               createdAt: toIsoTimestamp(row.createdAt),
               id: row.id,
               payload: decodePostEditPayload(row.payload),
@@ -583,8 +602,7 @@ export class PostEditsService extends Context.Service<
               status: row.status,
               suggestedBy: row.suggestedBy,
               suggestedByName: row.suggestedByName ?? "Deleted user",
-            } as const satisfies PostEditHistoryEntry;
-          }),
+            }) as const satisfies PostEditHistoryEntry,
         );
       },
     );
