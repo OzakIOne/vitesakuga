@@ -31,13 +31,15 @@ export default defineConfig({
       NODE_ENV: "development",
       PROD: "false",
       SSR: "false",
+      TZ: "UTC",
       VITE_BASE_URL: "http://localhost:3000",
       VITE_CLOUDFLARE_R2_PUBLIC_URL: "http://localhost:9000/e2e-test",
     },
     environment: "node", // Logic-only tests don't need jsdom
     isolate: false,
     exclude: [
-      "e2e/**",
+      "e2e/*.spec.ts",
+      "e2e/node_modules/**",
       "node_modules/**",
       "dist/**",
       ".agents/**",

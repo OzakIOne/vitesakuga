@@ -148,7 +148,7 @@ const getWorkerDb = async (): Promise<WorkerTestDb> => {
   return created;
 };
 
-const resetWorkerDb = async (): Promise<WorkerTestDb> => {
+export const resetWorkerDb = async (): Promise<WorkerTestDb> => {
   const entry = await getWorkerDb();
   if (!entry.dirty) {
     entry.dirty = true;

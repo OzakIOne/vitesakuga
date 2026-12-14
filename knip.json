@@ -4,11 +4,13 @@
     "src/main.tsx!",
     "src/lib/db/schema/seed.ts",
     "src/lib/db/kysely-schema.type-test.ts",
-    "infra/*.run.ts"
+    "infra/*.run.ts",
+    "e2e/scene/*.test.ts"
   ],
   "project": [
     "src/**/*.{js,ts,tsx}!",
     "infra/**/*.ts",
+    "e2e/scene/**/*.ts",
     "!src/lib/auth/session.fixture.ts!",
     "!src/lib/db/test-utils.ts!"
   ],

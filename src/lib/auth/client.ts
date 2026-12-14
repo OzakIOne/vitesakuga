@@ -10,6 +10,9 @@ import { envClient } from "src/lib/env/client";
 const authClient = createAuthClient({
   // ? Somehow envServer crashes but envClient works here
   baseURL: envClient.VITE_BASE_URL,
+  fetchOptions: {
+    customFetchImpl: (input, init) => globalThis.fetch(input, init),
+  },
   plugins: [
     emailOTPClient(),
     passkeyClient(),

@@ -52,7 +52,8 @@ Vitesakuga has not launched and has no production users or production data. Revi
 - test: vitest -w
 - test:deployment: `vitest run scripts/cloudflare-release.test.mjs` (deployment monitor/rollback)
 - test:sigil: `vitest run --environment happy-dom src/app/sigil.test.ts`
-- test:ee: playwright test --config=e2e/playwright.config.ts
+- test:ee:scene: `vitest run e2e/scene/` (full-stack Sigil `Scene` E2E suite in happy-dom + PGlite)
+- test:ee: playwright test --config=e2e/playwright.config.ts (browser-native specs only: passkey, convert, upload)
 - test:ee:ui: Playwright UI mode
 - test:ee:lightpanda: Playwright e2e over the Lightpanda CDP endpoint (`e2e/setup-cdp.mjs`, `e2e/playwright.lightpanda.config.ts`)
 

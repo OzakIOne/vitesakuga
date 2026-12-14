@@ -713,10 +713,10 @@ export default function ManagePlaylistPage(
             children: () => (
               <Link
                 class={navLinkClass}
-                params={() => ({
-                  id: playlist().user_id,
-                  playlistId: playlist().id,
-                })}
+                params={{
+                  id: match.data().playlist.user_id,
+                  playlistId: match.data().playlist.id,
+                }}
                 to={userPlaylistDetailRoute}
               >
                 View public page

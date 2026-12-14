@@ -5,12 +5,13 @@
 Use `pnpm` for all project commands:
 
 ```sh
-pnpm exec vitest run                 # all unit/integration tests
+pnpm exec vitest run                 # all unit/integration + Sigil Scene e2e tests
 pnpm exec vitest run path/to/test.ts # one test file
-pnpm run test:sigil                  # Sigil app tests (happy-dom)
+pnpm run test:sigil                  # Sigil app smoke tests (happy-dom)
+pnpm run test:ee:scene               # Sigil Scene full-stack e2e suite (happy-dom + PGlite)
 pnpm run test:deployment             # deployment monitor/rollback decisions
 pnpm run test                        # Vitest watch mode
-pnpm run test:ee                     # Playwright e2e suite
+pnpm run test:ee                     # Playwright browser-native e2e suite (passkey, convert, upload)
 pnpm run test:ee:lightpanda          # Playwright e2e over Lightpanda CDP
 ```
 
@@ -48,11 +49,23 @@ Cloudflare or Wrangler credentials.
 
 ## E2e coverage
 
-The recorded e2e coverage includes authentication, comments, conversion,
-account deletion, accessibility regressions, hydration, mentions, passkeys,
-playlists, shortcuts, toasts, 2FA, uploads, and votes. Use
-`pnpm exec playwright test --config=e2e/playwright.config.ts --list` to inspect
-the current discovered test list without running it.
+End-to-end UI flows are split into two tiers:
+
+- **Sigil `Scene` full-stack suite (`e2e/scene/*.test.ts`, `pnpm run test:ee:scene`)**:
+  Runs in Vitest (`happy-dom`) at unit speed via `sigil/test` (`Scene.make`,
+  `Scene.renderPage`) wired to real in-process `sigilServerFnImplementations`,
+  Effect `Reactivity`, worker-shared PGlite (`e2e/scene/harness.ts`), and an
+  in-process Better Auth handler with cookie jar. Covers accessibility
+  regressions, auth, comments, account deletion (password & passwordless),
+  global shortcuts, mentions & notifications, playlists, SSR rendering, toasts,
+  2FA (TOTP & backup codes), votes, and Convert/Upload form UI.
+- **Playwright browser-native suite (`e2e/*.spec.ts`, `pnpm run test:ee`)**:
+  Kept strictly for flows that require real browser/hardware APIs: WebAuthn CDP
+  virtual authenticator (`e2e/passkey.spec.ts`), `mediabunny`/WebCodecs probing
+  and download (`e2e/convert.spec.ts`), and `<video>` decoding / `media-chrome`
+  thumbnail preview (`e2e/upload.spec.ts`). Use
+  `pnpm exec playwright test --config=e2e/playwright.config.ts --list` to
+  inspect the discovered Playwright test list without running it.
 
 ## Test conventions
 

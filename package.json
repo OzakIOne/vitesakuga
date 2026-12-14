@@ -38,6 +38,7 @@
     "test": "vitest -w",
     "test:deployment": "vitest run scripts/cloudflare-release.test.mjs",
     "test:sigil": "vitest run --environment happy-dom src/app/sigil.test.ts",
+    "test:ee:scene": "vitest run e2e/scene/",
     "test:ee": "varlock run -- playwright test --config=e2e/playwright.config.ts",
     "test:ee:lightpanda": "CDP_HTTP=http://127.0.0.1:9223 E2E_CONFIG=e2e/playwright.lightpanda.config.ts varlock run -- node e2e/setup-cdp.mjs",
     "test:ee:ui": "varlock run -- playwright test --config=e2e/playwright.config.ts --ui",

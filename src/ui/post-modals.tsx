@@ -208,11 +208,6 @@ export const usePostModals = () =>
           input: Schema.Struct({ postId: Schema.Number }),
           run: ({ input }) =>
             fetchPlaylistsForPost({ postId: input.postId }).pipe(
-              Effect.tap((playlists) =>
-                Effect.sync(() => {
-                  playlistData.send.SetPlaylists({ playlists });
-                }),
-              ),
               Effect.catch((error) =>
                 Effect.sync(() => {
                   toaster.push({
@@ -220,6 +215,7 @@ export const usePostModals = () =>
                     kind: "error",
                     title: "Could not load playlists",
                   });
+                  return null;
                 }),
               ),
             ),
@@ -378,6 +374,14 @@ export const usePostModals = () =>
         },
       }),
     );
+
+    watch(() => {
+      const result = playlistData.result();
+      if (result !== undefined && result !== null) {
+        playlistData.send.SetPlaylists({ playlists: result });
+        playlistData.reset();
+      }
+    });
 
     watch(() => {
       const targetId = playlistPostId.value();

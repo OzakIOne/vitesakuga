@@ -28,6 +28,7 @@ export default defineConfig({
   ],
   retries: CI ? 2 : 0,
   testDir: ".",
+  testMatch: "*.spec.ts",
   timeout: 60000,
   use: {
     // Dedicated port (3100) so e2e runs never collide with the dev server

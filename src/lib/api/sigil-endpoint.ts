@@ -6,6 +6,17 @@ import { isClientSafeError } from "../client-safe-error";
 import type { EndpointAccess } from "../server-endpoint";
 import { AppServerError } from "./error";
 
+/**
+ * Optional per-fiber override for endpoint base layers (used by in-process
+ * Sigil `Scene` tests to run real `ServerFn` implementations against PGlite
+ * without touching module-global state).
+ */
+export const SigilEndpointBaseLayerOverride = Context.Reference<
+  Layer.Any | undefined
+>("vitesakuga/SigilEndpointBaseLayerOverride", {
+  defaultValue: () => undefined,
+});
+
 type TaggedFailure = Error & { readonly _tag: string };
 
 const isTaggedError = (error: Error): error is TaggedFailure =>
@@ -124,7 +135,13 @@ export const createSigilEndpoint = <
 
     return Effect.gen(function* () {
       const reactivity = yield* Reactivity.Reactivity;
-      const base = yield* Effect.promise(() => config.base());
+      const baseOverride = yield* SigilEndpointBaseLayerOverride;
+      // SAFETY: callers supplying `SigilEndpointBaseLayerOverride` provide a
+      // full test base layer covering `KyselyDB | StorageModule | SessionService`.
+      const base =
+        baseOverride !== undefined
+          ? (baseOverride as Layer.Layer<BaseOut, BaseError, never>)
+          : yield* Effect.promise(() => config.base());
       const layer = serviceLayer.pipe(Layer.provideMerge(base));
       const result = yield* runOperation().pipe(Effect.provide(layer));
       const keys = config.invalidate?.(data, result) ?? [];

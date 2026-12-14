@@ -1312,7 +1312,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
             <div class={actionsRowClass}>
               <Link
                 class={accentLinkClass}
-                params={() => ({ id: match.data().user.id })}
+                params={{ id: match.data().user.id }}
                 to={userRoute}
               >
                 <UserAvatar
@@ -1779,7 +1779,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                     );
                   },
                   each: comments.value,
-                  key: (comment) => comment.id,
+                  key: (comment) => `${comment.id}:${comment.content}`,
                 })}
               </div>
             ),
