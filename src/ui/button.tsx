@@ -186,6 +186,9 @@ export type ButtonProps = {
 const readBool = (value: boolean | (() => boolean) | undefined): boolean =>
   Predicate.isFunction(value) ? value() : Boolean(value);
 
+const ariaState = (value: boolean | (() => boolean) | undefined) =>
+  value === undefined ? undefined : () => (readBool(value) ? "true" : "false");
+
 export const Button = (props: ButtonProps) => {
   const {
     children,
@@ -206,6 +209,8 @@ export const Button = (props: ButtonProps) => {
   return (
     <button
       {...rest}
+      aria-expanded={ariaState(props["aria-expanded"])}
+      aria-pressed={ariaState(props["aria-pressed"])}
       aria-busy={
         loading !== undefined
           ? () => (isLoading() ? "true" : "false")
@@ -283,6 +288,8 @@ export const IconButton = (
   return (
     <button
       {...rest}
+      aria-expanded={ariaState(props["aria-expanded"])}
+      aria-pressed={ariaState(props["aria-pressed"])}
       class={cx(
         baseButtonClass,
         buttonVariants[variant ?? "ghost"],
