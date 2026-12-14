@@ -2,8 +2,6 @@ blockExoticSubdeps: false
 overrides:
   sigil: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/sigil
   "@sigil/style": github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/style
-  "@sigil/kit": github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/kit
-  "@sigil/design": github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/design
 allowBuilds:
   esbuild: true
   workerd: true

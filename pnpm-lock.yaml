@@ -184,8 +184,6 @@ settings:
 overrides:
   sigil: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/sigil
   '@sigil/style': github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/style
-  '@sigil/kit': github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/kit
-  '@sigil/design': github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/design
 
 importers:
 
@@ -233,18 +231,9 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: 1.45.0
         version: 1.45.0
-      '@sigil/devtools':
-        specifier: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/devtools
-        version: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/devtools(effect@4.2.1)(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@sigil/jsx':
         specifier: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/jsx
         version: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/jsx(effect@4.2.1)
-      '@sigil/kit':
-        specifier: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/kit
-        version: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/kit(effect@4.2.1)
-      '@sigil/style':
-        specifier: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/style
-        version: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/style(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@sigil/vite':
         specifier: github:neolectron/sigil#756f666de0c501d12f3df645979938a969c368f8&path:packages/vite
         version: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/vite(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -375,9 +364,6 @@ importers:
       knip:
         specifier: ^6.55.0
         version: 6.55.0
-      miniflare:
-        specifier: 5.20261208.1
-        version: 5.20261208.1(@types/node@26.6.12)
       neonctl:
         specifier: ^9.15.5
         version: 9.15.5(hono@4.13.18)(supports-color@10.2.2)
@@ -2846,25 +2832,9 @@ packages:
     resolution: {integrity: sha512-lRLz1WZaDokMoUe299yP5JkInc3OgJuqNNlxb6j0q22umCiq6b5iDo2gRmFn93reirIvJxWIicQsGrHd93q8GQ==}
     engines: {node: '>=14'}
 
-  '@sigil/design@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/design':
-    resolution: {gitHosted: true, integrity: sha512-Uhwr82zh1LGy6iOi76bUY6MkR4/jfTbJQu8/Vdurrq8PhTu8eVMWPAgAXlMeBox+4rBcjMaAjDrCojuIjlTPMw==, path: packages/design, tarball: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8}
-    version: 0.0.0
-
-  '@sigil/devtools@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/devtools':
-    resolution: {gitHosted: true, integrity: sha512-Uhwr82zh1LGy6iOi76bUY6MkR4/jfTbJQu8/Vdurrq8PhTu8eVMWPAgAXlMeBox+4rBcjMaAjDrCojuIjlTPMw==, path: packages/devtools, tarball: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8}
-    version: 0.0.0
-    peerDependencies:
-      effect: 4.2.0
-
   '@sigil/jsx@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/jsx':
     resolution: {gitHosted: true, integrity: sha512-Uhwr82zh1LGy6iOi76bUY6MkR4/jfTbJQu8/Vdurrq8PhTu8eVMWPAgAXlMeBox+4rBcjMaAjDrCojuIjlTPMw==, path: packages/jsx, tarball: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8}
     version: 0.0.0
-
-  '@sigil/kit@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/kit':
-    resolution: {gitHosted: true, integrity: sha512-Uhwr82zh1LGy6iOi76bUY6MkR4/jfTbJQu8/Vdurrq8PhTu8eVMWPAgAXlMeBox+4rBcjMaAjDrCojuIjlTPMw==, path: packages/kit, tarball: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8}
-    version: 0.0.0
-    peerDependencies:
-      effect: 4.2.0
 
   '@sigil/style@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/style':
     resolution: {gitHosted: true, integrity: sha512-Uhwr82zh1LGy6iOi76bUY6MkR4/jfTbJQu8/Vdurrq8PhTu8eVMWPAgAXlMeBox+4rBcjMaAjDrCojuIjlTPMw==, path: packages/style, tarball: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8}
@@ -7112,55 +7082,11 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@sigil/design@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/design(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
-    dependencies:
-      '@sigil/style': https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/style(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-    transitivePeerDependencies:
-      - '@sigil/terminal'
-      - astro
-      - konva
-      - oxc-parser
-      - postcss
-      - preact
-      - react
-      - solid-js
-      - svelte
-      - unplugin
-      - vite
-      - vue
-
-  '@sigil/devtools@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/devtools(effect@4.2.1)(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
-    dependencies:
-      '@sigil/design': https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/design(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@sigil/kit': https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/kit(effect@4.2.1)
-      '@sigil/style': https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/style(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      effect: 4.2.1
-      sigil: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/sigil(effect@4.2.1)
-      yumcss: 0.2.1(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-    transitivePeerDependencies:
-      - '@sigil/terminal'
-      - astro
-      - konva
-      - oxc-parser
-      - postcss
-      - preact
-      - react
-      - solid-js
-      - svelte
-      - unplugin
-      - vite
-      - vue
-
   '@sigil/jsx@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/jsx(effect@4.2.1)':
     dependencies:
       sigil: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/sigil(effect@4.2.1)
     transitivePeerDependencies:
       - effect
-
-  '@sigil/kit@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/kit(effect@4.2.1)':
-    dependencies:
-      effect: 4.2.1
-      sigil: https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/sigil(effect@4.2.1)
 
   '@sigil/style@https://codeload.github.com/neolectron/sigil/tar.gz/756f666de0c501d12f3df645979938a969c368f8#path:packages/style(oxc-parser@0.148.0)(react@19.3.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
