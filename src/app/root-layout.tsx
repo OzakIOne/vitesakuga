@@ -448,6 +448,7 @@ export const RootLayout = (match: {
       <div class={shellClass}>
         <div
           aria-busy={() => (pending() ? "true" : "false")}
+          aria-hidden={() => (pending() ? undefined : "true")}
           aria-label="Loading next page"
           class={[progressBarClass, () => !pending() && progressHiddenClass]}
           role="progressbar"
