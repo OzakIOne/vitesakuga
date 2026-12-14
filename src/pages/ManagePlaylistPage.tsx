@@ -164,8 +164,7 @@ const rowClass = css.class({
   gap: "3",
   paddingBlock: "2.5",
   paddingInline: "3",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _dark: {
     backgroundColor: "$tone-950",
     borderColor: "$tone-800",

@@ -3,17 +3,26 @@ import { Effect, Schema } from "effect";
 import { useMachine, valueMachine } from "sigil/machine";
 import { Show } from "sigil/render";
 import { Link, Outlet, Router } from "sigil/router";
+import { watch } from "sigil/signal";
 import type { UserSessionContextSchema } from "src/lib/api/auth";
+import { fetchNotifications } from "src/lib/api/notifications";
 import { hasPermission } from "src/lib/auth/capabilities";
 import authClient from "src/lib/auth/client";
 import { css } from "src/styles/css";
 import { srOnlyClass } from "src/styles/primitives";
 import { Button, IconButton } from "src/ui/button";
-import { Alert } from "src/ui/feedback";
-import { IconMenu, IconMonitor, IconMoon, IconSun, IconX } from "src/ui/icons";
+import {
+  IconCheck,
+  IconMenu,
+  IconMonitor,
+  IconMoon,
+  IconSun,
+  IconX,
+} from "src/ui/icons";
 import { ToasterView } from "src/ui/toaster-view";
 
-import { ColorModeService } from "./color-mode";
+import { COLOR_MODE_OPTIONS, ColorModeService } from "./color-mode";
+import { GlobalShortcuts } from "./global-shortcuts";
 import {
   accountPlaylistsRoute,
   accountRoute,
@@ -35,84 +44,200 @@ import {
 import { ToasterService } from "./toaster";
 
 const shellClass = css.class({
-  backgroundColor: "bg",
-  color: "fg",
+  backgroundColor: "$white",
+  color: "$tone-900",
   display: "flex",
   flexDirection: "column",
-  minHeight: "screen",
+  minHeight: "100dvh",
+  _dark: {
+    backgroundColor: "$tone-950",
+    color: "$tone-100",
+  },
 });
 
 const skipLinkClass = css.class({
-  backgroundColor: "accent.solid",
-  borderRadius: "md",
-  color: "accent.contrast",
-  left: "2",
-  paddingBlock: "2",
-  paddingInline: "3",
-  position: "fixed",
-  top: "-16",
-  zIndex: "overlay",
-  _focusVisible: {
-    top: "2",
+  borderWidth: 0,
+  clipPath: "inset(50%)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
+  _focus: {
+    backgroundColor: "$white",
+    borderColor: "$tone-300",
+    borderRadius: "md",
+    borderStyle: "solid",
+    borderWidth: "1px",
+    boxShadow: "md",
+    clipPath: "none",
+    color: "$tone-900",
+    fontSize: "sm",
+    fontWeight: "medium",
+    height: "auto",
+    left: 2,
+    margin: 0,
+    outlineColor: "$accent-500/60",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+    overflow: "visible",
+    paddingBlock: 2,
+    paddingInline: 3,
+    position: "fixed",
+    textDecoration: "none",
+    top: 2,
+    width: "auto",
+    zIndex: "50",
+  },
+  _dark: {
+    _focus: {
+      backgroundColor: "$tone-900",
+      borderColor: "$tone-700",
+      color: "$tone-100",
+    },
   },
 });
 
 const headerClass = css.class({
-  backgroundColor: "bg.panel",
-  borderBottomColor: "border.subtle",
+  backdropFilter: "blur(8px)",
+  backgroundColor: "$white/95",
+  borderBottomColor: "$tone-200",
   borderBottomStyle: "solid",
   borderBottomWidth: "1px",
   position: "sticky",
-  top: "0",
-  zIndex: "sticky",
+  top: 0,
+  zIndex: "10",
+  _dark: {
+    backgroundColor: "$tone-950/95",
+    borderBottomColor: "$tone-800",
+  },
 });
 
 const navClass = css.class({
   alignItems: "center",
   display: "flex",
-  gap: "4",
+  gap: 3,
   justifyContent: "space-between",
   marginInline: "auto",
   maxWidth: "7xl",
-  minHeight: "14",
-  paddingInline: "4",
+  minHeight: 14,
+  paddingInline: 4,
   width: "full",
 });
 
 const brandClass = css.class({
-  color: "fg",
-  fontSize: "lg",
+  borderRadius: "sm",
+  color: "$tone-950",
+  fontSize: "base",
   fontWeight: "bold",
+  letterSpacing: "tight",
+  paddingBlock: 1,
+  paddingInline: 1.5,
   textDecoration: "none",
-});
-
-const navLinksClass = css.class({
-  alignItems: "center",
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "1",
-});
-
-const navLinkClass = css.class({
-  borderRadius: "md",
-  color: "fg.muted",
-  fontSize: "sm",
-  fontWeight: "medium",
-  paddingBlock: "1.5",
-  paddingInline: "2.5",
-  textDecoration: "none",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _hover: {
-    backgroundColor: "bg.muted",
-    color: "fg",
+    color: "$accent-600",
+  },
+  _dark: {
+    color: "$white",
+    _hover: {
+      color: "$accent-400",
+    },
   },
 });
 
-const actionsClass = css.class({
+const desktopNavLinksClass = css.class({
+  alignItems: "center",
+  display: "none",
+  flexWrap: "wrap",
+  gap: 1,
+  md: {
+    display: "inline-flex",
+  },
+});
+
+const desktopActionsClass = css.class({
+  alignItems: "center",
+  display: "none",
+  gap: 1.5,
+  md: {
+    display: "flex",
+  },
+});
+
+const mobileControlsClass = css.class({
   alignItems: "center",
   display: "flex",
-  gap: "2",
+  gap: 1.5,
+  md: {
+    display: "none",
+  },
+});
+
+const linkResetClass = css.class({
+  textDecoration: "none",
+});
+
+const navLinkClass = css.class({
+  alignItems: "center",
+  borderRadius: "sm",
+  color: "$tone-700",
+  display: "inline-flex",
+  fontSize: "sm",
+  fontWeight: "medium",
+  gap: 1.5,
+  paddingBlock: 1,
+  paddingInline: 2,
+  textDecoration: "none",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$tone-100",
+    color: "$tone-950",
+  },
+  _focusVisible: {
+    outlineColor: "$accent-500/50",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+  },
+  _dark: {
+    color: "$tone-300",
+    _hover: {
+      backgroundColor: "$tone-800",
+      color: "$white",
+    },
+  },
+});
+
+const activeNavLinkClass = css.class({
+  backgroundColor: "$accent-50",
+  color: "$accent-700",
+  _dark: {
+    backgroundColor: "$accent-950",
+    color: "$accent-300",
+  },
+});
+
+const unreadBadgeClass = css.class({
+  alignItems: "center",
+  backgroundColor: "$danger-600",
+  borderRadius: "full",
+  color: "$white",
+  display: "inline-flex",
+  fontSize: "xs",
+  fontWeight: "bold",
+  height: "1rem",
+  justifyContent: "center",
+  lineHeight: "none",
+  minWidth: "1rem",
+  paddingInline: 1,
+});
+
+const leftGroupClass = css.class({
+  alignItems: "center",
+  display: "flex",
+  gap: 3,
 });
 
 const mainClass = css.class({
@@ -122,24 +247,53 @@ const mainClass = css.class({
   width: "full",
 });
 
-const suspendedBannerClass = css.class({
+const suspendedNoticeWrapperClass = css.class({
   marginInline: "auto",
   maxWidth: "7xl",
-  paddingInline: "4",
-  paddingTop: "4",
+  paddingInline: 4,
+  paddingTop: 4,
   width: "full",
 });
 
+const suspendedOutputClass = css.class({
+  backgroundColor: "$warning-50",
+  borderColor: "$warning-200",
+  borderRadius: "md",
+  borderStyle: "solid",
+  borderWidth: "1px",
+  color: "$warning-900",
+  display: "block",
+  fontSize: "sm",
+  paddingBlock: 3,
+  paddingInline: 4,
+  _dark: {
+    backgroundColor: "$warning-950/40",
+    borderColor: "$warning-900",
+    color: "$warning-200",
+  },
+});
+
+const suspendedTitleClass = css.class({
+  fontWeight: "semibold",
+});
+
+const suspendedReasonClass = css.class({
+  marginTop: 1,
+});
+
 const progressBarClass = css.class({
-  backgroundColor: "accent.solid",
-  height: "0.5",
-  left: "0",
+  backgroundColor: "$accent-600",
+  height: "2px",
+  left: 0,
   position: "fixed",
-  top: "0",
-  transitionDuration: "fast",
+  top: 0,
+  transitionDuration: "150ms",
   transitionProperty: "opacity",
   width: "full",
-  zIndex: "overlay",
+  zIndex: "50",
+  _dark: {
+    backgroundColor: "$accent-400",
+  },
 });
 
 const progressHiddenClass = css.class({
@@ -148,14 +302,38 @@ const progressHiddenClass = css.class({
 });
 
 const mobileDrawerClass = css.class({
-  backgroundColor: "bg.panel",
-  borderBottomColor: "border",
+  backgroundColor: "$white",
+  borderBottomColor: "$tone-200",
   borderBottomStyle: "solid",
   borderBottomWidth: "1px",
   display: "flex",
   flexDirection: "column",
-  gap: "2",
-  padding: "4",
+  gap: 1,
+  padding: 4,
+  md: {
+    display: "none",
+  },
+  _dark: {
+    backgroundColor: "$tone-950",
+    borderBottomColor: "$tone-800",
+  },
+});
+
+const mobileSeparatorClass = css.class({
+  borderTopColor: "$tone-200",
+  borderTopStyle: "solid",
+  borderTopWidth: "1px",
+  marginBlock: 2,
+  _dark: {
+    borderTopColor: "$tone-800",
+  },
+});
+
+const mobileThemeRowClass = css.class({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 1.5,
+  paddingTop: 1,
 });
 
 const menuToggleMachine = valueMachine({
@@ -172,6 +350,30 @@ const menuToggleMachine = valueMachine({
   schema: Schema.Boolean,
 });
 
+const unreadCountMachine = valueMachine({
+  events: {
+    Reset: {},
+  },
+  initial: 0,
+  name: "root-unread-notifications",
+  on: {
+    Reset: () => 0,
+  },
+  schema: Schema.Int,
+  task: {
+    run: () =>
+      fetchNotifications({}).pipe(
+        Effect.map((rows) =>
+          Array.isArray(rows)
+            ? rows.filter((row) => row.readAt === null).length
+            : 0,
+        ),
+        Effect.catch(() => Effect.succeed(0)),
+      ),
+    success: Schema.Int,
+  },
+});
+
 export const RootLayout = (match: {
   readonly context: () => typeof UserSessionContextSchema.Type;
 }) =>
@@ -180,22 +382,54 @@ export const RootLayout = (match: {
     const toaster = yield* ToasterService;
     const colorMode = yield* ColorModeService;
     const menu = yield* useMachine(menuToggleMachine);
+    const unread = yield* useMachine(unreadCountMachine);
+    const shortcutsView = yield* GlobalShortcuts();
     const pending = router.pending;
 
     const user = () => match.context().user;
     const capabilities = () => match.context().capabilities;
+    const pathname = () => router.location().pathname;
+
+    const unreadCount = () => unread.result() ?? unread.value();
+
+    watch(() => {
+      if (user() !== null && globalThis.window !== undefined) {
+        unread.run();
+      } else {
+        unread.send.Reset();
+      }
+    });
+
     const isStaff = () =>
       hasPermission({
         capabilities: capabilities(),
         permission: "moderation:view",
       });
     const canUpload = () =>
+      user() === null ||
       hasPermission({
         capabilities: capabilities(),
         permission: "posts:create",
       });
 
+    const isActive = (prefix: string): boolean => {
+      const current = pathname();
+      if (prefix === "/") {
+        return current === "/";
+      }
+      return current === prefix || current.startsWith(`${prefix}/`);
+    };
+
+    const redirectSearch = () => {
+      const current = pathname();
+      if (current === "/" || current === "/login" || current === "/signup") {
+        return {};
+      }
+      return { redirect: current };
+    };
+
     const handleSignOut = () => {
+      menu.send.Close();
       void authClient.signOut().then(() => {
         toaster.push({ kind: "info", title: "Signed out" });
         if (globalThis.window !== undefined) {
@@ -204,15 +438,10 @@ export const RootLayout = (match: {
       });
     };
 
-    const cycleTheme = () => {
-      const current = colorMode.preference();
-      const next =
-        current === "system"
-          ? "light"
-          : current === "light"
-            ? "dark"
-            : "system";
-      colorMode.setPreference(next);
+    const handleSkipClick = () => {
+      if (globalThis.document !== undefined) {
+        globalThis.document.getElementById("main-content")?.focus();
+      }
     };
 
     return (
@@ -223,47 +452,235 @@ export const RootLayout = (match: {
           class={[progressBarClass, () => !pending() && progressHiddenClass]}
           role="progressbar"
         />
-        <a class={skipLinkClass} href="#main-content">
+        <a class={skipLinkClass} href="#main-content" onClick={handleSkipClick}>
           Skip to content
         </a>
         <header class={headerClass}>
-          <nav aria-label="Main navigation" class={navClass}>
-            <div class={actionsClass}>
+          <nav aria-label="Main" class={navClass}>
+            <div class={leftGroupClass}>
               <Link class={brandClass} to={indexRoute}>
                 ViteSakuga
               </Link>
-              <div class={navLinksClass}>
-                <Link class={navLinkClass} to={postsRoute}>
-                  Posts
+              <div class={desktopNavLinksClass}>
+                <Link class={linkResetClass} to={postsRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/posts") && activeNavLinkClass,
+                    ]}
+                  >
+                    Posts
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={playlistsRoute}>
-                  Playlists
+                <Link class={linkResetClass} to={playlistsRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/playlists") && activeNavLinkClass,
+                    ]}
+                  >
+                    Playlists
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={usersRoute}>
-                  Users
+                <Link class={linkResetClass} to={usersRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/users") && activeNavLinkClass,
+                    ]}
+                  >
+                    Users
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={randomRoute}>
-                  Random
+                <Link class={linkResetClass} to={randomRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/random") && activeNavLinkClass,
+                    ]}
+                  >
+                    Random
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={convertRoute}>
-                  Convert
+                {Show({
+                  children: () => (
+                    <Link class={linkResetClass} to={uploadRoute}>
+                      <span
+                        class={[
+                          navLinkClass,
+                          () => isActive("/upload") && activeNavLinkClass,
+                        ]}
+                      >
+                        Upload
+                      </span>
+                    </Link>
+                  ),
+                  when: canUpload,
+                })}
+                <Link class={linkResetClass} to={convertRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/convert") && activeNavLinkClass,
+                    ]}
+                  >
+                    Convert
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={wikiIndexRoute}>
-                  Wiki
+                <Link class={linkResetClass} to={wikiIndexRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/wiki") && activeNavLinkClass,
+                    ]}
+                  >
+                    Wiki
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={newsIndexRoute}>
-                  News
+                <Link class={linkResetClass} to={newsIndexRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/news") && activeNavLinkClass,
+                    ]}
+                  >
+                    News
+                  </span>
                 </Link>
-                <Link class={navLinkClass} to={helpRoute}>
-                  Help
+                <Link class={linkResetClass} to={helpRoute}>
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/help") && activeNavLinkClass,
+                    ]}
+                  >
+                    Help
+                  </span>
                 </Link>
               </div>
             </div>
 
-            <div class={actionsClass}>
+            <div class={desktopActionsClass}>
+              {Show({
+                children: () => (
+                  <>
+                    <Link class={linkResetClass} to={accountPlaylistsRoute}>
+                      <span
+                        class={[
+                          navLinkClass,
+                          () =>
+                            isActive("/account/playlists") &&
+                            activeNavLinkClass,
+                        ]}
+                      >
+                        My Playlists
+                      </span>
+                    </Link>
+                    <Link class={linkResetClass} to={notificationsRoute}>
+                      <span
+                        class={[
+                          navLinkClass,
+                          () =>
+                            isActive("/notifications") && activeNavLinkClass,
+                        ]}
+                      >
+                        Inbox
+                        {Show({
+                          children: () => (
+                            <span class={unreadBadgeClass}>
+                              {() =>
+                                unreadCount() > 9 ? "9+" : String(unreadCount())
+                              }
+                            </span>
+                          ),
+                          when: () => unreadCount() > 0,
+                        })}
+                      </span>
+                    </Link>
+                    <Link class={linkResetClass} to={accountRoute}>
+                      <span
+                        class={[
+                          navLinkClass,
+                          () => pathname() === "/account" && activeNavLinkClass,
+                        ]}
+                      >
+                        {() => user()?.name ?? "Account"}
+                      </span>
+                    </Link>
+                    {Show({
+                      children: () => (
+                        <Link class={linkResetClass} to={adminRoute}>
+                          <span
+                            class={[
+                              navLinkClass,
+                              () => isActive("/admin") && activeNavLinkClass,
+                            ]}
+                          >
+                            Admin
+                          </span>
+                        </Link>
+                      ),
+                      when: isStaff,
+                    })}
+                    <Button onClick={handleSignOut} size="xs" variant="outline">
+                      Sign Out
+                    </Button>
+                  </>
+                ),
+                fallback: (
+                  <>
+                    <Link
+                      class={linkResetClass}
+                      search={redirectSearch}
+                      to={loginRoute}
+                    >
+                      <span
+                        class={[
+                          navLinkClass,
+                          () => isActive("/login") && activeNavLinkClass,
+                        ]}
+                      >
+                        Login
+                      </span>
+                    </Link>
+                    <Link
+                      class={linkResetClass}
+                      search={redirectSearch}
+                      to={signupRoute}
+                    >
+                      <span
+                        class={[
+                          navLinkClass,
+                          () => isActive("/signup") && activeNavLinkClass,
+                        ]}
+                      >
+                        Sign Up
+                      </span>
+                    </Link>
+                  </>
+                ),
+                when: () => user() !== null,
+              })}
+
               <IconButton
-                aria-label="Toggle color theme"
-                onClick={cycleTheme}
+                aria-label="Toggle color mode"
+                onClick={colorMode.cycle}
+                size="sm"
+                variant="ghost"
+              >
+                {() => {
+                  const pref = colorMode.preference();
+                  if (pref === "light") return <IconSun size={16} />;
+                  if (pref === "dark") return <IconMoon size={16} />;
+                  return <IconMonitor size={16} />;
+                }}
+              </IconButton>
+            </div>
+
+            <div class={mobileControlsClass}>
+              <IconButton
+                aria-label="Toggle color mode"
+                onClick={colorMode.cycle}
                 size="sm"
                 variant="ghost"
               >
@@ -275,54 +692,9 @@ export const RootLayout = (match: {
                 }}
               </IconButton>
 
-              {Show({
-                children: () => (
-                  <div class={actionsClass}>
-                    {Show({
-                      children: () => (
-                        <Link class={navLinkClass} to={uploadRoute}>
-                          Upload
-                        </Link>
-                      ),
-                      when: canUpload,
-                    })}
-                    <Link class={navLinkClass} to={accountPlaylistsRoute}>
-                      My Playlists
-                    </Link>
-                    <Link class={navLinkClass} to={notificationsRoute}>
-                      Notifications
-                    </Link>
-                    <Link class={navLinkClass} to={accountRoute}>
-                      {() => user()?.name ?? "Account"}
-                    </Link>
-                    {Show({
-                      children: () => (
-                        <Link class={navLinkClass} to={adminRoute}>
-                          Admin
-                        </Link>
-                      ),
-                      when: isStaff,
-                    })}
-                    <Button onClick={handleSignOut} size="sm" variant="outline">
-                      Sign Out
-                    </Button>
-                  </div>
-                ),
-                fallback: (
-                  <div class={actionsClass}>
-                    <Link class={navLinkClass} to={loginRoute}>
-                      Login
-                    </Link>
-                    <Link class={navLinkClass} to={signupRoute}>
-                      Sign Up
-                    </Link>
-                  </div>
-                ),
-                when: () => user() !== null,
-              })}
-
               <IconButton
-                aria-label="Toggle navigation menu"
+                aria-expanded={menu.value}
+                aria-label="Menu"
                 onClick={() => menu.send.Toggle()}
                 size="sm"
                 variant="ghost"
@@ -338,54 +710,287 @@ export const RootLayout = (match: {
             children: () => (
               <div class={mobileDrawerClass}>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={postsRoute}
                 >
-                  Posts
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/posts") && activeNavLinkClass,
+                    ]}
+                  >
+                    Posts
+                  </span>
                 </Link>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={playlistsRoute}
                 >
-                  Playlists
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/playlists") && activeNavLinkClass,
+                    ]}
+                  >
+                    Playlists
+                  </span>
                 </Link>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={usersRoute}
                 >
-                  Users
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/users") && activeNavLinkClass,
+                    ]}
+                  >
+                    Users
+                  </span>
                 </Link>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
+                  onClick={() => menu.send.Close()}
+                  to={randomRoute}
+                >
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/random") && activeNavLinkClass,
+                    ]}
+                  >
+                    Random
+                  </span>
+                </Link>
+                {Show({
+                  children: () => (
+                    <Link
+                      class={linkResetClass}
+                      onClick={() => menu.send.Close()}
+                      to={uploadRoute}
+                    >
+                      <span
+                        class={[
+                          navLinkClass,
+                          () => isActive("/upload") && activeNavLinkClass,
+                        ]}
+                      >
+                        Upload
+                      </span>
+                    </Link>
+                  ),
+                  when: canUpload,
+                })}
+                <Link
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={convertRoute}
                 >
-                  Convert
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/convert") && activeNavLinkClass,
+                    ]}
+                  >
+                    Convert
+                  </span>
                 </Link>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={wikiIndexRoute}
                 >
-                  Wiki
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/wiki") && activeNavLinkClass,
+                    ]}
+                  >
+                    Wiki
+                  </span>
                 </Link>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={newsIndexRoute}
                 >
-                  News
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/news") && activeNavLinkClass,
+                    ]}
+                  >
+                    News
+                  </span>
                 </Link>
                 <Link
-                  class={navLinkClass}
+                  class={linkResetClass}
                   onClick={() => menu.send.Close()}
                   to={helpRoute}
                 >
-                  Help
+                  <span
+                    class={[
+                      navLinkClass,
+                      () => isActive("/help") && activeNavLinkClass,
+                    ]}
+                  >
+                    Help
+                  </span>
                 </Link>
+
+                <div class={mobileSeparatorClass} />
+
+                {Show({
+                  children: () => (
+                    <>
+                      <Link
+                        class={linkResetClass}
+                        onClick={() => menu.send.Close()}
+                        to={accountRoute}
+                      >
+                        <span
+                          class={[
+                            navLinkClass,
+                            () =>
+                              pathname() === "/account" && activeNavLinkClass,
+                          ]}
+                        >
+                          {() => user()?.name ?? "Account"}
+                        </span>
+                      </Link>
+                      <Link
+                        class={linkResetClass}
+                        onClick={() => menu.send.Close()}
+                        to={accountPlaylistsRoute}
+                      >
+                        <span
+                          class={[
+                            navLinkClass,
+                            () =>
+                              isActive("/account/playlists") &&
+                              activeNavLinkClass,
+                          ]}
+                        >
+                          My Playlists
+                        </span>
+                      </Link>
+                      <Link
+                        class={linkResetClass}
+                        onClick={() => menu.send.Close()}
+                        to={notificationsRoute}
+                      >
+                        <span
+                          class={[
+                            navLinkClass,
+                            () =>
+                              isActive("/notifications") && activeNavLinkClass,
+                          ]}
+                        >
+                          Inbox
+                          {Show({
+                            children: () => (
+                              <span class={unreadBadgeClass}>
+                                {() =>
+                                  unreadCount() > 9
+                                    ? "9+"
+                                    : String(unreadCount())
+                                }
+                              </span>
+                            ),
+                            when: () => unreadCount() > 0,
+                          })}
+                        </span>
+                      </Link>
+                      {Show({
+                        children: () => (
+                          <Link
+                            class={linkResetClass}
+                            onClick={() => menu.send.Close()}
+                            to={adminRoute}
+                          >
+                            <span
+                              class={[
+                                navLinkClass,
+                                () => isActive("/admin") && activeNavLinkClass,
+                              ]}
+                            >
+                              Admin
+                            </span>
+                          </Link>
+                        ),
+                        when: isStaff,
+                      })}
+                      <Button
+                        onClick={handleSignOut}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Sign Out
+                      </Button>
+                    </>
+                  ),
+                  fallback: (
+                    <>
+                      <Link
+                        class={linkResetClass}
+                        onClick={() => menu.send.Close()}
+                        search={redirectSearch}
+                        to={loginRoute}
+                      >
+                        <span
+                          class={[
+                            navLinkClass,
+                            () => isActive("/login") && activeNavLinkClass,
+                          ]}
+                        >
+                          Login
+                        </span>
+                      </Link>
+                      <Link
+                        class={linkResetClass}
+                        onClick={() => menu.send.Close()}
+                        search={redirectSearch}
+                        to={signupRoute}
+                      >
+                        <span
+                          class={[
+                            navLinkClass,
+                            () => isActive("/signup") && activeNavLinkClass,
+                          ]}
+                        >
+                          Sign Up
+                        </span>
+                      </Link>
+                    </>
+                  ),
+                  when: () => user() !== null,
+                })}
+
+                <div class={mobileSeparatorClass} />
+
+                <div class={mobileThemeRowClass}>
+                  {COLOR_MODE_OPTIONS.map((option) => (
+                    <Button
+                      onClick={() => colorMode.setPreference(option.value)}
+                      size="xs"
+                      variant={
+                        colorMode.preference() === option.value
+                          ? "solid"
+                          : "outline"
+                      }
+                    >
+                      {() =>
+                        colorMode.preference() === option.value ? (
+                          <IconCheck size={12} />
+                        ) : null
+                      }
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
               </div>
             ),
             when: menu.value,
@@ -395,13 +1000,23 @@ export const RootLayout = (match: {
         <main class={mainClass} id="main-content" tabindex={-1}>
           {Show({
             children: () => (
-              <div class={suspendedBannerClass}>
-                <Alert status="warning" title="Account suspended">
-                  {() =>
-                    capabilities().suspensionReason ??
-                    "Your account is currently suspended from making changes."
-                  }
-                </Alert>
+              <div class={suspendedNoticeWrapperClass}>
+                <output
+                  aria-label="Account suspension"
+                  class={suspendedOutputClass}
+                >
+                  <p class={suspendedTitleClass}>
+                    Your account is suspended. Content changes are disabled.
+                  </p>
+                  {Show({
+                    children: (reason) => (
+                      <p class={suspendedReasonClass}>
+                        {() => `Reason: ${reason()}`}
+                      </p>
+                    ),
+                    when: () => capabilities().suspensionReason,
+                  })}
+                </output>
               </div>
             ),
             when: () => capabilities().suspended,
@@ -415,6 +1030,8 @@ export const RootLayout = (match: {
           class={srOnlyClass}
           id="route-announcer"
         />
+
+        {shortcutsView}
 
         <ToasterView
           items={toaster.items}

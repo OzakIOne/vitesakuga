@@ -3,32 +3,100 @@ import { Effect, Schema } from "effect";
 import { Reactivity } from "effect/reactivity";
 import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
-import { Link, type Route } from "sigil/router";
+import { Link, type Route, Router } from "sigil/router";
 import { watch } from "sigil/signal";
-import { loginRoute, postsTagRoute } from "src/app/route-defs";
+import { loginRoute, postsRoute, postsTagRoute } from "src/app/route-defs";
 import { ToasterService } from "src/app/toaster";
 import { key } from "src/lib/api/keys";
 import { PostWithVotesSchema, searchPosts } from "src/lib/api/posts";
 import { setTagFollowed } from "src/lib/api/tags";
+import { hasPermission } from "src/lib/auth/capabilities";
+import type { DiscoveryView } from "src/lib/posts/posts.schema";
 import { css } from "src/styles/css";
-import { Button } from "src/ui/button";
-import { EmptyState, Spinner } from "src/ui/feedback";
-import { Input, Select } from "src/ui/field";
-import { IconBookmark, IconBookmarkPlus, IconSearch } from "src/ui/icons";
+import { Button, IconButton } from "src/ui/button";
+import { Alert, EmptyState, Spinner } from "src/ui/feedback";
+import { Field, Input, Select } from "src/ui/field";
+import {
+  IconBookmark,
+  IconChevronDown,
+  IconChevronUp,
+  IconSearch,
+  IconSlidersHorizontal,
+} from "src/ui/icons";
+import { usePostModals } from "src/ui/post-modals";
+import {
+  DiscoverySummary,
+  DiscoveryViewSelector,
+  PopularTagsPanel,
+} from "src/ui/search-controls";
 
-import { PostCard } from "./PostCard";
+import { PostCard, type PostCardActions } from "./PostCard";
 
-type PostItem = Schema.Schema.Type<typeof PostWithVotesSchema>;
+type DateRange = "all" | "month" | "today" | "week";
+type SortBy = "newest" | "oldest";
 
 const pageClass = css.class({
   display: "flex",
   flexDirection: "column",
-  gap: 6,
+  gap: 5,
   marginInline: "auto",
   maxWidth: "7xl",
-  paddingBlock: 8,
+  paddingBlock: 6,
   paddingInline: 4,
-  width: "100%",
+  width: "full",
+});
+
+const mobileToggleClass = css.class({
+  display: "flex",
+  lg: { display: "none" },
+});
+
+const layoutGridClass = css.class({
+  alignItems: "start",
+  display: "grid",
+  gap: 6,
+  gridTemplateColumns: "minmax(0, 1fr)",
+  lg: {
+    gridTemplateColumns: "1fr 3fr",
+  },
+});
+
+const sidebarDesktopClass = css.class({
+  display: "none",
+  flexDirection: "column",
+  gap: 5,
+  lg: {
+    display: "flex",
+    position: "sticky",
+    top: "4.5rem",
+  },
+});
+
+const sidebarMobileOpenClass = css.class({
+  display: "flex",
+});
+
+const sidebarPanelClass = css.class({
+  backgroundColor: "$tone-50",
+  borderColor: "$tone-200",
+  borderRadius: "lg",
+  borderStyle: "solid",
+  borderWidth: "1px",
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  padding: 4,
+  _dark: {
+    backgroundColor: "$tone-900",
+    borderColor: "$tone-800",
+  },
+});
+
+const mainColumnClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 5,
+  minWidth: 0,
 });
 
 const headerClass = css.class({
@@ -40,13 +108,13 @@ const headerClass = css.class({
   flexWrap: "wrap",
   gap: 4,
   justifyContent: "space-between",
-  paddingBottom: 5,
+  paddingBottom: 4,
   _dark: {
     borderBottomColor: "$tone-800",
   },
 });
 
-const titleGroupClass = css.class({
+const titleWrapClass = css.class({
   display: "flex",
   flexDirection: "column",
   gap: 1,
@@ -54,14 +122,14 @@ const titleGroupClass = css.class({
 
 const titleClass = css.class({
   color: "$tone-900",
-  fontSize: "3xl",
+  fontSize: "2xl",
   fontWeight: "bold",
   _dark: {
-    color: "$tone-50",
+    color: "$tone-100",
   },
 });
 
-const metaClass = css.class({
+const subtitleClass = css.class({
   color: "$tone-600",
   fontSize: "sm",
   _dark: {
@@ -69,29 +137,18 @@ const metaClass = css.class({
   },
 });
 
-const filterBarClass = css.class({
-  backgroundColor: "$tone-50",
-  borderColor: "$tone-200",
-  borderRadius: "lg",
-  borderStyle: "solid",
-  borderWidth: "1px",
+const searchRowClass = css.class({
   display: "flex",
-  flexWrap: "wrap",
-  gap: 3,
-  padding: 4,
+  gap: 1.5,
+});
+
+const noteTextClass = css.class({
+  color: "$tone-500",
+  fontSize: "xs",
+  lineHeight: "relaxed",
   _dark: {
-    backgroundColor: "$tone-900",
-    borderColor: "$tone-800",
+    color: "$tone-400",
   },
-});
-
-const searchGrowClass = css.class({
-  flex: "1 1 0%",
-  minWidth: "220px",
-});
-
-const selectWrapClass = css.class({
-  minWidth: "150px",
 });
 
 const gridClass = css.class({
@@ -101,28 +158,20 @@ const gridClass = css.class({
   sm: {
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   },
-  lg: {
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  },
   xl: {
-    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
   },
 });
 
 const loadMoreWrapClass = css.class({
-  alignItems: "center",
   display: "flex",
   justifyContent: "center",
   paddingTop: 2,
 });
 
-const parseTags = (raw: string): ReadonlyArray<string> =>
-  raw
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0);
-
-const discoveryViewSchema = Schema.Literals([
+const DateRangeSchema = Schema.Literals(["all", "today", "week", "month"]);
+const SortBySchema = Schema.Literals(["newest", "oldest"]);
+const DiscoveryViewSchema = Schema.Literals([
   "chronological",
   "trending",
   "most-liked",
@@ -131,21 +180,48 @@ const discoveryViewSchema = Schema.Literals([
   "random-study",
 ]);
 
-const followTagMachine = valueMachine({
+const TagFilterSchema = Schema.Struct({
+  dateRange: DateRangeSchema,
+  q: Schema.String,
+  randomSeed: Schema.Int,
+  sortBy: SortBySchema,
+  view: DiscoveryViewSchema,
+});
+
+type TagFilterState = typeof TagFilterSchema.Type;
+
+const isDateRange = (value: string): value is DateRange =>
+  value === "all" || value === "today" || value === "week" || value === "month";
+
+const isSortBy = (value: string): value is SortBy =>
+  value === "newest" || value === "oldest";
+
+const ExtraPagesStateSchema = Schema.Struct({
+  error: Schema.NullOr(Schema.String),
+  hasMore: Schema.Boolean,
+  items: Schema.Array(PostWithVotesSchema),
+  lastPage: Schema.Number,
+});
+
+const followActionMachine = valueMachine({
+  events: {},
+  initial: false,
   name: "tag-follow-toggle",
+  schema: Schema.Boolean,
   task: {
     input: Schema.Struct({
-      followed: Schema.Boolean,
+      currentlyFollowed: Schema.Boolean,
       tagName: Schema.String,
     }),
     run: ({ input }) =>
       Effect.gen(function* () {
         const toaster = yield* ToasterService;
         const reactivity = yield* Reactivity.Reactivity;
-        yield* setTagFollowed({
-          followed: input.followed,
+        const effect = setTagFollowed({
+          followed: !input.currentlyFollowed,
           tagName: input.tagName,
-        }).pipe(
+        });
+        yield* effect.pipe(
           Effect.tap(() =>
             reactivity.invalidate([key("tagFollow", input.tagName)]),
           ),
@@ -153,9 +229,9 @@ const followTagMachine = valueMachine({
             Effect.sync(() => {
               toaster.push({
                 kind: "success",
-                title: input.followed
-                  ? `Following #${input.tagName}`
-                  : `Unfollowed #${input.tagName}`,
+                title: input.currentlyFollowed
+                  ? `Unfollowed #${input.tagName}`
+                  : `Following #${input.tagName}`,
               });
             }),
           ),
@@ -173,366 +249,505 @@ const followTagMachine = valueMachine({
   },
 });
 
-const queryDraftMachine = valueMachine({
-  events: {
-    Set: { q: Schema.String },
-  },
-  initial: (q: string) => q,
-  name: "tag-posts-query-draft",
-  on: {
-    Set: (_, { q }) => q,
-  },
-  schema: Schema.String,
-});
-
-type TagExtraPagesState = {
-  readonly extraPosts: ReadonlyArray<PostItem>;
-  readonly hasMore: boolean | null;
-  readonly loadedPage: number;
-};
-
-const INITIAL_TAG_EXTRA_PAGES: TagExtraPagesState = {
-  extraPosts: [],
-  hasMore: null,
-  loadedPage: 0,
-};
-
-const tagLoadMoreMachine = valueMachine({
-  events: {
-    Append: {
-      hasMore: Schema.Boolean,
-      page: Schema.Number,
-      posts: Schema.Array(PostWithVotesSchema),
-    },
-    Reset: {},
-  },
-  initial: INITIAL_TAG_EXTRA_PAGES,
-  name: "tag-posts-load-more",
-  on: {
-    Append: (state, { hasMore, page, posts }) => {
-      const seen = new Set(state.extraPosts.map((item) => item.id));
-      return {
-        extraPosts: [
-          ...state.extraPosts,
-          ...posts.filter((item) => !seen.has(item.id)),
-        ],
-        hasMore,
-        loadedPage: page,
-      };
-    },
-    Reset: () => ({
-      extraPosts: [],
-      hasMore: null,
-      loadedPage: 0,
-    }),
-  },
-  schema: Schema.Struct({
-    extraPosts: Schema.Array(PostWithVotesSchema),
-    hasMore: Schema.NullOr(Schema.Boolean),
-    loadedPage: Schema.Number,
-  }),
-  task: {
-    input: Schema.Struct({
-      dateRange: Schema.Literals(["all", "today", "week", "month"]),
-      page: Schema.Number,
-      q: Schema.String,
-      sortBy: Schema.Literals(["newest", "oldest"]),
-      tags: Schema.Array(Schema.String),
-      view: discoveryViewSchema,
-    }),
-    run: ({ input }) =>
-      Effect.gen(function* () {
-        const toaster = yield* ToasterService;
-        return yield* searchPosts({
-          includePopularTags: false,
-          params: {
-            dateRange: input.dateRange,
-            page: input.page,
-            q: input.q,
-            randomSeed: 0,
-            sortBy: input.sortBy,
-            tags: input.tags,
-            view: input.view,
-          },
-        }).pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              toaster.push({
-                description: error.message,
-                kind: "error",
-                title: "Failed to load more posts",
-              });
-              return null;
-            }),
-          ),
-        );
-      }),
-  },
-});
-
-const TagFollowButton = (props: {
-  readonly followed: () => boolean;
-  readonly isSignedIn: () => boolean;
-  readonly onToggle: () => void;
-  readonly running: () => boolean;
-  readonly tagName: string;
-}) =>
-  Show({
-    children: () =>
-      props.followed() ? (
-        <Button
-          disabled={props.running}
-          onClick={props.onToggle}
-          size="sm"
-          variant="outline"
-        >
-          <IconBookmark size={15} />
-          Following
-        </Button>
-      ) : (
-        <Button
-          disabled={props.running}
-          onClick={props.onToggle}
-          size="sm"
-          variant="solid"
-        >
-          <IconBookmarkPlus size={15} />
-          Follow #{props.tagName}
-        </Button>
-      ),
-    fallback: (
-      <Link
-        search={{
-          redirect: `/posts/tags/${encodeURIComponent(props.tagName)}`,
-        }}
-        to={loginRoute}
-      >
-        <Button size="sm" variant="outline">
-          Sign in to follow
-        </Button>
-      </Link>
-    ),
-    when: props.isSignedIn,
-  });
-
 const TagPostsPage = (match: Route.MatchHandle<typeof postsTagRoute>) =>
   Effect.gen(function* () {
-    const followAction = yield* useMachine(followTagMachine);
-    const queryDraft = yield* useMachine(queryDraftMachine, {
-      input: match.search().q,
-    });
-    const more = yield* useMachine(tagLoadMoreMachine);
+    const router = yield* Router;
+    const toaster = yield* ToasterService;
+    const modals = yield* usePostModals();
+    const followAction = yield* useMachine(followActionMachine);
 
-    watch(() => {
-      queryDraft.send.Set({ q: match.search().q });
-    });
+    const mobileFiltersOpen = yield* useMachine(
+      valueMachine({
+        events: { Toggle: {} },
+        initial: false,
+        name: "tag-mobile-filters",
+        on: { Toggle: (open) => !open },
+        schema: Schema.Boolean,
+      }),
+    );
 
-    watch(() => {
-      void match.data();
-      more.send.Reset();
-    });
-
-    watch(() => {
-      const result = more.result();
-      if (result !== undefined && result !== null) {
-        more.send.Append({
-          hasMore: result.meta.pagination.hasMore,
-          page: result.meta.pagination.currentPage,
-          posts: result.data,
-        });
-        more.reset();
-      }
-    });
-
-    const isSignedIn = () => match.context().user !== null;
-    const isFollowed = () => match.data().followState.followed;
-
-    const allPosts = (): ReadonlyArray<PostItem> => {
-      const base = match.data().results.data;
-      const extra = more.value().extraPosts;
-      if (extra.length === 0) {
-        return base;
-      }
-      const seen = new Set(base.map((item) => item.id));
-      return [...base, ...extra.filter((item) => !seen.has(item.id))];
-    };
-
-    const hasMore = (): boolean => {
-      const override = more.value().hasMore;
-      return override !== null
-        ? override
-        : match.data().results.meta.pagination.hasMore;
-    };
-
-    const handleFilterSubmit = (event: SubmitEvent) => {
-      event.preventDefault();
-      match.setSearch({ q: queryDraft.value().trim() });
-    };
-
-    const handleLoadMore = () => {
+    const makeDraft = (): TagFilterState => {
       const s = match.search();
-      const extraTags = parseTags(s.tags);
-      const mergedTags = Array.from(new Set([match.params.tag, ...extraTags]));
-      const currentPage = Math.max(
-        match.data().results.meta.pagination.currentPage,
-        more.value().loadedPage,
-      );
-      more.run({
-        dateRange: s.dateRange,
-        page: currentPage + 1,
-        q: s.q,
-        sortBy: s.sortBy,
-        tags: mergedTags,
-        view: s.view,
-      });
+      return {
+        dateRange: s.dateRange ?? "all",
+        q: s.q ?? "",
+        randomSeed: s.randomSeed ?? 0,
+        sortBy: s.sortBy ?? "newest",
+        view: s.view ?? "chronological",
+      };
     };
+
+    const filters = yield* useMachine(
+      valueMachine({
+        events: {
+          Reset: {},
+          SetDateRange: { dateRange: DateRangeSchema },
+          SetQuery: { q: Schema.String },
+          SetSortBy: { sortBy: SortBySchema },
+          SetView: {
+            randomSeed: Schema.NullOr(Schema.Int),
+            view: DiscoveryViewSchema,
+          },
+          Sync: { draft: TagFilterSchema },
+        },
+        initial: makeDraft(),
+        name: "tag-posts-filters",
+        on: {
+          Reset: (): TagFilterState => ({
+            dateRange: "all",
+            q: "",
+            randomSeed: 0,
+            sortBy: "newest",
+            view: "chronological",
+          }),
+          SetDateRange: (state, { dateRange }) => ({ ...state, dateRange }),
+          SetQuery: (state, { q }) => ({ ...state, q }),
+          SetSortBy: (state, { sortBy }) => ({ ...state, sortBy }),
+          SetView: (state, { randomSeed, view }) => ({
+            ...state,
+            randomSeed: randomSeed ?? state.randomSeed,
+            view,
+          }),
+          Sync: (_, { draft }) => draft,
+        },
+        schema: TagFilterSchema,
+        task: {
+          input: Schema.Struct({ replace: Schema.optional(Schema.Boolean) }),
+          run: ({ input, value }) => {
+            const search = {
+              dateRange: value.dateRange,
+              q: value.q.trim(),
+              randomSeed: value.randomSeed,
+              sortBy: value.sortBy,
+              view: value.view,
+            };
+            const params = { tag: match.params.tag };
+            return input.replace
+              ? router.navigate(postsTagRoute, {
+                  params,
+                  replace: true,
+                  search,
+                })
+              : router.navigate(postsTagRoute, { params, search });
+          },
+        },
+      }),
+    );
+
+    const initialExtraPages: typeof ExtraPagesStateSchema.Type = {
+      error: null,
+      hasMore: match.data().results.meta.pagination.hasMore,
+      items: [],
+      lastPage: 0,
+    };
+
+    const extraPages = yield* useMachine(
+      valueMachine({
+        events: {
+          Append: {
+            hasMore: Schema.Boolean,
+            items: Schema.Array(PostWithVotesSchema),
+            page: Schema.Number,
+          },
+          Reset: { hasMore: Schema.Boolean },
+          SetError: { error: Schema.NullOr(Schema.String) },
+        },
+        initial: initialExtraPages,
+        name: "tag-posts-extra-pages",
+        on: {
+          Append: (state, { hasMore, items, page }) => ({
+            error: null,
+            hasMore,
+            items: [...state.items, ...items],
+            lastPage: page,
+          }),
+          Reset: (_, { hasMore }) => ({
+            error: null,
+            hasMore,
+            items: [],
+            lastPage: 0,
+          }),
+          SetError: (state, { error }) => ({ ...state, error }),
+        },
+        schema: ExtraPagesStateSchema,
+        task: {
+          run: ({ value }) =>
+            Effect.gen(function* () {
+              const s = match.search();
+              const nextPage = value.lastPage + 1;
+              yield* searchPosts({
+                includePopularTags: false,
+                params: {
+                  dateRange: s.dateRange ?? "all",
+                  page: nextPage,
+                  q: s.q ?? "",
+                  randomSeed: s.randomSeed ?? 0,
+                  sortBy: s.sortBy ?? "newest",
+                  tags: [match.params.tag],
+                  view: s.view ?? "chronological",
+                },
+              }).pipe(
+                Effect.tap((res) =>
+                  Effect.sync(() => {
+                    extraPages.send.Append({
+                      hasMore: res.meta.pagination.hasMore,
+                      items: res.data,
+                      page: nextPage,
+                    });
+                  }),
+                ),
+                Effect.catch((error) =>
+                  Effect.sync(() => {
+                    extraPages.send.SetError({ error: error.message });
+                  }),
+                ),
+              );
+            }),
+        },
+      }),
+    );
+
+    let lastSig = "";
+    watch(() => {
+      const sig = `${match.params.tag}:${JSON.stringify(match.search())}`;
+      if (sig !== lastSig) {
+        lastSig = sig;
+        filters.send.Sync({ draft: makeDraft() });
+        extraPages.send.Reset({
+          hasMore: match.data().results.meta.pagination.hasMore,
+        });
+      }
+    });
+
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearDebounce = () => {
+      if (debounceTimer !== undefined) {
+        clearTimeout(debounceTimer);
+        debounceTimer = undefined;
+      }
+    };
+    yield* Effect.addFinalizer(() => Effect.sync(clearDebounce));
+
+    const scheduleAutoSearch = (q: string) => {
+      clearDebounce();
+      const trimmed = q.trim();
+      if (trimmed.length > 2 || trimmed.length === 0) {
+        debounceTimer = setTimeout(() => {
+          filters.run({ replace: true });
+        }, 500);
+      }
+    };
+
+    const user = () => match.context().user;
+    const capabilities = () => match.context().capabilities;
+    const canFollow = () => {
+      const caps = capabilities();
+      return caps.hasMutationActor && !caps.suspended;
+    };
+    const followed = () => match.data().followState.followed;
+    const currentView = (): DiscoveryView =>
+      match.search().view ?? "chronological";
+    const popularTags = () => match.data().results.meta.popularTags;
+    const allPosts = () => [
+      ...match.data().results.data,
+      ...extraPages.value().items,
+    ];
+    const hasMore = () => extraPages.value().hasMore;
+    const loadError = () => extraPages.value().error;
+
+    const cardActions = (): PostCardActions => ({
+      canAddToPlaylist: hasPermission({
+        capabilities: capabilities(),
+        permission: "playlists:edit-own",
+      }),
+      canReport: capabilities().hasMutationActor && !capabilities().suspended,
+      onAddToPlaylist: (postId) => modals.openPlaylistModal(postId),
+      onReport: (postId) => modals.openReportModal(postId),
+      onShare: (postId) => {
+        if (
+          globalThis.window !== undefined &&
+          globalThis.navigator?.clipboard !== undefined
+        ) {
+          const url = `${globalThis.window.location.origin}/posts/${postId}`;
+          void globalThis.navigator.clipboard.writeText(url).then(
+            () => toaster.push({ kind: "success", title: "Post link copied" }),
+            () =>
+              toaster.push({
+                kind: "error",
+                title: "Could not copy post link",
+              }),
+          );
+        }
+      },
+    });
 
     return (
       <div class={pageClass}>
-        <header class={headerClass}>
-          <div class={titleGroupClass}>
-            <h1 class={titleClass}>#{match.params.tag}</h1>
-            <span class={metaClass}>
-              {() => {
-                const total = match.data().results.meta.pagination.total;
-                return `${total} ${total === 1 ? "post" : "posts"} tagged #${match.params.tag}`;
-              }}
-            </span>
-          </div>
-
-          <TagFollowButton
-            followed={isFollowed}
-            isSignedIn={isSignedIn}
-            onToggle={() =>
-              followAction.run({
-                followed: !isFollowed(),
-                tagName: match.params.tag,
-              })
+        <div class={mobileToggleClass}>
+          <Button
+            aria-expanded={mobileFiltersOpen.value}
+            onClick={() => mobileFiltersOpen.send.Toggle()}
+            size="sm"
+            variant="outline"
+          >
+            <IconSlidersHorizontal size={14} />
+            Filters & Popular Tags
+            {() =>
+              mobileFiltersOpen.value() ? (
+                <IconChevronUp size={14} />
+              ) : (
+                <IconChevronDown size={14} />
+              )
             }
-            running={followAction.running}
-            tagName={match.params.tag}
-          />
-        </header>
-
-        <form class={filterBarClass} onSubmit={handleFilterSubmit}>
-          <div class={searchGrowClass}>
-            <Input
-              aria-label="Filter posts within tag"
-              onInput={(event) => {
-                const target = event.currentTarget;
-                if (target instanceof HTMLInputElement) {
-                  queryDraft.send.Set({ q: target.value });
-                }
-              }}
-              placeholder={`Search within #${match.params.tag}...`}
-              type="search"
-              value={queryDraft.value}
-            />
-          </div>
-
-          <div class={selectWrapClass}>
-            <Select
-              aria-label="Date range"
-              onChange={(event) => {
-                const target = event.currentTarget;
-                if (
-                  target instanceof HTMLSelectElement &&
-                  (target.value === "all" ||
-                    target.value === "today" ||
-                    target.value === "week" ||
-                    target.value === "month")
-                ) {
-                  match.setSearch({ dateRange: target.value });
-                }
-              }}
-              value={() => match.search().dateRange}
-            >
-              <option value="all">All time</option>
-              <option value="today">Today</option>
-              <option value="week">This week</option>
-              <option value="month">This month</option>
-            </Select>
-          </div>
-
-          <div class={selectWrapClass}>
-            <Select
-              aria-label="Sort order"
-              onChange={(event) => {
-                const target = event.currentTarget;
-                if (
-                  target instanceof HTMLSelectElement &&
-                  (target.value === "newest" || target.value === "oldest")
-                ) {
-                  match.setSearch({ sortBy: target.value });
-                }
-              }}
-              value={() => match.search().sortBy}
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-            </Select>
-          </div>
-
-          <Button type="submit" variant="solid">
-            <IconSearch size={16} />
-            Filter
           </Button>
-        </form>
+        </div>
 
-        {Show({
-          children: (
-            <div class={gridClass}>
-              {For({
-                children: (post) => <PostCard post={post} />,
-                each: allPosts,
-                key: (post) => post.id,
+        <div class={layoutGridClass}>
+          <aside
+            aria-label="Tag filters"
+            class={[
+              sidebarDesktopClass,
+              () => mobileFiltersOpen.value() && sidebarMobileOpenClass,
+            ]}
+          >
+            <form
+              class={sidebarPanelClass}
+              onSubmit={(event) => {
+                event.preventDefault();
+                clearDebounce();
+                filters.run({});
+              }}
+            >
+              <div class={searchRowClass}>
+                <Input
+                  aria-label="Search within tag"
+                  id="search-input"
+                  onInput={(event) => {
+                    if (event.currentTarget instanceof HTMLInputElement) {
+                      const q = event.currentTarget.value;
+                      filters.send.SetQuery({ q });
+                      scheduleAutoSearch(q);
+                    }
+                  }}
+                  placeholder={`Search within #${match.params.tag}...`}
+                  value={() => filters.value().q}
+                />
+                <IconButton
+                  aria-label="Search"
+                  size="md"
+                  type="submit"
+                  variant="solid"
+                >
+                  <IconSearch size={16} />
+                </IconButton>
+              </div>
+            </form>
+
+            <div class={sidebarPanelClass}>
+              <DiscoveryViewSelector
+                currentView={currentView}
+                isAuthenticated={() => user() !== null}
+                onSelectView={(view, randomSeed) => {
+                  filters.send.SetView({
+                    randomSeed: randomSeed ?? null,
+                    view,
+                  });
+                  filters.run({});
+                }}
+              />
+
+              {Show({
+                children: () => (
+                  <>
+                    <Field htmlFor="tag-sort-by" label="Sort by">
+                      <Select
+                        id="tag-sort-by"
+                        onChange={(event) => {
+                          if (
+                            event.currentTarget instanceof HTMLSelectElement &&
+                            isSortBy(event.currentTarget.value)
+                          ) {
+                            filters.send.SetSortBy({
+                              sortBy: event.currentTarget.value,
+                            });
+                            filters.run({});
+                          }
+                        }}
+                        value={() => filters.value().sortBy}
+                      >
+                        <option value="newest">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                      </Select>
+                    </Field>
+
+                    <Field htmlFor="tag-date-range" label="Date range">
+                      <Select
+                        id="tag-date-range"
+                        onChange={(event) => {
+                          if (
+                            event.currentTarget instanceof HTMLSelectElement &&
+                            isDateRange(event.currentTarget.value)
+                          ) {
+                            filters.send.SetDateRange({
+                              dateRange: event.currentTarget.value,
+                            });
+                            filters.run({});
+                          }
+                        }}
+                        value={() => filters.value().dateRange}
+                      >
+                        <option value="all">All time</option>
+                        <option value="today">Today</option>
+                        <option value="week">Past week</option>
+                        <option value="month">Past month</option>
+                      </Select>
+                    </Field>
+                  </>
+                ),
+                fallback: (
+                  <p class={noteTextClass}>
+                    This view controls its own time window and ordering. Search
+                    and tag filters still apply.
+                  </p>
+                ),
+                when: () => currentView() === "chronological",
               })}
             </div>
-          ),
-          fallback: (
-            <EmptyState
-              action={
-                <Button
-                  onClick={() =>
-                    match.setSearch({
-                      dateRange: "all",
-                      q: "",
-                      sortBy: "newest",
-                      tags: "",
-                      view: "chronological",
-                    })
-                  }
-                  size="sm"
-                  variant="outline"
-                >
-                  Clear filters
-                </Button>
-              }
-              description={`No posts matched your filters for #${match.params.tag}.`}
-              title="No posts found"
-            />
-          ),
-          when: () => allPosts().length > 0,
-        })}
 
-        {Show({
-          children: (
-            <div class={loadMoreWrapClass}>
-              <Button
-                disabled={more.running}
-                onClick={handleLoadMore}
-                variant="outline"
-              >
-                {Show({
-                  children: <Spinner size={14} />,
-                  when: more.running,
-                })}
-                {() => (more.running() ? "Loading..." : "Load More")}
-              </Button>
-            </div>
-          ),
-          when: hasMore,
-        })}
+            {Show({
+              children: () => (
+                <div class={sidebarPanelClass}>
+                  <PopularTagsPanel tags={popularTags} />
+                </div>
+              ),
+              when: () => popularTags().length > 0,
+            })}
+          </aside>
+
+          <section class={mainColumnClass}>
+            <header class={headerClass}>
+              <div class={titleWrapClass}>
+                <h1 class={titleClass}>#{match.params.tag}</h1>
+                <p class={subtitleClass}>
+                  {() => {
+                    const total = match.data().results.meta.pagination.total;
+                    return `${total} ${total === 1 ? "post" : "posts"} tagged #${match.params.tag}`;
+                  }}
+                </p>
+              </div>
+
+              {Show({
+                children: () =>
+                  Show({
+                    children: () => (
+                      <Button
+                        aria-pressed={followed}
+                        disabled={followAction.running}
+                        onClick={() =>
+                          followAction.run({
+                            currentlyFollowed: followed(),
+                            tagName: match.params.tag,
+                          })
+                        }
+                        size="sm"
+                        variant={followed() ? "solid" : "outline"}
+                      >
+                        <IconBookmark size={14} />
+                        {() => (followed() ? "Following" : "Follow tag")}
+                      </Button>
+                    ),
+                    when: canFollow,
+                  }),
+                fallback: (
+                  <Link
+                    search={{ redirect: `/posts/tags/${match.params.tag}` }}
+                    to={loginRoute}
+                  >
+                    <Button size="sm" variant="outline">
+                      Sign in to follow
+                    </Button>
+                  </Link>
+                ),
+                when: () => user() !== null,
+              })}
+            </header>
+
+            <DiscoverySummary currentView={currentView} />
+
+            {Show({
+              children: (err) => (
+                <Alert status="error" title="Could not load more posts">
+                  <p>{err}</p>
+                  <Button
+                    onClick={() => extraPages.run()}
+                    size="xs"
+                    variant="outline"
+                  >
+                    Retry
+                  </Button>
+                </Alert>
+              ),
+              when: loadError,
+            })}
+
+            {Show({
+              children: () => (
+                <>
+                  <div class={gridClass}>
+                    {For({
+                      children: (post) => (
+                        <PostCard actions={cardActions()} post={post} />
+                      ),
+                      each: allPosts,
+                      key: (post) => post.id,
+                    })}
+                  </div>
+
+                  {Show({
+                    children: () => (
+                      <div class={loadMoreWrapClass}>
+                        <Button
+                          disabled={extraPages.running}
+                          onClick={() => extraPages.run()}
+                          size="md"
+                          variant="outline"
+                        >
+                          {() =>
+                            extraPages.running() ? (
+                              <>
+                                <Spinner size={14} />
+                                Loading...
+                              </>
+                            ) : (
+                              "Load More"
+                            )
+                          }
+                        </Button>
+                      </div>
+                    ),
+                    when: hasMore,
+                  })}
+                </>
+              ),
+              fallback: (
+                <EmptyState
+                  action={
+                    <Link to={postsRoute}>
+                      <Button size="sm" variant="outline">
+                        Browse all posts
+                      </Button>
+                    </Link>
+                  }
+                  description="No posts found with this tag and current filters."
+                  title={`No posts for #${match.params.tag}`}
+                />
+              ),
+              when: () => allPosts().length > 0,
+            })}
+          </section>
+        </div>
+
+        {modals.view}
       </div>
     );
   });

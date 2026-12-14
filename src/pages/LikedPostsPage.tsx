@@ -32,7 +32,7 @@ const backLinkClass = css.class({
   fontWeight: "medium",
   gap: "1",
   textDecoration: "none",
-  width: "fit",
+  width: "fit-content",
   _hover: {
     color: "$tone-900",
   },
@@ -101,8 +101,7 @@ const cardClass = css.class({
   flexDirection: "column",
   overflow: "hidden",
   textDecoration: "none",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _hover: {
     borderColor: "$accent-500",
   },

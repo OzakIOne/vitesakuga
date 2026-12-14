@@ -68,6 +68,7 @@ const postSearchParams = {
   dateRange: Route.withDefault(DateRangeSchema, "all"),
   q: Route.withDefault(Schema.String, ""),
   randomSeed: Route.withDefault(Schema.Int, 0),
+  seriesTitle: Route.withDefault(Schema.String, ""),
   sortBy: Route.withDefault(SortBySchema, "newest"),
   tags: Route.withDefault(Schema.String, ""),
   view: Route.withDefault(DiscoveryViewSchema, "chronological"),
@@ -126,19 +127,25 @@ export const indexRoute = Route.make(rootRoute, {
 export const postsRoute = Route.make(rootRoute, {
   search: postSearchParams,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) =>
-    searchPosts({
+  loader: ({ deps }) => {
+    const trimmedSeries = deps.seriesTitle.trim();
+    const baseParams = {
+      dateRange: deps.dateRange,
+      page: 0,
+      q: deps.q,
+      randomSeed: deps.randomSeed,
+      sortBy: deps.sortBy,
+      tags: parseTagList(deps.tags),
+      view: deps.view,
+    };
+    return searchPosts({
       includePopularTags: true,
-      params: {
-        dateRange: deps.dateRange,
-        page: 0,
-        q: deps.q,
-        randomSeed: deps.randomSeed,
-        sortBy: deps.sortBy,
-        tags: parseTagList(deps.tags),
-        view: deps.view,
-      },
-    }),
+      params:
+        trimmedSeries.length > 0
+          ? { ...baseParams, seriesTitle: trimmedSeries }
+          : baseParams,
+    });
+  },
   meta: () => ({ title: "Browse Posts — ViteSakuga" }),
   path: "posts",
   reactivityKeys: () => [key("posts")],

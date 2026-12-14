@@ -42,6 +42,7 @@ export default (match: Route.MatchHandle<typeof newsArticleRoute>) =>
         const doc = match.data();
         return (
           <EditorialShell
+            eyebrow="News"
             meta={
               <div class={metaRowClass}>
                 <Link class={backLinkClass} to={newsIndexRoute}>

@@ -72,8 +72,7 @@ const tabLinkClass = css.class({
   fontWeight: "medium",
   paddingBlock: "2",
   paddingInline: "3",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _hover: {
     backgroundColor: "$tone-100",
     color: "$tone-900",

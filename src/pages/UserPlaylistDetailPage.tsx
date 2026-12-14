@@ -128,8 +128,7 @@ const cardClass = css.class({
   flexDirection: "column",
   overflow: "hidden",
   textDecoration: "none",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _hover: {
     borderColor: "$accent-500",
   },

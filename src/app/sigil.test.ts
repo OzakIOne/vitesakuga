@@ -47,8 +47,8 @@ const makeMockServerFns = (options?: { readonly authenticated?: boolean }) =>
             return Effect.succeed({ hasPassword: true });
           case "getAllPopularTags":
             return Effect.succeed([
-              { count: 12, name: "effects" },
-              { count: 8, name: "fighting" },
+              { id: 1, name: "effects", postCount: 12 },
+              { id: 2, name: "fighting", postCount: 8 },
             ]);
           case "getAllTags":
             return Effect.succeed([
@@ -73,6 +73,8 @@ const makeMockServerFns = (options?: { readonly authenticated?: boolean }) =>
                 popularTags: [],
               },
             });
+          case "fetchNotifications":
+            return Effect.succeed([]);
           case "fetchUsers":
             return Effect.succeed([]);
           case "fetchPublicPlaylists":
@@ -108,8 +110,33 @@ describe("ViteSakuga Sigil app", () => {
       });
 
       yield* scene.expect(role("link", { name: "ViteSakuga" })).toBeVisible;
-      yield* scene.expect(role("link", { name: "#effects" })).toBeVisible;
+      yield* scene.expect(role("link", { name: /#effects/ })).toBeVisible;
       yield* scene.expect(role("link", { name: "Login" })).toBeVisible;
+      yield* scene.expect(role("button", { name: "Keyboard shortcuts" }))
+        .toBeVisible;
+    }),
+  );
+
+  it.effect("navigates to /posts via G then P keyboard shortcut", () =>
+    Effect.gen(function* () {
+      const scene = yield* Scene.make(RouterView(), {
+        layers: [
+          makeMockServerFns(),
+          ToasterLive,
+          ColorModeLive,
+          Router.layer({ pages, root: rootRoute }),
+        ],
+        url: "/",
+      });
+
+      globalThis.window.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "g" }),
+      );
+      globalThis.window.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "p" }),
+      );
+
+      yield* scene.expectUrl("/posts");
     }),
   );
 

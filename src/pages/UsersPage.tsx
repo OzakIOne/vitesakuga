@@ -68,8 +68,7 @@ const cardClass = css.class({
   gap: "3.5",
   padding: "4",
   textDecoration: "none",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _hover: {
     borderColor: "$accent-500",
   },

@@ -3,55 +3,62 @@ import { Effect, Schema } from "effect";
 import { Reactivity } from "effect/reactivity";
 import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
-import { Link, Router, type Route } from "sigil/router";
-import { indexRoute, postsRoute, postsTagRoute } from "src/app/route-defs";
+import { Link, type Route, Router } from "sigil/router";
+import {
+  indexRoute,
+  loginRoute,
+  postsRoute,
+  postsTagRoute,
+} from "src/app/route-defs";
 import { ToasterService } from "src/app/toaster";
 import { key } from "src/lib/api/keys";
 import { deleteSavedSearch, saveSearch } from "src/lib/api/saved-searches";
 import { css } from "src/styles/css";
 import { Button, IconButton } from "src/ui/button";
-import { Badge, EmptyState } from "src/ui/feedback";
-import { Input } from "src/ui/field";
-import { IconBookmarkPlus, IconSearch, IconTrash2 } from "src/ui/icons";
+import { EmptyState } from "src/ui/feedback";
+import { Field, Input } from "src/ui/field";
+import { IconBookmark, IconSearch, IconTrash2 } from "src/ui/icons";
+import { DialogModal } from "src/ui/overlay";
+import { TagCombobox } from "src/ui/search-controls";
 
 const pageClass = css.class({
+  alignItems: "center",
   display: "flex",
   flexDirection: "column",
   gap: 8,
+  justifyContent: "center",
   marginInline: "auto",
-  maxWidth: "7xl",
-  paddingBlock: 8,
+  maxWidth: "4xl",
+  minHeight: "calc(100dvh - 3.5rem)",
+  paddingBlock: 12,
   paddingInline: 4,
-  width: "100%",
+  width: "full",
 });
 
-const heroClass = css.class({
-  backgroundColor: "$tone-50",
-  borderColor: "$tone-200",
-  borderRadius: "xl",
-  borderStyle: "solid",
-  borderWidth: "1px",
+const heroHeaderClass = css.class({
   display: "flex",
   flexDirection: "column",
-  gap: 5,
-  padding: 6,
-  _dark: {
-    backgroundColor: "$tone-900",
-    borderColor: "$tone-800",
-  },
+  gap: 2,
+  maxWidth: "xl",
+  textAlign: "center",
+  width: "full",
 });
 
-const heroTitleClass = css.class({
-  color: "$tone-900",
-  fontSize: "3xl",
+const titleClass = css.class({
+  color: "$tone-950",
+  fontSize: "4xl",
   fontWeight: "bold",
-  lineHeight: "1.2",
+  letterSpacing: "tight",
+  lineHeight: "tight",
+  sm: {
+    fontSize: "5xl",
+  },
   _dark: {
-    color: "$tone-50",
+    color: "$white",
   },
 });
 
-const heroSubtitleClass = css.class({
+const subtitleClass = css.class({
   color: "$tone-600",
   fontSize: "base",
   _dark: {
@@ -59,158 +66,157 @@ const heroSubtitleClass = css.class({
   },
 });
 
-const searchFormClass = css.class({
+const searchBoxCardClass = css.class({
   display: "flex",
-  flexWrap: "wrap",
+  flexDirection: "column",
+  gap: 3,
+  maxWidth: "xl",
+  width: "full",
+});
+
+const searchRowClass = css.class({
+  display: "flex",
   gap: 2,
+  width: "full",
 });
 
 const searchInputWrapClass = css.class({
-  flex: "1 1 0%",
-  minWidth: "240px",
+  flex: "1",
 });
 
-const sectionClass = css.class({
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-});
-
-const sectionHeaderClass = css.class({
+const savedActionsRowClass = css.class({
   alignItems: "center",
   display: "flex",
   flexWrap: "wrap",
-  justifyContent: "space-between",
   gap: 2,
+  justifyContent: "space-between",
 });
 
-const sectionTitleClass = css.class({
-  color: "$tone-900",
-  fontSize: "xl",
-  fontWeight: "semibold",
-  _dark: {
-    color: "$tone-100",
-  },
-});
-
-const pillsWrapClass = css.class({
+const savedActionsGroupClass = css.class({
+  alignItems: "center",
   display: "flex",
   flexWrap: "wrap",
   gap: 2,
 });
 
-const tagPillClass = css.class({
-  backgroundColor: "$white",
-  borderColor: "$tone-300",
-  borderRadius: "full",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  color: "$tone-700",
-  cursor: "pointer",
+const loginPromptLinkClass = css.class({
+  color: "$accent-600",
   fontSize: "xs",
   fontWeight: "medium",
-  paddingBlock: 1.5,
-  paddingInline: 3,
-  _dark: {
-    backgroundColor: "$tone-800",
-    borderColor: "$tone-700",
-    color: "$tone-200",
-  },
-  _hover: {
-    borderColor: "$accent-500",
-    color: "$accent-600",
-  },
-});
-
-const tagPillActiveClass = css.class({
-  backgroundColor: "$accent-600",
-  borderColor: "$accent-600",
-  borderRadius: "full",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  color: "$white",
-  cursor: "pointer",
-  fontSize: "xs",
-  fontWeight: "medium",
-  paddingBlock: 1.5,
-  paddingInline: 3,
-});
-
-const popularTagLinkClass = css.class({
-  alignItems: "center",
-  backgroundColor: "$white",
-  borderColor: "$tone-200",
-  borderRadius: "lg",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  color: "$tone-900",
-  display: "inline-flex",
-  fontSize: "sm",
-  fontWeight: "medium",
-  gap: 2,
-  paddingBlock: 2,
-  paddingInline: 3,
   textDecoration: "none",
-  _dark: {
-    backgroundColor: "$tone-900",
-    borderColor: "$tone-800",
-    color: "$tone-100",
-  },
   _hover: {
-    borderColor: "$accent-500",
-    color: "$accent-600",
-  },
-});
-
-const savedGridClass = css.class({
-  display: "grid",
-  gap: 3,
-  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
-  md: {
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  },
-  lg: {
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  },
-});
-
-const savedCardClass = css.class({
-  alignItems: "center",
-  backgroundColor: "$white",
-  borderColor: "$tone-200",
-  borderRadius: "lg",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  display: "flex",
-  gap: 3,
-  justifyContent: "space-between",
-  padding: 3.5,
-  _dark: {
-    backgroundColor: "$tone-900",
-    borderColor: "$tone-800",
-  },
-});
-
-const savedInfoClass = css.class({
-  display: "flex",
-  flex: "1 1 0%",
-  flexDirection: "column",
-  gap: 1,
-  minWidth: 0,
-});
-
-const savedNameLinkClass = css.class({
-  color: "$tone-900",
-  fontSize: "sm",
-  fontWeight: "semibold",
-  textDecoration: "none",
-  _dark: {
-    color: "$tone-100",
-  },
-  _hover: {
-    color: "$accent-600",
     textDecoration: "underline",
   },
+  _dark: {
+    color: "$accent-400",
+  },
+});
+
+const popularSectionClass = css.class({
+  alignItems: "center",
+  display: "flex",
+  flexDirection: "column",
+  gap: 3,
+  maxWidth: "md",
+  width: "full",
+});
+
+const popularTitleClass = css.class({
+  color: "$tone-500",
+  fontSize: "xs",
+  fontWeight: "semibold",
+  letterSpacing: "wide",
+  textTransform: "uppercase",
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const popularListClass = css.class({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 1.5,
+  justifyContent: "center",
+});
+
+const popularTagClass = css.class({
+  alignItems: "center",
+  backgroundColor: "$tone-100",
+  borderRadius: "full",
+  color: "$tone-700",
+  display: "inline-flex",
+  fontSize: "xs",
+  fontWeight: "medium",
+  gap: 1.5,
+  paddingBlock: 1,
+  paddingInline: 2.5,
+  textDecoration: "none",
+  transition: "colors",
+  _hover: {
+    backgroundColor: "$accent-100",
+    color: "$accent-700",
+  },
+  _dark: {
+    backgroundColor: "$tone-800",
+    color: "$tone-300",
+    _hover: {
+      backgroundColor: "$accent-950",
+      color: "$accent-300",
+    },
+  },
+});
+
+const tagCountClass = css.class({
+  color: "$tone-500",
+  fontVariantNumeric: "tabular-nums",
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const savedListClass = css.class({
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+});
+
+const savedItemClass = css.class({
+  alignItems: "center",
+  borderColor: "$tone-200",
+  borderRadius: "md",
+  borderStyle: "solid",
+  borderWidth: "1px",
+  display: "flex",
+  gap: 2,
+  justifyContent: "space-between",
+  paddingBlock: 2.5,
+  paddingInline: 3,
+  _dark: {
+    borderColor: "$tone-800",
+  },
+});
+
+const savedLinkClass = css.class({
+  color: "$tone-900",
+  display: "flex",
+  flex: "1",
+  flexDirection: "column",
+  gap: 0.5,
+  textDecoration: "none",
+  _hover: {
+    color: "$accent-600",
+  },
+  _dark: {
+    color: "$tone-100",
+    _hover: {
+      color: "$accent-400",
+    },
+  },
+});
+
+const savedNameClass = css.class({
+  fontSize: "sm",
+  fontWeight: "semibold",
 });
 
 const savedMetaClass = css.class({
@@ -221,58 +227,68 @@ const savedMetaClass = css.class({
   },
 });
 
-const saveFormClass = css.class({
-  alignItems: "center",
+const modalActionsClass = css.class({
   display: "flex",
-  flexWrap: "wrap",
   gap: 2,
+  justifyContent: "flex-end",
 });
 
 type HomeSearchState = {
   readonly q: string;
   readonly selectedTags: ReadonlyArray<string>;
+  readonly tagFilter: string;
 };
 
-const searchStateMachine = valueMachine({
+const homeSearchMachine = valueMachine({
   events: {
+    AddTag: { tag: Schema.String },
     ClearTags: {},
+    RemoveTag: { tag: Schema.String },
     SetQuery: { q: Schema.String },
-    ToggleTag: { tag: Schema.String },
+    SetTagFilter: { tagFilter: Schema.String },
   },
   initial: (initialQuery: string): HomeSearchState => ({
     q: initialQuery,
     selectedTags: [],
+    tagFilter: "",
   }),
   name: "home-search-state",
   on: {
+    AddTag: (state, { tag }) =>
+      state.selectedTags.includes(tag)
+        ? state
+        : { ...state, selectedTags: [...state.selectedTags, tag] },
     ClearTags: (state) => ({ ...state, selectedTags: [] }),
+    RemoveTag: (state, { tag }) => ({
+      ...state,
+      selectedTags: state.selectedTags.filter((item) => item !== tag),
+    }),
     SetQuery: (state, { q }) => ({ ...state, q }),
-    ToggleTag: (state, { tag }) => {
-      const exists = state.selectedTags.includes(tag);
-      return {
-        ...state,
-        selectedTags: exists
-          ? state.selectedTags.filter((item) => item !== tag)
-          : [...state.selectedTags, tag],
-      };
-    },
+    SetTagFilter: (state, { tagFilter }) => ({ ...state, tagFilter }),
   },
   schema: Schema.Struct({
     q: Schema.String,
     selectedTags: Schema.Array(Schema.String),
+    tagFilter: Schema.String,
   }),
   task: {
-    run: ({ value }) =>
+    input: Schema.Struct({
+      replace: Schema.optional(Schema.Boolean),
+    }),
+    run: ({ input, value }) =>
       Effect.gen(function* () {
         const router = yield* Router;
         const trimmed = value.q.trim();
         const tags = value.selectedTags.join(",");
-        yield* router.navigate(postsRoute, {
-          search: {
-            q: trimmed,
-            tags,
-          },
-        });
+        const search = {
+          q: trimmed,
+          tags,
+        };
+        if (input.replace) {
+          yield* router.navigate(postsRoute, { replace: true, search });
+        } else {
+          yield* router.navigate(postsRoute, { search });
+        }
       }),
   },
 });
@@ -337,7 +353,10 @@ const saveSearchMachine = valueMachine({
 });
 
 const deleteSavedSearchMachine = valueMachine({
+  events: {},
+  initial: 0,
   name: "home-delete-saved-search",
+  schema: Schema.Number,
   task: {
     input: Schema.Struct({ id: Schema.Number }),
     run: ({ input }) =>
@@ -350,7 +369,7 @@ const deleteSavedSearchMachine = valueMachine({
             Effect.sync(() => {
               toaster.push({
                 kind: "info",
-                title: "Saved search deleted",
+                title: "Deleted saved search",
               });
             }),
           ),
@@ -368,243 +387,299 @@ const deleteSavedSearchMachine = valueMachine({
   },
 });
 
+const dialogToggleMachine = (name: string) =>
+  valueMachine({
+    events: {
+      Close: {},
+      Open: {},
+    },
+    initial: false,
+    name,
+    on: {
+      Close: () => false,
+      Open: () => true,
+    },
+    schema: Schema.Boolean,
+  });
+
 const HomePage = (match: Route.MatchHandle<typeof indexRoute>) =>
   Effect.gen(function* () {
-    const search = yield* useMachine(searchStateMachine, {
-      input: match.search().q,
+    const searchState = yield* useMachine(homeSearchMachine, {
+      input: match.search().q ?? "",
     });
-    const saveAction = yield* useMachine(saveSearchMachine);
+    const saveForm = yield* useMachine(saveSearchMachine);
     const deleteAction = yield* useMachine(deleteSavedSearchMachine);
+    const saveDialog = yield* useMachine(
+      dialogToggleMachine("home-save-search-dialog"),
+    );
+    const listDialog = yield* useMachine(
+      dialogToggleMachine("home-saved-searches-dialog"),
+    );
 
-    const isSignedIn = () => match.context().user !== null;
+    const user = () => match.context().user;
+    const canSave = () => {
+      const caps = match.context().capabilities;
+      return caps.hasMutationActor && !caps.suspended;
+    };
+    const popularTags = () => match.data().popularTags;
+    const allTags = () => match.data().allTags;
+    const savedSearches = () => match.data().savedSearches;
 
-    const handleSearchSubmit = (event: SubmitEvent) => {
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearDebounce = () => {
+      if (debounceTimer !== undefined) {
+        clearTimeout(debounceTimer);
+        debounceTimer = undefined;
+      }
+    };
+
+    yield* Effect.addFinalizer(() => Effect.sync(clearDebounce));
+
+    const scheduleAutoSearch = (nextQuery: string) => {
+      clearDebounce();
+      const trimmed = nextQuery.trim();
+      if (trimmed.length > 2) {
+        debounceTimer = setTimeout(() => {
+          searchState.run({ replace: true });
+        }, 500);
+      }
+    };
+
+    const handleSubmit = (event: SubmitEvent) => {
       event.preventDefault();
-      search.run();
+      clearDebounce();
+      searchState.run({});
     };
 
     const handleSaveSubmit = (event: SubmitEvent) => {
       event.preventDefault();
-      const current = search.value();
-      saveAction.run({
-        q: current.q,
-        tags: current.selectedTags,
-      });
-      saveAction.send.Clear();
+      const current = searchState.value();
+      saveForm.run({ q: current.q, tags: [...current.selectedTags] });
+      saveForm.send.Clear();
+      saveDialog.send.Close();
     };
 
     return (
       <div class={pageClass}>
-        <section class={heroClass}>
-          <div>
-            <h1 class={heroTitleClass}>ViteSakuga</h1>
-            <p class={heroSubtitleClass}>
-              Search animation cuts, browse by technique or series tags, and
-              build study playlists.
-            </p>
-          </div>
+        <header class={heroHeaderClass}>
+          <h1 class={titleClass}>ViteSakuga</h1>
+          <p class={subtitleClass}>
+            An animation reference archive for browsing and sharing sakuga.
+          </p>
+        </header>
 
-          <form class={searchFormClass} onSubmit={handleSearchSubmit}>
+        <form class={searchBoxCardClass} onSubmit={handleSubmit}>
+          <div class={searchRowClass}>
             <div class={searchInputWrapClass}>
               <Input
                 aria-label="Search posts"
+                id="search-input"
                 onInput={(event) => {
-                  const target = event.currentTarget;
-                  if (target instanceof HTMLInputElement) {
-                    search.send.SetQuery({ q: target.value });
+                  if (event.currentTarget instanceof HTMLInputElement) {
+                    const value = event.currentTarget.value;
+                    searchState.send.SetQuery({ q: value });
+                    scheduleAutoSearch(value);
                   }
                 }}
-                placeholder="Search by title, series, animator, or description..."
-                type="search"
-                value={() => search.value().q}
+                placeholder="Search sakuga cuts, series, animators..."
+                value={() => searchState.value().q}
               />
             </div>
-            <Button disabled={search.running} type="submit" variant="solid">
+            <Button size="md" type="submit" variant="solid">
               <IconSearch size={16} />
               Search
             </Button>
-            <Link to={postsRoute}>
-              <Button type="button" variant="outline">
-                Browse All
-              </Button>
-            </Link>
-          </form>
-
-          {Show({
-            children: (
-              <div class={sectionClass}>
-                <div class={sectionHeaderClass}>
-                  <span class={savedMetaClass}>Filter by tags</span>
-                  {Show({
-                    children: (
-                      <Button
-                        onClick={() => search.send.ClearTags()}
-                        size="xs"
-                        variant="ghost"
-                      >
-                        Clear selected tags
-                      </Button>
-                    ),
-                    when: () => search.value().selectedTags.length > 0,
-                  })}
-                </div>
-                <div class={pillsWrapClass}>
-                  {For({
-                    children: (tag) => (
-                      <button
-                        class={() =>
-                          search.value().selectedTags.includes(tag.name)
-                            ? tagPillActiveClass
-                            : tagPillClass
-                        }
-                        onClick={() => search.send.ToggleTag({ tag: tag.name })}
-                        type="button"
-                      >
-                        #{tag.name}
-                      </button>
-                    ),
-                    each: () => match.data().allTags.slice(0, 24),
-                    key: (tag) => tag.id,
-                  })}
-                </div>
-              </div>
-            ),
-            when: () => match.data().allTags.length > 0,
-          })}
-        </section>
-
-        <section class={sectionClass}>
-          <div class={sectionHeaderClass}>
-            <h2 class={sectionTitleClass}>Popular Tags</h2>
-            <Link to={postsRoute}>
-              <Button size="sm" variant="ghost">
-                View all posts
-              </Button>
-            </Link>
           </div>
 
-          {Show({
-            children: (
-              <div class={pillsWrapClass}>
+          <TagCombobox
+            allTags={allTags}
+            inputValue={() => searchState.value().tagFilter}
+            onAddTag={(tag) => {
+              searchState.send.AddTag({ tag });
+              searchState.run({});
+            }}
+            onInputChange={(tagFilter) =>
+              searchState.send.SetTagFilter({ tagFilter })
+            }
+            onRemoveTag={(tag) => searchState.send.RemoveTag({ tag })}
+            placeholder="Filter by tag..."
+            selectedTags={() => searchState.value().selectedTags}
+          />
+
+          <div class={savedActionsRowClass}>
+            <div class={savedActionsGroupClass}>
+              <Link to={postsRoute}>
+                <Button size="xs" variant="outline">
+                  Browse All
+                </Button>
+              </Link>
+              {Show({
+                children: () => (
+                  <>
+                    {Show({
+                      children: () => (
+                        <Button
+                          onClick={() => saveDialog.send.Open()}
+                          size="xs"
+                          variant="ghost"
+                        >
+                          <IconBookmark size={14} />
+                          Save search
+                        </Button>
+                      ),
+                      when: canSave,
+                    })}
+                    <Button
+                      onClick={() => listDialog.send.Open()}
+                      size="xs"
+                      variant="ghost"
+                    >
+                      {() => `Saved searches (${savedSearches().length})`}
+                    </Button>
+                  </>
+                ),
+                fallback: (
+                  <Link class={loginPromptLinkClass} to={loginRoute}>
+                    Log in to save
+                  </Link>
+                ),
+                when: () => user() !== null,
+              })}
+            </div>
+          </div>
+        </form>
+
+        {Show({
+          children: () => (
+            <section aria-label="Popular tags" class={popularSectionClass}>
+              <h2 class={popularTitleClass}>Popular tags</h2>
+              <div class={popularListClass}>
                 {For({
                   children: (tag) => (
                     <Link
-                      class={popularTagLinkClass}
+                      class={popularTagClass}
                       params={{ tag: tag.name }}
                       to={postsTagRoute}
                     >
                       <span>#{tag.name}</span>
-                      <Badge tone="neutral">{tag.postCount}</Badge>
+                      <span class={tagCountClass}>{tag.postCount}</span>
                     </Link>
                   ),
-                  each: () => match.data().popularTags,
-                  key: (tag) => tag.id,
+                  each: popularTags,
+                  key: (tag) => tag.name,
+                })}
+              </div>
+            </section>
+          ),
+          when: () => popularTags().length > 0,
+        })}
+
+        <DialogModal
+          onClose={() => saveDialog.send.Close()}
+          open={saveDialog.value}
+          size="sm"
+          title="Save this search"
+        >
+          <form class={savedListClass} onSubmit={handleSaveSubmit}>
+            <Field
+              htmlFor="home-saved-search-name"
+              label="Search name"
+              required
+            >
+              <Input
+                id="home-saved-search-name"
+                onInput={(event) => {
+                  if (event.currentTarget instanceof HTMLInputElement) {
+                    saveForm.send.SetName({ name: event.currentTarget.value });
+                  }
+                }}
+                placeholder="e.g. Smear frames"
+                required
+                value={saveForm.value}
+              />
+            </Field>
+            <div class={modalActionsClass}>
+              <Button
+                onClick={() => saveDialog.send.Close()}
+                size="sm"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button
+                loading={saveForm.running}
+                size="sm"
+                type="submit"
+                variant="solid"
+              >
+                Save
+              </Button>
+            </div>
+          </form>
+        </DialogModal>
+
+        <DialogModal
+          onClose={() => listDialog.send.Close()}
+          open={listDialog.value}
+          size="md"
+          title="Saved searches"
+        >
+          {Show({
+            children: () => (
+              <div class={savedListClass}>
+                {For({
+                  children: (saved) => (
+                    <div class={savedItemClass}>
+                      <Link
+                        class={savedLinkClass}
+                        onClick={() => listDialog.send.Close()}
+                        search={{
+                          dateRange: saved.date_range,
+                          q: saved.q,
+                          sortBy: saved.sort_by,
+                          tags: saved.tags.join(","),
+                        }}
+                        to={postsRoute}
+                      >
+                        <span class={savedNameClass}>{saved.name}</span>
+                        <span class={savedMetaClass}>
+                          {[
+                            saved.q.length > 0 ? `"${saved.q}"` : null,
+                            saved.tags.length > 0
+                              ? saved.tags.map((t) => `#${t}`).join(" ")
+                              : null,
+                          ]
+                            .filter((part): part is string => part !== null)
+                            .join(" · ") || "All posts"}
+                        </span>
+                      </Link>
+                      <IconButton
+                        aria-label={`Delete saved search ${saved.name}`}
+                        disabled={deleteAction.running}
+                        onClick={() => deleteAction.run({ id: saved.id })}
+                        size="xs"
+                        variant="ghost"
+                      >
+                        <IconTrash2 size={14} />
+                      </IconButton>
+                    </div>
+                  ),
+                  each: savedSearches,
+                  key: (saved) => saved.id,
                 })}
               </div>
             ),
             fallback: (
               <EmptyState
-                description="Tags will appear here as posts are uploaded."
-                title="No popular tags yet"
+                description="Save a query or tag combination to jump back to it anytime."
+                size="compact"
+                title="No saved searches yet"
+                titleAs="p"
               />
             ),
-            when: () => match.data().popularTags.length > 0,
+            when: () => savedSearches().length > 0,
           })}
-        </section>
-
-        {Show({
-          children: (
-            <section class={sectionClass}>
-              <div class={sectionHeaderClass}>
-                <h2 class={sectionTitleClass}>Saved Searches</h2>
-              </div>
-
-              <form class={saveFormClass} onSubmit={handleSaveSubmit}>
-                <div class={searchInputWrapClass}>
-                  <Input
-                    aria-label="Saved search name"
-                    onInput={(event) => {
-                      const target = event.currentTarget;
-                      if (target instanceof HTMLInputElement) {
-                        saveAction.send.SetName({ name: target.value });
-                      }
-                    }}
-                    placeholder="Name this search (saves current query & selected tags)..."
-                    value={saveAction.value}
-                  />
-                </div>
-                <Button
-                  disabled={saveAction.running}
-                  size="md"
-                  type="submit"
-                  variant="outline"
-                >
-                  <IconBookmarkPlus size={16} />
-                  Save Search
-                </Button>
-              </form>
-
-              {Show({
-                children: (
-                  <div class={savedGridClass}>
-                    {For({
-                      children: (saved) => (
-                        <div class={savedCardClass}>
-                          <div class={savedInfoClass}>
-                            <Link
-                              class={savedNameLinkClass}
-                              search={{
-                                dateRange: saved.date_range,
-                                q: saved.q,
-                                sortBy: saved.sort_by,
-                                tags: saved.tags.join(","),
-                              }}
-                              to={postsRoute}
-                            >
-                              {saved.name}
-                            </Link>
-                            <span class={savedMetaClass}>
-                              {[
-                                saved.q.length > 0 ? `"${saved.q}"` : null,
-                                saved.tags.length > 0
-                                  ? saved.tags.map((t) => `#${t}`).join(" ")
-                                  : null,
-                                saved.date_range !== "all"
-                                  ? saved.date_range
-                                  : null,
-                              ]
-                                .filter((part) => part !== null)
-                                .join(" · ") || "All posts"}
-                            </span>
-                          </div>
-                          <IconButton
-                            aria-label={`Delete saved search ${saved.name}`}
-                            disabled={deleteAction.running}
-                            onClick={() => deleteAction.run({ id: saved.id })}
-                            size="sm"
-                            variant="ghost"
-                          >
-                            <IconTrash2 size={15} />
-                          </IconButton>
-                        </div>
-                      ),
-                      each: () => match.data().savedSearches,
-                      key: (saved) => saved.id,
-                    })}
-                  </div>
-                ),
-                fallback: (
-                  <EmptyState
-                    description="Save a query or tag combination above for quick one-click access."
-                    title="No saved searches yet"
-                  />
-                ),
-                when: () => match.data().savedSearches.length > 0,
-              })}
-            </section>
-          ),
-          when: isSignedIn,
-        })}
+        </DialogModal>
       </div>
     );
   });

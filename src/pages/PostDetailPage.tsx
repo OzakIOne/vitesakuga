@@ -1,12 +1,12 @@
 /** @jsxImportSource @sigil/jsx */
 import { Effect, Schema } from "effect";
 import { Reactivity } from "effect/reactivity";
-import { element } from "sigil/host";
 import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
 import { Link, type Route } from "sigil/router";
 import { watch } from "sigil/signal";
 import {
+  loginRoute,
   postDetailRoute,
   postsTagRoute,
   seriesRoute,
@@ -22,38 +22,35 @@ import {
 } from "src/lib/api/comments";
 import { key } from "src/lib/api/keys";
 import {
-  addPostToPlaylist,
-  createPlaylist,
-  fetchPlaylistsForPost,
-  PlaylistsForPostResultSchema,
-  removePostFromPlaylist,
-} from "src/lib/api/playlists";
-import {
+  approveEdit,
   fetchPostEdits,
   PostEditsResultSchema,
   proposeEdit,
+  rejectEdit,
 } from "src/lib/api/post-edits";
-import { updatePost } from "src/lib/api/posts";
-import { submitPostReport } from "src/lib/api/reports";
+import {
+  fetchSeriesHub,
+  SeriesHubResultSchema,
+  updatePost,
+} from "src/lib/api/posts";
 import {
   fetchPostVotes,
   PostVotesSummarySchema,
   removePostVote,
   setPostVote,
 } from "src/lib/api/votes";
-import { assetUrl } from "src/lib/assets/url";
 import { hasPermission, hasPermissionOnOwned } from "src/lib/auth/capabilities";
 import {
-  type PostReportReason,
-  postReportReasonSchema,
   postSourceSchema,
   postVoteSchema,
-  REPORT_REASON_LABELS,
 } from "src/lib/db/schema/sakuga.utils";
-import { asPlaylistId, asPostId } from "src/lib/ids";
+import { asPostId } from "src/lib/ids";
+import { deTokenizeForEditing } from "src/lib/mentions/mentions";
+import { getSeriesNavigation } from "src/lib/posts/series-hubs";
 import { css } from "src/styles/css";
 import { Button, IconButton } from "src/ui/button";
-import { Badge, EmptyState, Spinner } from "src/ui/feedback";
+import { CommentContent, useMentionTextarea } from "src/ui/comment-mention-box";
+import { Badge, EmptyState } from "src/ui/feedback";
 import { Field, Input, Select, Textarea } from "src/ui/field";
 import {
   IconBookmarkPlus,
@@ -66,22 +63,225 @@ import {
   IconThumbsUp,
   IconTrash2,
   IconTriangleAlert,
-  IconUser,
   IconX,
 } from "src/ui/icons";
-import { DialogModal } from "src/ui/overlay";
+import { usePostImageGallery } from "src/ui/image-gallery";
+import { ConfirmationDialog, DialogModal } from "src/ui/overlay";
+import { usePostModals } from "src/ui/post-modals";
+import {
+  useSakugaVideoPlayer,
+  useVideoMetadataControls,
+} from "src/ui/video-player";
 import { formatDateUtc } from "src/utils/date-format";
 
-if ("window" in globalThis) {
-  void import("media-chrome");
-}
+import { PostCard } from "./PostCard";
 
 type CommentItem = Schema.Schema.Type<typeof CommentsListSchema>[number];
-type PlaylistOption = Schema.Schema.Type<
-  typeof PlaylistsForPostResultSchema
->[number];
 type EditHistoryItem = Schema.Schema.Type<typeof PostEditsResultSchema>[number];
 type VotesSummary = Schema.Schema.Type<typeof PostVotesSummarySchema>;
+
+const avatarCircleClass = css.class({
+  alignItems: "center",
+  backgroundColor: "$accent-100",
+  borderRadius: "full",
+  color: "$accent-800",
+  display: "inline-flex",
+  fontSize: "xs",
+  fontWeight: "semibold",
+  height: 6,
+  justifyContent: "center",
+  overflow: "hidden",
+  width: 6,
+  _dark: {
+    backgroundColor: "$accent-950",
+    color: "$accent-200",
+  },
+});
+
+const avatarImgClass = css.class({
+  height: "full",
+  objectFit: "cover",
+  width: "full",
+});
+
+const diffTableClass = css.class({
+  borderCollapse: "collapse",
+  fontSize: "xs",
+  marginTop: 2,
+  width: "full",
+});
+
+const diffThClass = css.class({
+  borderBottomColor: "$tone-200",
+  borderBottomStyle: "solid",
+  borderBottomWidth: "1px",
+  color: "$tone-600",
+  fontWeight: "semibold",
+  paddingBlock: 1.5,
+  paddingInline: 2,
+  textAlign: "left",
+  _dark: {
+    borderBottomColor: "$tone-700",
+    color: "$tone-400",
+  },
+});
+
+const diffTdClass = css.class({
+  borderBottomColor: "$tone-100",
+  borderBottomStyle: "solid",
+  borderBottomWidth: "1px",
+  paddingBlock: 1.5,
+  paddingInline: 2,
+  verticalAlign: "top",
+  _dark: {
+    borderBottomColor: "$tone-800",
+  },
+});
+
+const diffBeforeClass = css.class({
+  backgroundColor: "$danger-50",
+  color: "$danger-800",
+  _dark: {
+    backgroundColor: "$danger-950/30",
+    color: "$danger-200",
+  },
+});
+
+const diffAfterClass = css.class({
+  backgroundColor: "$success-50",
+  color: "$success-800",
+  _dark: {
+    backgroundColor: "$success-950/40",
+    color: "$success-200",
+  },
+});
+
+const seriesNavGridClass = css.class({
+  display: "grid",
+  gap: 3,
+  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+  sm: {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+});
+
+const seriesNavCardClass = css.class({
+  borderColor: "$tone-200",
+  borderRadius: "md",
+  borderStyle: "solid",
+  borderWidth: "1px",
+  color: "$tone-900",
+  display: "flex",
+  flexDirection: "column",
+  gap: 1,
+  padding: 3,
+  textDecoration: "none",
+  transition: "colors",
+  _hover: {
+    borderColor: "$accent-500",
+  },
+  _dark: {
+    borderColor: "$tone-800",
+    color: "$tone-100",
+  },
+});
+
+const moreSeriesGridClass = css.class({
+  display: "grid",
+  gap: 4,
+  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
+  sm: {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+  lg: {
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  },
+});
+
+const readOnlyVoteClass = css.class({
+  alignItems: "center",
+  color: "$tone-600",
+  display: "inline-flex",
+  fontSize: "sm",
+  fontVariantNumeric: "tabular-nums",
+  gap: 3,
+  _dark: {
+    color: "$tone-400",
+  },
+});
+
+const UserAvatar = (props: {
+  readonly image?: string | null;
+  readonly name: string;
+}) => (
+  <span aria-hidden="true" class={avatarCircleClass}>
+    {props.image ? (
+      <img alt="" class={avatarImgClass} src={props.image} />
+    ) : (
+      props.name.slice(0, 1).toUpperCase()
+    )}
+  </span>
+);
+
+type DiffPrimitive = string | number | null | undefined;
+
+const formatDiffVal = (value: DiffPrimitive): string => {
+  if (value === null || value === undefined || value === "") {
+    return "—";
+  }
+  return String(value);
+};
+
+const EDIT_FIELD_KEYS = [
+  { key: "title", label: "Title" },
+  { key: "description", label: "Description" },
+  { key: "animeTitle", label: "Series" },
+  { key: "seasonNumber", label: "Season" },
+  { key: "episodeNumber", label: "Episode" },
+  { key: "volumeNumber", label: "Volume" },
+  { key: "chapterNumber", label: "Chapter" },
+  { key: "source", label: "Source URL" },
+] as const;
+
+const INITIAL_SERIES_HUB: typeof SeriesHubResultSchema.Type = {
+  posts: [],
+  title: "",
+};
+
+const INITIAL_NULL_ID: number | null = null;
+
+const COMMENT_DRAFT_PREFIX = "vitesakuga:comment-draft:";
+
+const readCommentDraft = (postId: number): string => {
+  if (globalThis.window === undefined) {
+    return "";
+  }
+  try {
+    return (
+      globalThis.window.localStorage.getItem(
+        `${COMMENT_DRAFT_PREFIX}${postId}`,
+      ) ?? ""
+    );
+  } catch {
+    return "";
+  }
+};
+
+const writeCommentDraft = (postId: number, text: string): void => {
+  if (globalThis.window === undefined) {
+    return;
+  }
+  try {
+    const storageKey = `${COMMENT_DRAFT_PREFIX}${postId}`;
+    if (text.trim().length === 0) {
+      globalThis.window.localStorage.removeItem(storageKey);
+    } else {
+      globalThis.window.localStorage.setItem(storageKey, text);
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
 
 const pageClass = css.class({
   display: "flex",
@@ -105,84 +305,6 @@ const mediaCardClass = css.class({
   _dark: {
     borderColor: "$tone-800",
   },
-});
-
-const mediaControllerClass = css.class({
-  display: "block",
-  maxHeight: "75vh",
-  width: "100%",
-});
-
-const videoElClass = css.class({
-  display: "block",
-  maxHeight: "75vh",
-  width: "100%",
-});
-
-const galleryGridClass = css.class({
-  display: "grid",
-  gap: 3,
-  gridTemplateColumns: "repeat(1, minmax(0, 1fr))",
-  sm: {
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  },
-  lg: {
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  },
-});
-
-const galleryButtonClass = css.class({
-  backgroundColor: "$tone-950",
-  borderColor: "$tone-200",
-  borderRadius: "lg",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  cursor: "pointer",
-  overflow: "hidden",
-  padding: 0,
-  _dark: {
-    borderColor: "$tone-800",
-  },
-});
-
-const galleryImgClass = css.class({
-  aspectRatio: "16 / 9",
-  display: "block",
-  objectFit: "cover",
-  width: "100%",
-});
-
-const lightboxDialogClass = css.class({
-  backgroundColor: "$tone-950",
-  borderColor: "$tone-800",
-  borderRadius: "xl",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  color: "$white",
-  margin: "auto",
-  maxWidth: "5xl",
-  padding: 4,
-  width: "100%",
-});
-
-const lightboxHeaderClass = css.class({
-  alignItems: "center",
-  display: "flex",
-  justifyContent: "space-between",
-  marginBottom: 3,
-});
-
-const lightboxImageWrapClass = css.class({
-  alignItems: "center",
-  display: "flex",
-  gap: 3,
-  justifyContent: "center",
-});
-
-const lightboxImgClass = css.class({
-  maxHeight: "75vh",
-  maxWidth: "100%",
-  objectFit: "contain",
 });
 
 const headerRowClass = css.class({
@@ -773,266 +895,141 @@ const editPostMachine = valueMachine({
   },
 });
 
-type PlaylistModalState = {
-  readonly newTitle: string;
-  readonly open: boolean;
-  readonly playlists: ReadonlyArray<PlaylistOption>;
-};
-
-const INITIAL_PLAYLIST_MODAL: PlaylistModalState = {
-  newTitle: "",
-  open: false,
-  playlists: [],
-};
-
-const playlistModalMachine = valueMachine({
-  events: {
-    Close: {},
-    Open: {},
-    SetNewTitle: { title: Schema.String },
-    SetPlaylists: { playlists: PlaylistsForPostResultSchema },
-  },
-  initial: INITIAL_PLAYLIST_MODAL,
-  name: "post-detail-playlist-modal",
-  on: {
-    Close: (state) => ({ ...state, open: false }),
-    Open: (state) => ({ ...state, open: true }),
-    SetNewTitle: (state, { title }) => ({ ...state, newTitle: title }),
-    SetPlaylists: (state, { playlists }) => ({ ...state, playlists }),
-  },
-  schema: Schema.Struct({
-    newTitle: Schema.String,
-    open: Schema.Boolean,
-    playlists: PlaylistsForPostResultSchema,
-  }),
+const editReviewMachine = valueMachine({
+  events: {},
+  initial: 0,
+  name: "post-detail-edit-review",
+  schema: Schema.Number,
   task: {
-    input: Schema.Union([
-      Schema.Struct({
-        action: Schema.Literal("load"),
-        postId: Schema.Number,
-      }),
-      Schema.Struct({
-        action: Schema.Literal("toggle"),
-        containsPost: Schema.Boolean,
-        playlistId: Schema.Number,
-        postId: Schema.Number,
-      }),
-      Schema.Struct({
-        action: Schema.Literal("create"),
-        postId: Schema.Number,
-        title: Schema.String,
-      }),
-    ]),
+    input: Schema.Struct({
+      action: Schema.Literals(["approve", "reject"]),
+      editId: Schema.Number,
+      postId: Schema.Number,
+    }),
     run: ({ input }) =>
       Effect.gen(function* () {
         const toaster = yield* ToasterService;
-        if (input.action === "load") {
-          return yield* fetchPlaylistsForPost({ postId: input.postId }).pipe(
-            Effect.catch(() => Effect.succeed(null)),
-          );
-        }
-
-        if (input.action === "toggle") {
-          const effect = input.containsPost
-            ? removePostFromPlaylist({
-                playlistId: asPlaylistId(input.playlistId),
-                postId: asPostId(input.postId),
-              }).pipe(Effect.as(true))
-            : addPostToPlaylist({
-                playlistId: asPlaylistId(input.playlistId),
-                postId: asPostId(input.postId),
-              }).pipe(Effect.as(true));
-          const ok = yield* effect.pipe(
-            Effect.catch((error) =>
-              Effect.sync(() => {
-                toaster.push({
-                  description: error.message,
-                  kind: "error",
-                  title: "Playlist update failed",
-                });
-                return false;
-              }),
-            ),
-          );
-          if (!ok) {
-            return null;
-          }
-          toaster.push({
-            kind: "success",
-            title: input.containsPost
-              ? "Removed from playlist"
-              : "Added to playlist",
-          });
-          return yield* fetchPlaylistsForPost({ postId: input.postId }).pipe(
-            Effect.catch(() => Effect.succeed(null)),
-          );
-        }
-
-        const created = yield* createPlaylist({
-          isPublic: false,
-          title: input.title,
-        }).pipe(
+        const reactivity = yield* Reactivity.Reactivity;
+        const operationKey = `edit-${input.action}-${input.editId}-${Date.now()}`;
+        const effect =
+          input.action === "approve"
+            ? approveEdit({ editId: input.editId, operationKey }).pipe(
+                Effect.as(true),
+              )
+            : rejectEdit({ editId: input.editId, operationKey }).pipe(
+                Effect.as(true),
+              );
+        const ok = yield* effect.pipe(
           Effect.catch((error) =>
             Effect.sync(() => {
               toaster.push({
                 description: error.message,
                 kind: "error",
-                title: "Could not create playlist",
-              });
-              return null;
-            }),
-          ),
-        );
-        if (created === null) {
-          return null;
-        }
-        yield* addPostToPlaylist({
-          playlistId: asPlaylistId(created.id),
-          postId: asPostId(input.postId),
-        }).pipe(Effect.catch(() => Effect.void));
-        toaster.push({
-          kind: "success",
-          title: `Created "${created.title}" and added post`,
-        });
-        return yield* fetchPlaylistsForPost({ postId: input.postId }).pipe(
-          Effect.catch(() => Effect.succeed(null)),
-        );
-      }),
-  },
-});
-
-type ReportModalState = {
-  readonly open: boolean;
-  readonly reason: PostReportReason;
-};
-
-const INITIAL_REPORT_MODAL: ReportModalState = {
-  open: false,
-  reason: "duplicate",
-};
-
-const reportModalMachine = valueMachine({
-  events: {
-    Close: {},
-    Open: {},
-    SetReason: { reason: postReportReasonSchema },
-  },
-  initial: INITIAL_REPORT_MODAL,
-  name: "post-detail-report-modal",
-  on: {
-    Close: (state) => ({ ...state, open: false }),
-    Open: (state) => ({ ...state, open: true }),
-    SetReason: (state, { reason }) => ({ ...state, reason }),
-  },
-  schema: Schema.Struct({
-    open: Schema.Boolean,
-    reason: postReportReasonSchema,
-  }),
-  task: {
-    input: Schema.Struct({ postId: Schema.Number }),
-    run: ({ input, value }) =>
-      Effect.gen(function* () {
-        const toaster = yield* ToasterService;
-        const ok = yield* submitPostReport({
-          postId: asPostId(input.postId),
-          reason: value.reason,
-        }).pipe(
-          Effect.as(true),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              toaster.push({
-                description: error.message,
-                kind: "error",
-                title: "Could not submit report",
+                title:
+                  input.action === "approve"
+                    ? "Could not approve edit"
+                    : "Could not reject edit",
               });
               return false;
             }),
           ),
         );
         if (ok) {
+          yield* reactivity.invalidate([
+            key("post", input.postId),
+            key("postEdits", input.postId),
+          ]);
           toaster.push({
             kind: "success",
-            title: "Report submitted for review",
+            title:
+              input.action === "approve"
+                ? "Edit suggestion approved"
+                : "Edit suggestion rejected",
           });
         }
         return ok;
       }),
+    success: Schema.Boolean,
   },
 });
 
-const INITIAL_LIGHTBOX: number | null = null;
-
-const lightboxMachine = valueMachine({
-  events: {
-    Close: {},
-    Open: { index: Schema.Number },
+const seriesHubMachine = valueMachine({
+  events: {},
+  initial: INITIAL_SERIES_HUB,
+  name: "post-detail-series-hub",
+  schema: SeriesHubResultSchema,
+  task: {
+    input: Schema.Struct({ seriesTitle: Schema.String }),
+    run: ({ input }) =>
+      fetchSeriesHub({ seriesTitle: input.seriesTitle }).pipe(
+        Effect.catch(() =>
+          Effect.succeed({ posts: [], title: input.seriesTitle }),
+        ),
+      ),
+    success: SeriesHubResultSchema,
   },
-  initial: INITIAL_LIGHTBOX,
-  name: "post-detail-lightbox",
-  on: {
-    Close: () => null,
-    Open: (_, { index }) => index,
-  },
-  schema: Schema.NullOr(Schema.Number),
 });
 
 const PostVoteButtons = (props: {
+  readonly canMutate: () => boolean;
   readonly disabled: () => boolean;
+  readonly isSignedIn: () => boolean;
   readonly onVote: (vote: "like" | "dislike") => void;
   readonly summary: () => VotesSummary;
 }) => (
   <div class={actionsRowClass}>
-    {() => (
-      <Button
-        disabled={props.disabled}
-        onClick={() => props.onVote("like")}
-        size="sm"
-        variant={props.summary().userVote === "like" ? "solid" : "outline"}
-      >
-        <IconThumbsUp size={15} />
-        {props.summary().likes}
-      </Button>
-    )}
-    {() => (
-      <Button
-        disabled={props.disabled}
-        onClick={() => props.onVote("dislike")}
-        size="sm"
-        variant={props.summary().userVote === "dislike" ? "danger" : "outline"}
-      >
-        <IconThumbsDown size={15} />
-        {props.summary().dislikes}
-      </Button>
-    )}
+    {() => {
+      if (props.isSignedIn() && !props.canMutate()) {
+        return (
+          <div
+            class={readOnlyVoteClass}
+            title="Voting disabled while suspended"
+          >
+            <span>
+              <IconThumbsUp size={15} /> {props.summary().likes}
+            </span>
+            <span>
+              <IconThumbsDown size={15} /> {props.summary().dislikes}
+            </span>
+          </div>
+        );
+      }
+      const signedIn = props.isSignedIn();
+      return (
+        <>
+          <Button
+            aria-label={signedIn ? "Like post" : "Sign in to like this post"}
+            aria-pressed={props.summary().userVote === "like"}
+            disabled={props.disabled}
+            onClick={() => props.onVote("like")}
+            size="sm"
+            {...(!signedIn ? { title: "Sign in to vote" } : {})}
+            variant={props.summary().userVote === "like" ? "solid" : "outline"}
+          >
+            <IconThumbsUp size={15} />
+            {props.summary().likes}
+          </Button>
+          <Button
+            aria-label={
+              signedIn ? "Dislike post" : "Sign in to dislike this post"
+            }
+            aria-pressed={props.summary().userVote === "dislike"}
+            disabled={props.disabled}
+            onClick={() => props.onVote("dislike")}
+            size="sm"
+            {...(!signedIn ? { title: "Sign in to vote" } : {})}
+            variant={
+              props.summary().userVote === "dislike" ? "danger" : "outline"
+            }
+          >
+            <IconThumbsDown size={15} />
+            {props.summary().dislikes}
+          </Button>
+        </>
+      );
+    }}
   </div>
 );
-
-const renderVideoPlayer = (videoKey: string, thumbnailKey: string) =>
-  element("media-controller", {
-    children: [
-      <video
-        class={videoElClass}
-        controls
-        playsinline
-        poster={assetUrl(thumbnailKey)}
-        preload="metadata"
-        slot="media"
-        src={assetUrl(videoKey)}
-      />,
-      element("media-control-bar", {
-        children: [
-          element("media-play-button", {}),
-          element("media-mute-button", {}),
-          element("media-volume-range", {}),
-          element("media-time-range", {}),
-          element("media-time-display", { showduration: "" }),
-          element("media-playback-rate-button", {}),
-          element("media-fullscreen-button", {}),
-        ],
-      }),
-    ],
-    class: mediaControllerClass,
-  });
 
 const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
   Effect.gen(function* () {
@@ -1041,15 +1038,51 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
     const commentDraft = yield* useMachine(commentDraftMachine);
     const editHistory = yield* useMachine(editHistoryMachine);
     const editModal = yield* useMachine(editPostMachine);
-    const playlistModal = yield* useMachine(playlistModalMachine);
-    const reportModal = yield* useMachine(reportModalMachine);
-    const lightbox = yield* useMachine(lightboxMachine);
+    const editReview = yield* useMachine(editReviewMachine);
+    const seriesHub = yield* useMachine(seriesHubMachine);
+    const modals = yield* usePostModals();
+
+    const deleteCommentId = yield* useMachine(
+      valueMachine({
+        events: { Close: {}, Open: { commentId: Schema.Number } },
+        initial: INITIAL_NULL_ID,
+        name: "post-detail-delete-comment-confirm",
+        on: {
+          Close: () => null,
+          Open: (_, { commentId }) => commentId,
+        },
+        schema: Schema.NullOr(Schema.Number),
+      }),
+    );
+
+    const rejectEditId = yield* useMachine(
+      valueMachine({
+        events: { Close: {}, Open: { editId: Schema.Number } },
+        initial: INITIAL_NULL_ID,
+        name: "post-detail-reject-edit-confirm",
+        on: {
+          Close: () => null,
+          Open: (_, { editId }) => editId,
+        },
+        schema: Schema.NullOr(Schema.Number),
+      }),
+    );
 
     const postId = match.params.postId;
+
+    const savedDraft = readCommentDraft(postId);
+    if (savedDraft.length > 0) {
+      commentDraft.send.SetDraft({ text: savedDraft });
+    }
 
     votes.run({ action: "load", postId });
     comments.run({ action: "load", postId });
     editHistory.run({ postId });
+
+    const initialSeriesTitle = match.data().post.animeTitle;
+    if (initialSeriesTitle !== null && initialSeriesTitle.trim().length > 0) {
+      seriesHub.run({ seriesTitle: initialSeriesTitle });
+    }
 
     watch(() => {
       const result = votes.result();
@@ -1085,23 +1118,17 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
     });
 
     watch(() => {
-      const result = playlistModal.result();
-      if (result !== undefined && result !== null) {
-        playlistModal.send.SetPlaylists({ playlists: result });
-        playlistModal.reset();
-      }
-    });
-
-    watch(() => {
-      const result = reportModal.result();
+      const result = editReview.result();
       if (result === true) {
-        reportModal.send.Close();
-        reportModal.reset();
+        editReview.reset();
+        editHistory.run({ postId });
       }
     });
 
     const isSignedIn = () => match.context().user !== null;
     const capabilities = () => match.context().capabilities;
+    const canMutate = () =>
+      capabilities().hasMutationActor && !capabilities().suspended;
 
     const canEditDirect = () =>
       hasPermissionOnOwned({
@@ -1125,6 +1152,57 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
         permission: "playlists:edit-own",
       });
 
+    const canReportPost = () =>
+      canMutate() && capabilities().actorId !== match.data().user.id;
+
+    const canReviewEdits = () =>
+      canMutate() &&
+      (hasPermission({
+        capabilities: capabilities(),
+        permission: "edits:approve",
+      }) ||
+        capabilities().actorId === match.data().user.id);
+
+    const videoMetadata = () => match.data().post.videoMetadata;
+
+    const videoControls = yield* useVideoMetadataControls({
+      metadata: videoMetadata,
+    });
+
+    const galleryKeys = () => {
+      const data = match.data();
+      return data.images.length > 0 ? data.images : [data.post.thumbnailKey];
+    };
+
+    const videoPlayerView =
+      match.data().post.videoKey !== null
+        ? yield* useSakugaVideoPlayer({
+            thumbnailKey: () => match.data().post.thumbnailKey,
+            videoKey: () => match.data().post.videoKey ?? "",
+            videoMetadata,
+          })
+        : null;
+
+    const imageGalleryView =
+      match.data().post.videoKey === null
+        ? yield* usePostImageGallery({
+            images: galleryKeys,
+            title: () => match.data().post.title,
+          })
+        : null;
+
+    const newCommentMentionBox = yield* useMentionTextarea({
+      ariaLabel: "Add a comment",
+      onChange: (text) => {
+        commentDraft.send.SetDraft({ text });
+        writeCommentDraft(postId, text);
+      },
+      placeholder:
+        "Share notes about timing, spacing, or key animation... (Markdown & @mentions supported)",
+      rows: 3,
+      value: () => commentDraft.value().draft,
+    });
+
     const openEditModal = (mode: "direct" | "suggest") => {
       const { post, tags } = match.data();
       editModal.send.Open({
@@ -1147,7 +1225,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
     };
 
     const handleVote = (vote: "like" | "dislike") => {
-      if (!isSignedIn()) {
+      if (!canMutate()) {
         return;
       }
       const current = votes.value().userVote;
@@ -1166,6 +1244,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
       }
       comments.run({ action: "add", content, postId });
       commentDraft.send.SetDraft({ text: "" });
+      writeCommentDraft(postId, "");
     };
 
     const handleSaveCommentEdit = (commentId: number) => {
@@ -1177,139 +1256,50 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
       commentDraft.send.CancelEdit();
     };
 
-    const bindLightboxDialog = (el: HTMLElement) => {
-      if (!(el instanceof HTMLDialogElement)) {
-        return;
-      }
-      watch(() => {
-        const isOpen = lightbox.value() !== null;
-        if (isOpen && !el.open) {
-          el.showModal();
-        } else if (!isOpen && el.open) {
-          el.close();
-        }
-      });
+    const seriesPosts = () => seriesHub.result()?.posts ?? [];
+
+    const seriesNavigation = () => {
+      const list = seriesPosts();
+      return list.length > 0 ? getSeriesNavigation(list, postId) : null;
     };
 
-    const galleryKeys = () => {
-      const data = match.data();
-      return data.images.length > 0 ? data.images : [data.post.thumbnailKey];
+    const moreFromSeries = () =>
+      seriesPosts()
+        .filter((item) => Number(item.id) !== postId)
+        .slice(0, 6);
+
+    const suggestedDiffRows = () => {
+      const draft = editModal.value();
+      const post = match.data().post;
+      const pairs: Array<{
+        readonly current: string;
+        readonly field: string;
+        readonly suggested: string;
+      }> = [];
+      const check = (label: string, current: DiffPrimitive, next: string) => {
+        const cur = formatDiffVal(current);
+        const nxt = formatDiffVal(next.trim());
+        if (cur !== nxt) {
+          pairs.push({ current: cur, field: label, suggested: nxt });
+        }
+      };
+      check("Title", post.title, draft.title);
+      check("Description", post.description, draft.description);
+      check("Series", post.animeTitle, draft.animeTitle);
+      check("Source Type", post.sourceType, draft.sourceType);
+      check("Season", post.seasonNumber, draft.seasonNumber);
+      check("Episode", post.episodeNumber, draft.episodeNumber);
+      check("Volume", post.volumeNumber, draft.volumeNumber);
+      check("Chapter", post.chapterNumber, draft.chapterNumber);
+      check("Source URL", post.source, draft.source);
+      return pairs;
     };
 
     return (
       <div class={pageClass}>
         <section class={mediaCardClass}>
-          {() => {
-            const { post } = match.data();
-            if (post.videoKey !== null) {
-              return renderVideoPlayer(post.videoKey, post.thumbnailKey);
-            }
-            const images = galleryKeys();
-            return (
-              <div class={galleryGridClass}>
-                {For({
-                  children: (imageKey, index) => (
-                    <button
-                      aria-label={`Open image ${index() + 1}`}
-                      class={galleryButtonClass}
-                      onClick={() => lightbox.send.Open({ index: index() })}
-                      type="button"
-                    >
-                      <img
-                        alt={`${post.title} (${index() + 1})`}
-                        class={galleryImgClass}
-                        src={assetUrl(imageKey)}
-                      />
-                    </button>
-                  ),
-                  each: () => images,
-                  key: (imageKey) => imageKey,
-                })}
-              </div>
-            );
-          }}
+          {videoPlayerView ?? imageGalleryView}
         </section>
-
-        <dialog
-          aria-label="Image lightbox"
-          class={lightboxDialogClass}
-          onCancel={(event) => {
-            event.preventDefault();
-            lightbox.send.Close();
-          }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              lightbox.send.Close();
-            }
-          }}
-          ref={bindLightboxDialog}
-        >
-          {Show({
-            children: (activeIndex) => {
-              const images = galleryKeys();
-              const idx = activeIndex();
-              const currentKey = images[idx] ?? images[0] ?? "";
-              return (
-                <div>
-                  <div class={lightboxHeaderClass}>
-                    <span>
-                      Image {idx + 1} of {images.length}
-                    </span>
-                    <IconButton
-                      aria-label="Close lightbox"
-                      onClick={() => lightbox.send.Close()}
-                      size="sm"
-                    >
-                      <IconX size={16} />
-                    </IconButton>
-                  </div>
-                  <div class={lightboxImageWrapClass}>
-                    {Show({
-                      children: (
-                        <IconButton
-                          aria-label="Previous image"
-                          onClick={() =>
-                            lightbox.send.Open({
-                              index: (idx - 1 + images.length) % images.length,
-                            })
-                          }
-                          size="md"
-                          variant="outline"
-                        >
-                          <IconChevronLeft size={18} />
-                        </IconButton>
-                      ),
-                      when: () => images.length > 1,
-                    })}
-                    <img
-                      alt={match.data().post.title}
-                      class={lightboxImgClass}
-                      src={assetUrl(currentKey)}
-                    />
-                    {Show({
-                      children: (
-                        <IconButton
-                          aria-label="Next image"
-                          onClick={() =>
-                            lightbox.send.Open({
-                              index: (idx + 1) % images.length,
-                            })
-                          }
-                          size="md"
-                          variant="outline"
-                        >
-                          <IconChevronRight size={18} />
-                        </IconButton>
-                      ),
-                      when: () => images.length > 1,
-                    })}
-                  </div>
-                </div>
-              );
-            },
-            when: lightbox.value,
-          })}
-        </dialog>
 
         <header class={headerRowClass}>
           <div class={titleColClass}>
@@ -1320,7 +1310,11 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                 params={() => ({ id: match.data().user.id })}
                 to={userRoute}
               >
-                <IconUser size={14} /> {() => match.data().user.name}
+                <UserAvatar
+                  image={match.data().user.image}
+                  name={match.data().user.name}
+                />
+                {() => match.data().user.name}
               </Link>
               <span class={metaLabelClass}>
                 {() => formatDate(match.data().post.createdAt)}
@@ -1330,18 +1324,19 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
 
           <div class={actionsRowClass}>
             <PostVoteButtons
-              disabled={() => !isSignedIn() || votes.running()}
+              canMutate={canMutate}
+              disabled={() => !canMutate() || votes.running()}
+              isSignedIn={isSignedIn}
               onVote={handleVote}
               summary={votes.value}
             />
 
+            {videoControls.button}
+
             {Show({
               children: (
                 <Button
-                  onClick={() => {
-                    playlistModal.send.Open();
-                    playlistModal.run({ action: "load", postId });
-                  }}
+                  onClick={() => modals.openPlaylistModal(postId)}
                   size="sm"
                   variant="outline"
                 >
@@ -1383,7 +1378,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
             {Show({
               children: (
                 <Button
-                  onClick={() => reportModal.send.Open()}
+                  onClick={() => modals.openReportModal(postId)}
                   size="sm"
                   variant="ghost"
                 >
@@ -1391,7 +1386,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                   Report
                 </Button>
               ),
-              when: isSignedIn,
+              when: canReportPost,
             })}
           </div>
         </header>
@@ -1497,7 +1492,104 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
             ),
             when: () => match.data().tags.length > 0,
           })}
+          {videoControls.collapsiblePanel}
         </section>
+
+        {Show({
+          children: () => {
+            const nav = seriesNavigation();
+            if (nav === null) return null;
+            return (
+              <section class={panelClass}>
+                <div class={rowBetweenClass}>
+                  <h2 class={sectionTitleClass}>Continue the sequence</h2>
+                  {Show({
+                    children: (seriesTitle) => (
+                      <Link
+                        class={accentLinkClass}
+                        params={() => ({ seriesTitle: seriesTitle() })}
+                        to={seriesRoute}
+                      >
+                        View series archive
+                      </Link>
+                    ),
+                    when: () => match.data().post.animeTitle,
+                  })}
+                </div>
+                {Show({
+                  children: () => (
+                    <div class={seriesNavGridClass}>
+                      {nav.previous !== null ? (
+                        <Link
+                          class={seriesNavCardClass}
+                          params={{ postId: Number(nav.previous.id) }}
+                          to={postDetailRoute}
+                        >
+                          <span class={metaLabelClass}>
+                            <IconChevronLeft size={12} /> Previous in sequence
+                          </span>
+                          <strong>{nav.previous.title}</strong>
+                        </Link>
+                      ) : (
+                        <div />
+                      )}
+                      {nav.next !== null && (
+                        <Link
+                          class={seriesNavCardClass}
+                          params={{ postId: Number(nav.next.id) }}
+                          to={postDetailRoute}
+                        >
+                          <span class={metaLabelClass}>
+                            Next in sequence <IconChevronRight size={12} />
+                          </span>
+                          <strong>{nav.next.title}</strong>
+                        </Link>
+                      )}
+                    </div>
+                  ),
+                  fallback: (
+                    <p class={metaLabelClass}>
+                      {nav.reason ??
+                        "No adjacent cuts sequenced in this series yet."}
+                    </p>
+                  ),
+                  when: () => nav.previous !== null || nav.next !== null,
+                })}
+              </section>
+            );
+          },
+          when: () => seriesNavigation() !== null,
+        })}
+
+        {Show({
+          children: () => (
+            <section class={panelClass}>
+              <div class={rowBetweenClass}>
+                <h2 class={sectionTitleClass}>More from this series</h2>
+                {Show({
+                  children: (seriesTitle) => (
+                    <Link
+                      class={accentLinkClass}
+                      params={() => ({ seriesTitle: seriesTitle() })}
+                      to={seriesRoute}
+                    >
+                      View archive
+                    </Link>
+                  ),
+                  when: () => match.data().post.animeTitle,
+                })}
+              </div>
+              <div class={moreSeriesGridClass}>
+                {For({
+                  children: (item) => <PostCard post={item} />,
+                  each: moreFromSeries,
+                  key: (item) => Number(item.id),
+                })}
+              </div>
+            </section>
+          ),
+          when: () => moreFromSeries().length > 0,
+        })}
 
         <section class={panelClass}>
           <h2 class={sectionTitleClass}>
@@ -1508,18 +1600,7 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
           {Show({
             children: (
               <form class={formStackClass} onSubmit={handleAddComment}>
-                <Textarea
-                  aria-label="Add a comment"
-                  onInput={(event) => {
-                    const target = event.currentTarget;
-                    if (target instanceof HTMLTextAreaElement) {
-                      commentDraft.send.SetDraft({ text: target.value });
-                    }
-                  }}
-                  placeholder="Share notes about timing, spacing, or key animation..."
-                  rows={3}
-                  value={() => commentDraft.value().draft}
-                />
+                {newCommentMentionBox}
                 <div>
                   <Button
                     disabled={() =>
@@ -1535,7 +1616,23 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                 </div>
               </form>
             ),
-            when: () => isSignedIn() && !capabilities().suspended,
+            fallback: Show({
+              children: () => (
+                <p class={metaLabelClass}>
+                  You need to be{" "}
+                  <Link
+                    class={accentLinkClass}
+                    search={{ redirect: `/posts/${postId}` }}
+                    to={loginRoute}
+                  >
+                    logged in
+                  </Link>{" "}
+                  to write a comment.
+                </p>
+              ),
+              when: () => !isSignedIn(),
+            }),
+            when: canMutate,
           })}
 
           {Show({
@@ -1569,6 +1666,10 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                               params={{ id: comment.userId }}
                               to={userRoute}
                             >
+                              <UserAvatar
+                                image={comment.userImage}
+                                name={comment.userName}
+                              />
                               {comment.userName}
                             </Link>
                             <span class={metaLabelClass}>
@@ -1580,12 +1681,21 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                               children: (
                                 <IconButton
                                   aria-label="Edit comment"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    const usernameByUserId = new Map(
+                                      (comment.mentions ?? []).map((m) => [
+                                        m.userId,
+                                        m.username,
+                                      ]),
+                                    );
                                     commentDraft.send.StartEdit({
                                       commentId: comment.id,
-                                      text: comment.content,
-                                    })
-                                  }
+                                      text: deTokenizeForEditing(
+                                        comment.content,
+                                        usernameByUserId,
+                                      ),
+                                    });
+                                  }}
                                   size="xs"
                                 >
                                   <IconPencil size={13} />
@@ -1599,10 +1709,8 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                                   aria-label="Delete comment"
                                   disabled={comments.running}
                                   onClick={() =>
-                                    comments.run({
-                                      action: "delete",
+                                    deleteCommentId.send.Open({
                                       commentId: comment.id,
-                                      postId,
                                     })
                                   }
                                   size="xs"
@@ -1653,7 +1761,10 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                             </div>
                           ),
                           fallback: (
-                            <p class={descriptionClass}>{comment.content}</p>
+                            <CommentContent
+                              content={comment.content}
+                              mentions={comment.mentions ?? []}
+                            />
                           ),
                           when: isEditing,
                         })}
@@ -1681,35 +1792,124 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
             children: (
               <div class={listStackClass}>
                 {For({
-                  children: (entry) => (
-                    <div class={subCardClass}>
-                      <div class={rowBetweenClass}>
-                        <span class={metaValueClass}>
-                          Suggested by {entry.suggestedByName}
-                        </span>
-                        <div class={actionsRowClass}>
-                          <Badge
-                            tone={
-                              entry.status === "approved"
-                                ? "success"
-                                : entry.status === "rejected"
-                                  ? "danger"
-                                  : "warning"
-                            }
-                          >
-                            {entry.status}
-                          </Badge>
-                          <span class={metaLabelClass}>
-                            {formatDate(entry.createdAt)}
+                  children: (entry) => {
+                    const diffItems = EDIT_FIELD_KEYS.flatMap(
+                      ({ key: fieldKey, label }) => {
+                        if (!(fieldKey in entry.payload)) {
+                          return [];
+                        }
+                        const nextVal = entry.payload[fieldKey];
+                        const prevVal = entry.previousPayload?.[fieldKey];
+                        return [
+                          {
+                            after: formatDiffVal(nextVal),
+                            before: formatDiffVal(prevVal),
+                            key: fieldKey,
+                            label,
+                          },
+                        ];
+                      },
+                    );
+                    return (
+                      <div class={subCardClass}>
+                        <div class={rowBetweenClass}>
+                          <span class={metaValueClass}>
+                            Suggested by {entry.suggestedByName}
+                            {entry.resolvedByName !== null
+                              ? ` · decided by ${entry.resolvedByName}`
+                              : ""}
                           </span>
+                          <div class={actionsRowClass}>
+                            {entry.status === "pending" &&
+                              entry.approvals.length > 0 && (
+                                <Badge tone="accent">
+                                  {entry.approvals.length} approval
+                                  {entry.approvals.length === 1 ? "" : "s"}
+                                </Badge>
+                              )}
+                            <Badge
+                              tone={
+                                entry.status === "approved"
+                                  ? "success"
+                                  : entry.status === "rejected"
+                                    ? "danger"
+                                    : "warning"
+                              }
+                            >
+                              {entry.status}
+                            </Badge>
+                            <span class={metaLabelClass}>
+                              {formatDate(entry.createdAt)}
+                            </span>
+                          </div>
                         </div>
+
+                        {diffItems.length > 0 && (
+                          <table class={diffTableClass}>
+                            <thead>
+                              <tr>
+                                <th class={diffThClass}>Field</th>
+                                <th class={diffThClass}>Before</th>
+                                <th class={diffThClass}>Suggested</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {diffItems.map((diff) => (
+                                <tr>
+                                  <td class={diffTdClass}>{diff.label}</td>
+                                  <td
+                                    class={`${diffTdClass} ${diffBeforeClass}`}
+                                  >
+                                    {diff.before}
+                                  </td>
+                                  <td
+                                    class={`${diffTdClass} ${diffAfterClass}`}
+                                  >
+                                    {diff.after}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+
+                        {Show({
+                          children: () => (
+                            <div class={actionsRowClass}>
+                              <Button
+                                disabled={editReview.running}
+                                onClick={() =>
+                                  editReview.run({
+                                    action: "approve",
+                                    editId: entry.id,
+                                    postId,
+                                  })
+                                }
+                                size="xs"
+                                variant="solid"
+                              >
+                                <IconCheck size={13} />
+                                Approve
+                              </Button>
+                              <Button
+                                disabled={editReview.running}
+                                onClick={() =>
+                                  rejectEditId.send.Open({ editId: entry.id })
+                                }
+                                size="xs"
+                                variant="danger"
+                              >
+                                <IconX size={13} />
+                                Reject
+                              </Button>
+                            </div>
+                          ),
+                          when: () =>
+                            entry.status === "pending" && canReviewEdits(),
+                        })}
                       </div>
-                      <span class={metaLabelClass}>
-                        Fields changed:{" "}
-                        {Object.keys(entry.payload).join(", ") || "metadata"}
-                      </span>
-                    </div>
-                  ),
+                    );
+                  },
                   each: editHistory.value,
                   key: (entry) => entry.id,
                 })}
@@ -1830,6 +2030,33 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
               </Field>
             </div>
 
+            <div class={formTwoColClass}>
+              <Field label="Volume #">
+                <Input
+                  onInput={(event) => {
+                    const target = event.currentTarget;
+                    if (target instanceof HTMLInputElement) {
+                      editModal.send.Patch({ volumeNumber: target.value });
+                    }
+                  }}
+                  type="number"
+                  value={() => editModal.value().volumeNumber}
+                />
+              </Field>
+              <Field label="Chapter #">
+                <Input
+                  onInput={(event) => {
+                    const target = event.currentTarget;
+                    if (target instanceof HTMLInputElement) {
+                      editModal.send.Patch({ chapterNumber: target.value });
+                    }
+                  }}
+                  type="number"
+                  value={() => editModal.value().chapterNumber}
+                />
+              </Field>
+            </div>
+
             <Field label="Source URL">
               <Input
                 onInput={(event) => {
@@ -1861,9 +2088,56 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
               when: () => editModal.value().mode === "direct",
             })}
 
+            {Show({
+              children: () => (
+                <div>
+                  <span class={metaLabelClass}>Review changes</span>
+                  {Show({
+                    children: () => (
+                      <table class={diffTableClass}>
+                        <thead>
+                          <tr>
+                            <th class={diffThClass}>Field</th>
+                            <th class={diffThClass}>Current</th>
+                            <th class={diffThClass}>Suggested</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {For({
+                            children: (row) => (
+                              <tr>
+                                <td class={diffTdClass}>{row.field}</td>
+                                <td class={`${diffTdClass} ${diffBeforeClass}`}>
+                                  {row.current}
+                                </td>
+                                <td class={`${diffTdClass} ${diffAfterClass}`}>
+                                  {row.suggested}
+                                </td>
+                              </tr>
+                            ),
+                            each: suggestedDiffRows,
+                            key: (row) => row.field,
+                          })}
+                        </tbody>
+                      </table>
+                    ),
+                    fallback: (
+                      <p class={metaLabelClass}>No fields changed yet.</p>
+                    ),
+                    when: () => suggestedDiffRows().length > 0,
+                  })}
+                </div>
+              ),
+              when: () => editModal.value().mode === "suggest",
+            })}
+
             <div class={actionsRowClass}>
               <Button
-                disabled={editModal.running}
+                disabled={() =>
+                  editModal.running() ||
+                  (editModal.value().mode === "suggest" &&
+                    suggestedDiffRows().length === 0)
+                }
                 type="submit"
                 variant="solid"
               >
@@ -1886,142 +2160,40 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
           </form>
         </DialogModal>
 
-        <DialogModal
-          onClose={() => playlistModal.send.Close()}
-          open={() => playlistModal.value().open}
-          title="Save to Playlist"
-        >
-          {Show({
-            children: <Spinner size={18} />,
-            when: () =>
-              playlistModal.running() &&
-              playlistModal.value().playlists.length === 0,
-          })}
+        <ConfirmationDialog
+          confirmLabel="Delete comment"
+          loading={comments.running}
+          message="Are you sure you want to delete this comment? This action cannot be undone."
+          onClose={() => deleteCommentId.send.Close()}
+          onConfirm={() => {
+            const targetId = deleteCommentId.value();
+            if (targetId !== null) {
+              comments.run({ action: "delete", commentId: targetId, postId });
+            }
+            deleteCommentId.send.Close();
+          }}
+          open={() => deleteCommentId.value() !== null}
+          title="Delete comment"
+        />
 
-          <div class={listStackClass}>
-            {For({
-              children: (playlist) => (
-                <div class={rowBetweenClass}>
-                  <span class={metaValueClass}>{playlist.title}</span>
-                  <Button
-                    disabled={playlistModal.running}
-                    onClick={() =>
-                      playlistModal.run({
-                        action: "toggle",
-                        containsPost: playlist.contains_post,
-                        playlistId: playlist.id,
-                        postId,
-                      })
-                    }
-                    size="xs"
-                    variant={playlist.contains_post ? "solid" : "outline"}
-                  >
-                    {playlist.contains_post ? <IconCheck size={13} /> : null}
-                    {playlist.contains_post ? "Saved" : "Add"}
-                  </Button>
-                </div>
-              ),
-              each: () => playlistModal.value().playlists,
-              key: (playlist) => playlist.id,
-            })}
-          </div>
+        <ConfirmationDialog
+          confirmLabel="Reject suggestion"
+          loading={editReview.running}
+          message="Are you sure you want to reject this edit suggestion?"
+          onClose={() => rejectEditId.send.Close()}
+          onConfirm={() => {
+            const targetId = rejectEditId.value();
+            if (targetId !== null) {
+              editReview.run({ action: "reject", editId: targetId, postId });
+            }
+            rejectEditId.send.Close();
+          }}
+          open={() => rejectEditId.value() !== null}
+          title="Reject edit suggestion"
+        />
 
-          <form
-            class={formStackClass}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const title = playlistModal.value().newTitle.trim();
-              if (title.length === 0) {
-                return;
-              }
-              playlistModal.run({ action: "create", postId, title });
-              playlistModal.send.SetNewTitle({ title: "" });
-            }}
-          >
-            <Field label="Create new playlist">
-              <Input
-                onInput={(event) => {
-                  const target = event.currentTarget;
-                  if (target instanceof HTMLInputElement) {
-                    playlistModal.send.SetNewTitle({ title: target.value });
-                  }
-                }}
-                placeholder="Playlist title..."
-                value={() => playlistModal.value().newTitle}
-              />
-            </Field>
-            <div>
-              <Button
-                disabled={playlistModal.running}
-                size="sm"
-                type="submit"
-                variant="outline"
-              >
-                Create & Add
-              </Button>
-            </div>
-          </form>
-        </DialogModal>
-
-        <DialogModal
-          onClose={() => reportModal.send.Close()}
-          open={() => reportModal.value().open}
-          title="Report Post"
-        >
-          <form
-            class={formStackClass}
-            onSubmit={(event) => {
-              event.preventDefault();
-              reportModal.run({ postId });
-            }}
-          >
-            <Field label="Reason">
-              <Select
-                onChange={(event) => {
-                  const target = event.currentTarget;
-                  if (
-                    target instanceof HTMLSelectElement &&
-                    (target.value === "duplicate" ||
-                      target.value === "poor_quality" ||
-                      target.value === "unrelated")
-                  ) {
-                    reportModal.send.SetReason({ reason: target.value });
-                  }
-                }}
-                value={() => reportModal.value().reason}
-              >
-                <option value="duplicate">
-                  {REPORT_REASON_LABELS.duplicate}
-                </option>
-                <option value="poor_quality">
-                  {REPORT_REASON_LABELS.poor_quality}
-                </option>
-                <option value="unrelated">
-                  {REPORT_REASON_LABELS.unrelated}
-                </option>
-              </Select>
-            </Field>
-
-            <div class={actionsRowClass}>
-              <Button
-                disabled={reportModal.running}
-                type="submit"
-                variant="danger"
-              >
-                {() =>
-                  reportModal.running() ? "Submitting..." : "Submit Report"
-                }
-              </Button>
-              <Button
-                onClick={() => reportModal.send.Close()}
-                type="button"
-                variant="ghost"
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </DialogModal>
+        {videoControls.dialog}
+        {modals.view}
       </div>
     );
   });

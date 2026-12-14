@@ -10,7 +10,14 @@ export const ColorModePreferenceSchema = Schema.Literals([
 export type ColorModePreference = typeof ColorModePreferenceSchema.Type;
 export type ResolvedColorMode = "light" | "dark";
 
+export const COLOR_MODE_OPTIONS = [
+  { label: "Light", value: "light" },
+  { label: "Dark", value: "dark" },
+  { label: "System", value: "system" },
+] as const;
+
 const STORAGE_KEY = "vitesakuga-theme";
+const LEGACY_STORAGE_KEY = "theme";
 
 const resolveMode = (preference: ColorModePreference): ResolvedColorMode => {
   if (preference === "light" || preference === "dark") {
@@ -25,9 +32,32 @@ const resolveMode = (preference: ColorModePreference): ResolvedColorMode => {
   return "light";
 };
 
-const applyModeToDocument = (preference: ColorModePreference): void => {
+const suppressTransitionsBriefly = (): void => {
+  if (globalThis.document === undefined || globalThis.window === undefined) {
+    return;
+  }
+  const style = globalThis.document.createElement("style");
+  style.appendChild(
+    globalThis.document.createTextNode(
+      "*,*::before,*::after{-webkit-transition:none!important;-moz-transition:none!important;-o-transition:none!important;-ms-transition:none!important;transition:none!important}",
+    ),
+  );
+  globalThis.document.head.appendChild(style);
+  void globalThis.window.getComputedStyle(globalThis.document.body);
+  globalThis.window.setTimeout(() => {
+    style.remove();
+  }, 1);
+};
+
+const applyModeToDocument = (
+  preference: ColorModePreference,
+  disableTransitions = false,
+): void => {
   if (globalThis.document === undefined) {
     return;
+  }
+  if (disableTransitions) {
+    suppressTransitionsBriefly();
   }
   const resolved = resolveMode(preference);
   const root = globalThis.document.documentElement;
@@ -41,7 +71,9 @@ const readStoredPreference = (): ColorModePreference => {
     return "system";
   }
   try {
-    const raw = globalThis.window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      globalThis.window.localStorage.getItem(STORAGE_KEY) ??
+      globalThis.window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw === "light" || raw === "dark" || raw === "system") {
       return raw;
     }
@@ -68,6 +100,7 @@ const colorModeMachine = valueMachine({
 export class ColorModeService extends Context.Service<
   ColorModeService,
   {
+    readonly cycle: () => void;
     readonly preference: () => ColorModePreference;
     readonly resolved: () => ResolvedColorMode;
     readonly setPreference: (preference: ColorModePreference) => void;
@@ -83,7 +116,22 @@ export const ColorModeLive: Layer.Layer<ColorModeService> = Layer.effect(
     if (initial !== "system") {
       actor.send.Set({ preference: initial });
     }
-    applyModeToDocument(initial);
+    applyModeToDocument(initial, false);
+
+    if (globalThis.window !== undefined) {
+      const mql = globalThis.window.matchMedia("(prefers-color-scheme: dark)");
+      const handleMediaChange = () => {
+        if (actor.value() === "system") {
+          applyModeToDocument("system", true);
+        }
+      };
+      mql.addEventListener("change", handleMediaChange);
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          mql.removeEventListener("change", handleMediaChange);
+        }),
+      );
+    }
 
     const setPreference = (preference: ColorModePreference): void => {
       actor.send.Set({ preference });
@@ -94,7 +142,14 @@ export const ColorModeLive: Layer.Layer<ColorModeService> = Layer.effect(
           // ignore storage failures in private mode
         }
       }
-      applyModeToDocument(preference);
+      applyModeToDocument(preference, true);
+    };
+
+    const cycle = (): void => {
+      const current = actor.value();
+      const next: ColorModePreference =
+        current === "light" ? "dark" : current === "dark" ? "system" : "light";
+      setPreference(next);
     };
 
     const toggle = (): void => {
@@ -104,6 +159,7 @@ export const ColorModeLive: Layer.Layer<ColorModeService> = Layer.effect(
     };
 
     return ColorModeService.of({
+      cycle,
       preference: actor.value,
       resolved: () => resolveMode(actor.value()),
       setPreference,

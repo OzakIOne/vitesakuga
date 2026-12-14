@@ -19,30 +19,35 @@ export type SeriesPostMetadata = {
   readonly status: SeriesMetadataStatus;
 };
 
-export type SeriesArchiveGroup = {
+export type SeriesArchivePost = SeriesMetadataPost & {
+  readonly createdAt: Date | string;
+  readonly id: number;
+};
+
+export type SeriesArchiveGroup<T extends SeriesArchivePost = PostWithVotes> = {
   readonly key: string;
   readonly label: string;
-  readonly posts: readonly PostWithVotes[];
+  readonly posts: readonly T[];
 };
 
-type SeriesArchiveReviewItem = {
+type SeriesArchiveReviewItem<T extends SeriesArchivePost = PostWithVotes> = {
   readonly metadata: SeriesPostMetadata;
-  readonly post: PostWithVotes;
+  readonly post: T;
 };
 
-export type SeriesArchive = {
-  readonly chapterGroups: readonly SeriesArchiveGroup[];
+export type SeriesArchive<T extends SeriesArchivePost = PostWithVotes> = {
+  readonly chapterGroups: readonly SeriesArchiveGroup<T>[];
   readonly completeCount: number;
   readonly conflictingCount: number;
-  readonly episodeGroups: readonly SeriesArchiveGroup[];
+  readonly episodeGroups: readonly SeriesArchiveGroup<T>[];
   readonly incompleteCount: number;
-  readonly moviePosts: readonly PostWithVotes[];
-  readonly reviewItems: readonly SeriesArchiveReviewItem[];
+  readonly moviePosts: readonly T[];
+  readonly reviewItems: readonly SeriesArchiveReviewItem<T>[];
 };
 
-export type SeriesNavigation = {
-  readonly next: PostWithVotes | null;
-  readonly previous: PostWithVotes | null;
+export type SeriesNavigation<T extends SeriesArchivePost = PostWithVotes> = {
+  readonly next: T | null;
+  readonly previous: T | null;
   readonly reason: string | null;
 };
 
@@ -101,15 +106,15 @@ export function classifySeriesPost(
 }
 
 const compareCreatedAtDesc = (
-  left: PostWithVotes,
-  right: PostWithVotes,
+  left: SeriesArchivePost,
+  right: SeriesArchivePost,
 ): number =>
   String(right.createdAt).localeCompare(String(left.createdAt)) ||
   Number(right.id) - Number(left.id);
 
 const compareEpisodePosts = (
-  left: PostWithVotes,
-  right: PostWithVotes,
+  left: SeriesArchivePost,
+  right: SeriesArchivePost,
 ): number =>
   (left.seasonNumber ?? Number.MAX_SAFE_INTEGER) -
     (right.seasonNumber ?? Number.MAX_SAFE_INTEGER) ||
@@ -118,8 +123,8 @@ const compareEpisodePosts = (
   compareCreatedAtDesc(left, right);
 
 const compareChapterPosts = (
-  left: PostWithVotes,
-  right: PostWithVotes,
+  left: SeriesArchivePost,
+  right: SeriesArchivePost,
 ): number =>
   (left.volumeNumber ?? Number.MAX_SAFE_INTEGER) -
     (right.volumeNumber ?? Number.MAX_SAFE_INTEGER) ||
@@ -127,10 +132,10 @@ const compareChapterPosts = (
     (right.chapterNumber ?? Number.MAX_SAFE_INTEGER) ||
   compareCreatedAtDesc(left, right);
 
-function sortGroupPosts(
-  posts: readonly PostWithVotes[],
+function sortGroupPosts<T extends SeriesArchivePost>(
+  posts: readonly T[],
   kind: SeriesPostKind,
-): readonly PostWithVotes[] {
+): readonly T[] {
   return posts.toSorted(
     kind === "episode"
       ? compareEpisodePosts
@@ -140,10 +145,10 @@ function sortGroupPosts(
   );
 }
 
-function groupsFromMap(
-  groups: Map<string, PostWithVotes[]>,
+function groupsFromMap<T extends SeriesArchivePost>(
+  groups: Map<string, T[]>,
   kind: "chapter" | "episode",
-): SeriesArchiveGroup[] {
+): SeriesArchiveGroup<T>[] {
   return [...groups.entries()]
     .map(([key, posts]) => {
       const firstPost = posts[0];
@@ -174,13 +179,13 @@ function groupsFromMap(
     });
 }
 
-export function buildSeriesArchive(
-  posts: readonly PostWithVotes[],
-): SeriesArchive {
-  const episodeGroups = new Map<string, PostWithVotes[]>();
-  const chapterGroups = new Map<string, PostWithVotes[]>();
-  const moviePosts: PostWithVotes[] = [];
-  const reviewItems: SeriesArchiveReviewItem[] = [];
+export function buildSeriesArchive<T extends SeriesArchivePost>(
+  posts: readonly T[],
+): SeriesArchive<T> {
+  const episodeGroups = new Map<string, T[]>();
+  const chapterGroups = new Map<string, T[]>();
+  const moviePosts: T[] = [];
+  const reviewItems: SeriesArchiveReviewItem<T>[] = [];
   let completeCount = 0;
   let incompleteCount = 0;
   let conflictingCount = 0;
@@ -247,10 +252,10 @@ export function formatSeriesPosition(
   return null;
 }
 
-export function getSeriesNavigation(
-  posts: readonly PostWithVotes[],
+export function getSeriesNavigation<T extends SeriesArchivePost>(
+  posts: readonly T[],
   currentPostId: number,
-): SeriesNavigation {
+): SeriesNavigation<T> {
   const current = posts.find((post) => Number(post.id) === currentPostId);
   if (!current) {
     return {

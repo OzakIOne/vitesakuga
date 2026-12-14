@@ -11,7 +11,11 @@ export default (match: Route.MatchHandle<typeof helpRoute>) =>
       {() => {
         const doc = match.data();
         return (
-          <EditorialShell subtitle={doc.summary} title={doc.title}>
+          <EditorialShell
+            eyebrow="Help"
+            subtitle={doc.summary}
+            title={doc.title}
+          >
             <MarkdownContent class="markdown-prose" content={doc.body} />
           </EditorialShell>
         );

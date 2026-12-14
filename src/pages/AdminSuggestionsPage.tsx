@@ -78,7 +78,7 @@ const titleRowClass = css.class({
 
 const postLinkClass = css.class({
   color: "$accent-600",
-  fontSize: "md",
+  fontSize: "base",
   fontWeight: "semibold",
   textDecoration: "none",
   _hover: {

@@ -102,7 +102,7 @@ const panelClass = css.class({
 
 const panelTitleClass = css.class({
   color: "$tone-900",
-  fontSize: "md",
+  fontSize: "base",
   fontWeight: "semibold",
   _dark: {
     color: "$tone-100",

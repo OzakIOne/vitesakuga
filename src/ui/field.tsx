@@ -6,52 +6,73 @@ import { cx } from "src/styles/cx";
 const fieldRootClass = css.class({
   display: "flex",
   flexDirection: "column",
-  gap: "1.5",
+  gap: 1.5,
   width: "full",
 });
 
 const fieldLabelClass = css.class({
-  color: "fg",
+  color: "$tone-800",
   fontSize: "sm",
   fontWeight: "medium",
+  _dark: {
+    color: "$tone-200",
+  },
 });
 
 const fieldHelperClass = css.class({
-  color: "fg.muted",
+  color: "$tone-500",
   fontSize: "xs",
+  _dark: {
+    color: "$tone-400",
+  },
 });
 
 const fieldErrorClass = css.class({
-  color: "danger.fg",
+  color: "$danger-600",
   fontSize: "xs",
+  _dark: {
+    color: "$danger-400",
+  },
 });
 
 const inputBaseClass = css.class({
-  backgroundColor: "bg.panel",
-  borderColor: "border",
+  backgroundColor: "$white",
+  borderColor: "$tone-300",
   borderRadius: "md",
   borderStyle: "solid",
   borderWidth: "1px",
-  color: "fg",
+  color: "$tone-900",
   fontSize: "sm",
-  minHeight: "10",
-  paddingBlock: "2",
-  paddingInline: "3",
+  minHeight: 10,
+  paddingBlock: 2,
+  paddingInline: 3,
+  transition: "colors",
   width: "full",
+  _placeholder: {
+    color: "$tone-400",
+  },
+  _dark: {
+    backgroundColor: "$tone-950",
+    borderColor: "$tone-700",
+    color: "$tone-100",
+    _placeholder: {
+      color: "$tone-500",
+    },
+  },
   _disabled: {
     cursor: "not-allowed",
     opacity: 0.6,
   },
   _focusVisible: {
-    borderColor: "accent.solid",
+    borderColor: "$accent-500",
+    outlineColor: "$accent-500/40",
     outlineStyle: "solid",
     outlineWidth: "2px",
-    outlineColor: "accent.muted",
   },
 });
 
 const textareaClass = css.class({
-  minHeight: "24",
+  minHeight: 24,
   resize: "vertical",
 });
 
@@ -73,10 +94,19 @@ export const Field = (props: {
     )}
     {props.children}
     {props.helper !== undefined && (
-      <span class={fieldHelperClass}>{props.helper}</span>
+      <span
+        class={fieldHelperClass}
+        id={props.htmlFor !== undefined ? `${props.htmlFor}-helper` : undefined}
+      >
+        {props.helper}
+      </span>
     )}
     {props.error !== undefined && (
-      <span class={fieldErrorClass} role="alert">
+      <span
+        class={fieldErrorClass}
+        id={props.htmlFor !== undefined ? `${props.htmlFor}-error` : undefined}
+        role="alert"
+      >
         {props.error}
       </span>
     )}
@@ -84,6 +114,8 @@ export const Field = (props: {
 );
 
 export const Input = (props: {
+  readonly "aria-describedby"?: string;
+  readonly "aria-invalid"?: boolean | (() => boolean);
   readonly "aria-label"?: string;
   readonly autocomplete?: string;
   readonly class?: string;
@@ -93,6 +125,7 @@ export const Input = (props: {
   readonly min?: number | string;
   readonly name?: string;
   readonly onBlur?: (event: FocusEvent) => void;
+  readonly onFocus?: (event: FocusEvent) => void;
   readonly onInput?: (event: InputEvent) => void;
   readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly placeholder?: string;
@@ -113,6 +146,8 @@ export const Input = (props: {
 };
 
 export const Textarea = (props: {
+  readonly "aria-describedby"?: string;
+  readonly "aria-invalid"?: boolean | (() => boolean);
   readonly "aria-label"?: string;
   readonly class?: string;
   readonly disabled?: boolean | (() => boolean);
@@ -122,6 +157,7 @@ export const Textarea = (props: {
   readonly onInput?: (event: InputEvent) => void;
   readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly placeholder?: string;
+  readonly ref?: (element: HTMLElement) => void;
   readonly required?: boolean;
   readonly rows?: number;
   readonly value?: string | (() => string);

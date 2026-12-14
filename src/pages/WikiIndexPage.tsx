@@ -44,8 +44,7 @@ const articleCardClass = css.class({
   gap: "1.5",
   padding: "4",
   textDecoration: "none",
-  transitionDuration: "fast",
-  transitionProperty: "colors",
+  transition: "colors",
   _hover: {
     borderColor: "$accent-500",
   },
@@ -60,7 +59,7 @@ const articleCardClass = css.class({
 
 const articleTitleClass = css.class({
   color: "$accent-600",
-  fontSize: "md",
+  fontSize: "base",
   fontWeight: "semibold",
   _dark: {
     color: "$accent-400",

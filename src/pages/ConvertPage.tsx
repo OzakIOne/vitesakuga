@@ -107,7 +107,7 @@ const progressTrackClass = css.class({
 const progressFillClass = css.class({
   backgroundColor: "$accent-600",
   height: "full",
-  transitionDuration: "fast",
+  transitionDuration: "150ms",
   transitionProperty: "all",
   _dark: {
     backgroundColor: "$accent-500",

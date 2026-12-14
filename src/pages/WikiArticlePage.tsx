@@ -26,6 +26,7 @@ export default (match: Route.MatchHandle<typeof wikiArticleRoute>) =>
         const doc = match.data();
         return (
           <EditorialShell
+            eyebrow="Wiki"
             meta={
               <Link class={backLinkClass} to={wikiIndexRoute}>
                 ← Back to Wiki

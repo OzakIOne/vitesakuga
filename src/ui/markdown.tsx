@@ -5,11 +5,14 @@ import { css } from "src/styles/css";
 import { cx } from "src/styles/cx";
 
 const proseClass = css.class({
-  color: "fg",
+  color: "$tone-700",
   display: "flex",
   flexDirection: "column",
-  gap: "3",
+  gap: 3,
   lineHeight: "relaxed",
+  _dark: {
+    color: "$tone-300",
+  },
 });
 
 const sanitizeOptions: sanitizeHtml.IOptions = {
@@ -46,5 +49,10 @@ export const MarkdownContent = (props: {
       : props.content;
     return sanitizeHtml(renderHtml(raw), sanitizeOptions);
   };
-  return <div class={cx(proseClass, props.class)} innerHTML={html} />;
+  return (
+    <div
+      class={cx("markdown-prose", proseClass, props.class)}
+      innerHTML={html}
+    />
+  );
 };
