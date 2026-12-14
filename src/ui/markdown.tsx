@@ -1,8 +1,8 @@
 /** @jsxImportSource @sigil/jsx */
 import { renderHtml } from "@tanstack/markdown/html";
-import sanitizeHtml from "sanitize-html";
 import { css } from "src/styles/css";
 import { cx } from "src/styles/cx";
+import { sanitizeMarkdownHtml } from "src/ui/markdown-sanitize";
 
 const proseClass = css.class({
   color: "$tone-700",
@@ -14,26 +14,6 @@ const proseClass = css.class({
     color: "$tone-300",
   },
 });
-
-const sanitizeOptions: sanitizeHtml.IOptions = {
-  allowedAttributes: {
-    ...sanitizeHtml.defaults.allowedAttributes,
-    a: ["href", "name", "target", "rel"],
-    code: ["class"],
-    img: ["src", "alt", "title", "width", "height"],
-  },
-  allowedTags: [
-    ...sanitizeHtml.defaults.allowedTags,
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "img",
-    "del",
-    "pre",
-    "code",
-  ],
-};
 
 const isStringAccessor = (
   value: string | (() => string),
@@ -47,7 +27,7 @@ export const MarkdownContent = (props: {
     const raw = isStringAccessor(props.content)
       ? props.content()
       : props.content;
-    return sanitizeHtml(renderHtml(raw), sanitizeOptions);
+    return sanitizeMarkdownHtml(renderHtml(raw));
   };
   return (
     <div

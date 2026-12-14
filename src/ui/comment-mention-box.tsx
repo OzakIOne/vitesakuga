@@ -1,7 +1,6 @@
 /** @jsxImportSource @sigil/jsx */
 import { renderHtml } from "@tanstack/markdown/html";
 import { Effect, Schema } from "effect";
-import sanitizeHtml from "sanitize-html";
 import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
 import {
@@ -14,6 +13,7 @@ import {
 } from "src/lib/mentions/markdown";
 import { css } from "src/styles/css";
 import { Textarea } from "src/ui/field";
+import { sanitizeCommentHtml } from "src/ui/markdown-sanitize";
 
 const commentProseClass = css.class({
   color: "$tone-800",
@@ -24,42 +24,6 @@ const commentProseClass = css.class({
     color: "$tone-200",
   },
 });
-
-const sanitizeOptions: sanitizeHtml.IOptions = {
-  allowedAttributes: {
-    a: ["href", "rel", "target"],
-    code: ["class"],
-  },
-  allowedTags: [
-    "p",
-    "br",
-    "strong",
-    "em",
-    "del",
-    "code",
-    "pre",
-    "blockquote",
-    "ul",
-    "ol",
-    "li",
-    "a",
-  ],
-  transformTags: {
-    a: (tagName, attribs) => {
-      const href = attribs.href ?? "";
-      return href.startsWith("/")
-        ? { attribs: { href }, tagName }
-        : {
-            attribs: {
-              href,
-              rel: "noopener noreferrer nofollow",
-              target: "_blank",
-            },
-            tagName,
-          };
-    },
-  },
-};
 
 export type CommentMention = {
   readonly userId: string;
@@ -82,7 +46,7 @@ export const CommentContent = (props: {
     const rendered = renderHtml(prepared, {
       extensions: [createMentionMarkdownExtension(userIdByHandle)],
     });
-    return sanitizeHtml(rendered, sanitizeOptions);
+    return sanitizeCommentHtml(rendered);
   };
 
   return <div class={`markdown-prose ${commentProseClass}`} innerHTML={html} />;
