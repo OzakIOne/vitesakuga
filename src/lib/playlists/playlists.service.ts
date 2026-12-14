@@ -101,16 +101,9 @@ type PlaylistPostRow = {
   video_key: string | null;
 };
 
-type PostOrphan = {
-  orphan: true;
-  post_id: number;
-  position: number;
-  added_at: string;
-};
-
 export type PlaylistDetailResult = {
   playlist: PlaylistWithMeta;
-  data: (PlaylistPostRow | PostOrphan)[];
+  data: PlaylistPostRow[];
   meta: { pagination: PaginationMeta };
 };
 
@@ -820,7 +813,7 @@ export class PlaylistsService extends Context.Service<
           playlistPosts: db.execute(
             db
               .selectFrom("playlist_posts")
-              .leftJoin("posts", "posts.id", "playlist_posts.post_id")
+              .innerJoin("posts", "posts.id", "playlist_posts.post_id")
               .leftJoin("user", "user.id", "posts.userId")
               .select([
                 "playlist_posts.post_id",
@@ -856,31 +849,19 @@ export class PlaylistsService extends Context.Service<
         pageSize: PAGE_SIZE,
       });
 
-      const data_ = playlistPosts.map((pp): PlaylistPostRow | PostOrphan => {
-        if (pp.id === null) {
-          return {
-            orphan: true,
-            post_id: pp.post_id,
-            position: pp.position,
-            added_at: toIsoTimestamp(pp.added_at),
-          };
-        }
-
-        return {
-          post_id: pp.post_id,
-          position: pp.position,
-          added_at: toIsoTimestamp(pp.added_at),
-          id: pp.id,
-          title: pp.title,
-          description: pp.description,
-          thumbnail_key: pp.thumbnail_key,
-          created_at:
-            pp.created_at === null ? null : toIsoTimestamp(pp.created_at),
-          user_id: pp.user_id,
-          user_name: pp.user_name,
-          video_key: pp.video_key,
-        };
-      });
+      const data_ = playlistPosts.map((pp): PlaylistPostRow => ({
+        post_id: pp.post_id,
+        position: pp.position,
+        added_at: toIsoTimestamp(pp.added_at),
+        id: pp.id,
+        title: pp.title,
+        description: pp.description,
+        thumbnail_key: pp.thumbnail_key,
+        created_at: toIsoTimestamp(pp.created_at),
+        user_id: pp.user_id,
+        user_name: pp.user_name,
+        video_key: pp.video_key,
+      }));
 
       const { thumbnailMap } = yield* fetchPlaylistSummaryMeta(db, [
         playlistId,

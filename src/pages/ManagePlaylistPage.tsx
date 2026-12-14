@@ -14,7 +14,7 @@ import { ToasterService } from "src/app/toaster";
 import {
   bulkRemovePostsFromPlaylist,
   deletePlaylist,
-  PlaylistDetailItemSchema,
+  PlaylistPostRowSchema,
   removePostFromPlaylist,
   reorderPlaylistPosts,
   updatePlaylist,
@@ -236,15 +236,6 @@ const rowTitleLinkClass = css.class({
   },
 });
 
-const rowOrphanTitleClass = css.class({
-  color: "$tone-500",
-  fontSize: "sm",
-  fontStyle: "italic",
-  _dark: {
-    color: "$tone-400",
-  },
-});
-
 const rowMetaClass = css.class({
   color: "$tone-500",
   fontSize: "xs",
@@ -276,7 +267,7 @@ const confirmCopyClass = css.class({
   },
 });
 
-type PlaylistItem = typeof PlaylistDetailItemSchema.Type;
+type PlaylistItem = typeof PlaylistPostRowSchema.Type;
 type PlaylistOrderState = typeof PlaylistOrderStateSchema.Type;
 
 const MetadataFormSchema = Schema.Struct({
@@ -288,7 +279,7 @@ const MetadataFormSchema = Schema.Struct({
 const PlaylistOrderStateSchema = Schema.Struct({
   draggedPostId: Schema.NullOr(Schema.Number),
   dragOverPostId: Schema.NullOr(Schema.Number),
-  items: Schema.Array(PlaylistDetailItemSchema),
+  items: Schema.Array(PlaylistPostRowSchema),
   selectedIds: Schema.Array(Schema.Number),
 });
 
@@ -413,7 +404,7 @@ export default function ManagePlaylistPage(
         ClearSelection: {},
         SetDragged: { postId: Schema.NullOr(Schema.Number) },
         SetDragOver: { postId: Schema.NullOr(Schema.Number) },
-        SetItems: { items: Schema.Array(PlaylistDetailItemSchema) },
+        SetItems: { items: Schema.Array(PlaylistPostRowSchema) },
         ToggleSelect: { postId: Schema.Number },
         ToggleSelectAll: {},
       },
@@ -868,7 +859,6 @@ export default function ManagePlaylistPage(
               <div class={listClass}>
                 {For({
                   children: (item, index) => {
-                    const isOrphan = "orphan" in item;
                     const isSelected = () =>
                       selectedIds().includes(item.post_id);
                     const isDragging = () =>
@@ -928,7 +918,7 @@ export default function ManagePlaylistPage(
                         />
 
                         <div class={thumbClass}>
-                          {!isOrphan && item.thumbnail_key !== null ? (
+                          {item.thumbnail_key !== null ? (
                             <img
                               alt={item.title ?? `Post #${item.post_id}`}
                               class={thumbImgClass}
@@ -941,25 +931,16 @@ export default function ManagePlaylistPage(
                         </div>
 
                         <div class={rowInfoClass}>
-                          {isOrphan ? (
-                            <span class={rowOrphanTitleClass}>
-                              Deleted post (#{item.post_id})
-                            </span>
-                          ) : (
-                            <Link
-                              class={rowTitleLinkClass}
-                              params={{ postId: item.post_id }}
-                              to={postDetailRoute}
-                            >
-                              {item.title ?? `Post #${item.post_id}`}
-                            </Link>
-                          )}
+                          <Link
+                            class={rowTitleLinkClass}
+                            params={{ postId: item.post_id }}
+                            to={postDetailRoute}
+                          >
+                            {item.title ?? `Post #${item.post_id}`}
+                          </Link>
                           <span class={rowMetaClass}>
                             {() => {
                               const pos = index() + 1;
-                              if (isOrphan) {
-                                return `#${pos} · No longer available`;
-                              }
                               return item.user_name !== null
                                 ? `#${pos} · by ${item.user_name}`
                                 : `#${pos}`;

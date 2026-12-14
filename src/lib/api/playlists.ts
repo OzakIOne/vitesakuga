@@ -59,7 +59,7 @@ const PlaylistForPostCheckSchema = Schema.Struct({
   contains_post: Schema.Boolean,
 });
 
-const PlaylistPostRowSchema = Schema.Struct({
+export const PlaylistPostRowSchema = Schema.Struct({
   added_at: Schema.String,
   created_at: Schema.NullOr(Schema.String),
   description: Schema.NullOr(Schema.String),
@@ -73,20 +73,8 @@ const PlaylistPostRowSchema = Schema.Struct({
   video_key: Schema.NullOr(Schema.String),
 });
 
-const PostOrphanSchema = Schema.Struct({
-  added_at: Schema.String,
-  orphan: Schema.Literal(true),
-  position: Schema.Number,
-  post_id: Schema.Number,
-});
-
-export const PlaylistDetailItemSchema = Schema.Union([
-  PostOrphanSchema,
-  PlaylistPostRowSchema,
-]);
-
 export const PlaylistDetailResultSchema = Schema.Struct({
-  data: Schema.Array(PlaylistDetailItemSchema),
+  data: Schema.Array(PlaylistPostRowSchema),
   meta: Schema.Struct({
     pagination: PaginationMetaSchema,
   }),

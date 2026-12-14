@@ -1221,7 +1221,7 @@ describe("PlaylistsService.fetchDetail", () => {
     });
   });
 
-  it("marks orphan posts in playlist", async () => {
+  it("drops a playlist entry when its post is deleted", async () => {
     const deletedPostId = await insertPost({
       title: "Will Delete",
       videoKey: "videos/xyz.mp4",
@@ -1247,22 +1247,10 @@ describe("PlaylistsService.fetchDetail", () => {
       ),
     );
 
-    const orphan = result.data.find(
-      (
-        item:
-          | { orphan: true; post_id: number; position: number; added_at: Date }
-          | Record<string, unknown>,
-      ): item is {
-        orphan: true;
-        post_id: number;
-        position: number;
-        added_at: Date;
-      } => "orphan" in item && item.orphan === true,
-    );
-    expect(orphan).toBeDefined();
-    expect((orphan as { post_id: number; orphan: true }).post_id).toBe(
+    expect(result.data.map((item) => item.post_id)).not.toContain(
       deletedPostId,
     );
+    expect(result.meta.pagination.total).toBe(result.data.length);
   });
 });
 

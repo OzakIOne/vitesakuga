@@ -1,0 +1,193 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "68aac8da-deeb-422b-a91d-c3fd33770956",
+  "prevIds": [
+    "01af6b2a-3b8d-4ea1-ac10-00d608e2f412"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "playlist_posts",
+        "playlist_posts_post_idx"
+      ],
+      "writes": [
+        "s|idx|public.playlist_posts_post_idx",
+        "n|idx|public.playlist_posts_post_idx",
+        "e|idx|public.playlist_posts_post_idx",
+        "n|rel|public.playlist_posts_post_idx"
+      ],
+      "reads": [
+        "n|tbl|public.playlist_posts",
+        "n|sch|public",
+        "n|col|public.playlist_posts.post_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "playlist_posts",
+        "playlist_posts_playlist_position_idx"
+      ],
+      "writes": [
+        "s|idx|public.playlist_posts_playlist_position_idx",
+        "n|idx|public.playlist_posts_playlist_position_idx",
+        "e|idx|public.playlist_posts_playlist_position_idx",
+        "n|rel|public.playlist_posts_playlist_position_idx"
+      ],
+      "reads": [
+        "n|tbl|public.playlist_posts",
+        "n|sch|public",
+        "n|col|public.playlist_posts.playlist_id",
+        "n|col|public.playlist_posts.position"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "playlist_posts"
+      ],
+      "writes": [
+        "s|fk|public.playlist_posts.playlist_posts_post_id_posts_id_fkey",
+        "n|fk|public.playlist_posts.playlist_posts_post_id_posts_id_fkey",
+        "e|fk|public.playlist_posts.playlist_posts_post_id_posts_id_fkey",
+        "n|con|public.playlist_posts.playlist_posts_post_id_posts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.playlist_posts",
+        "n|sch|public",
+        "n|tbl|public.posts",
+        "n|sch|public",
+        "n|col|public.playlist_posts.post_id",
+        "n|col|public.posts.id",
+        "e|uniqueness|public.posts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "post_edits"
+      ],
+      "writes": [
+        "s|fk|public.post_edits.post_edits_resolvedBy_user_id_fkey",
+        "n|fk|public.post_edits.post_edits_resolvedBy_user_id_fkey",
+        "e|fk|public.post_edits.post_edits_resolvedBy_user_id_fkey",
+        "n|con|public.post_edits.post_edits_resolvedBy_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.post_edits",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.post_edits.resolvedBy",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "playlist_posts",
+        "name": "playlist_posts_post_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "post_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "playlist_posts",
+        "name": "playlist_posts_playlist_position_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "playlist_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "position",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "playlist_posts",
+        "name": "playlist_posts_post_id_posts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "post_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "posts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "post_edits",
+        "name": "post_edits_resolvedBy_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "resolvedBy"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

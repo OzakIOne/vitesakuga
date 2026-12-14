@@ -141,21 +141,6 @@ const cardClass = css.class({
   },
 });
 
-const orphanCardClass = css.class({
-  backgroundColor: "$tone-50",
-  borderColor: "$tone-200",
-  borderRadius: "lg",
-  borderStyle: "dashed",
-  borderWidth: "1px",
-  display: "flex",
-  flexDirection: "column",
-  overflow: "hidden",
-  _dark: {
-    backgroundColor: "$tone-950",
-    borderColor: "$tone-800",
-  },
-});
-
 const thumbBoxClass = css.class({
   alignItems: "center",
   aspectRatio: "16 / 9",
@@ -190,15 +175,6 @@ const cardTitleClass = css.class({
   lineHeight: "snug",
   _dark: {
     color: "$tone-100",
-  },
-});
-
-const orphanTitleClass = css.class({
-  color: "$tone-500",
-  fontSize: "sm",
-  fontStyle: "italic",
-  _dark: {
-    color: "$tone-400",
   },
 });
 
@@ -278,22 +254,6 @@ export default function UserPlaylistDetailPage(
             <div class={gridClass}>
               {For({
                 children: (item) => {
-                  if ("orphan" in item) {
-                    return (
-                      <article class={orphanCardClass}>
-                        <div class={thumbBoxClass}>
-                          <IconFilm size={24} />
-                        </div>
-                        <div class={cardBodyClass}>
-                          <span class={orphanTitleClass}>Deleted post</span>
-                          <span class={cardMetaClass}>
-                            Post #{item.post_id} is no longer available
-                          </span>
-                        </div>
-                      </article>
-                    );
-                  }
-
                   return (
                     <Link
                       class={cardClass}

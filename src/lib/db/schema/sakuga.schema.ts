@@ -205,12 +205,19 @@ export const playlistPosts = pgTable(
     playlist_id: integer()
       .references(() => playlists.id, { onDelete: "cascade" })
       .notNull(),
-    post_id: integer().notNull(),
+    post_id: integer()
+      .references(() => posts.id, { onDelete: "cascade" })
+      .notNull(),
     position: integer().notNull().default(0),
     created_at: timestamp().defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("unique_playlist_post").on(table.playlist_id, table.post_id),
+    index("playlist_posts_post_idx").on(table.post_id),
+    index("playlist_posts_playlist_position_idx").on(
+      table.playlist_id,
+      table.position,
+    ),
   ],
 );
 
@@ -428,7 +435,7 @@ export const postEdits = pgTable(
       .references(() => posts.id, { onDelete: "cascade" })
       .notNull(),
     resolvedAt: timestamp(),
-    resolvedBy: text(),
+    resolvedBy: text().references(() => user.id, { onDelete: "set null" }),
     status: text().$type<"approved" | "pending" | "rejected">().notNull(),
     suggestedBy: text()
       .references(() => user.id)
