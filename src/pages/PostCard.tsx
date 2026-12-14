@@ -291,6 +291,50 @@ const closeParentDetails = (target: EventTarget | null) => {
   }
 };
 
+const bindActionsMenu = (element: HTMLElement) => {
+  if (
+    globalThis.HTMLDetailsElement === undefined ||
+    !(element instanceof HTMLDetailsElement)
+  ) {
+    return;
+  }
+  const details = element;
+  const closeOnOutsidePointer = (event: PointerEvent) => {
+    if (!details.isConnected) {
+      globalThis.document.removeEventListener(
+        "pointerdown",
+        closeOnOutsidePointer,
+      );
+      return;
+    }
+    if (event.target instanceof Node && details.contains(event.target)) {
+      return;
+    }
+    details.open = false;
+  };
+  details.addEventListener("toggle", () => {
+    if (details.open) {
+      globalThis.document.addEventListener(
+        "pointerdown",
+        closeOnOutsidePointer,
+      );
+      return;
+    }
+    globalThis.document.removeEventListener(
+      "pointerdown",
+      closeOnOutsidePointer,
+    );
+  });
+  details.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !details.open) {
+      return;
+    }
+    event.preventDefault();
+    details.open = false;
+    details.querySelector("summary")?.focus();
+  });
+};
+
 export const PostCard = (props: {
   readonly actions?: PostCardActions;
   readonly post: PostCardItem;
@@ -340,17 +384,12 @@ export const PostCard = (props: {
         </span>
 
         <div class={menuWrapClass}>
-          <details class={menuDetailsClass}>
+          <details class={menuDetailsClass} ref={bindActionsMenu}>
             <summary aria-label="Post actions" class={menuSummaryClass}>
               <IconEllipsisVertical size={14} />
             </summary>
-            <div class={menuPopoverClass} role="menu">
-              <button
-                class={menuItemClass}
-                onClick={handleShare}
-                role="menuitem"
-                type="button"
-              >
+            <div class={menuPopoverClass}>
+              <button class={menuItemClass} onClick={handleShare} type="button">
                 <IconShare2 size={13} />
                 Share
               </button>
@@ -362,7 +401,6 @@ export const PostCard = (props: {
                       closeParentDetails(event.currentTarget);
                       actions.onAddToPlaylist?.(post.id);
                     }}
-                    role="menuitem"
                     type="button"
                   >
                     <IconBookmarkPlus size={13} />
@@ -376,7 +414,6 @@ export const PostCard = (props: {
                     closeParentDetails(event.currentTarget);
                     actions.onReport?.(post.id);
                   }}
-                  role="menuitem"
                   type="button"
                 >
                   <IconFlag size={13} />
