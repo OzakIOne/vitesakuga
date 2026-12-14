@@ -35,6 +35,10 @@ against the current code before relying on them.
   sanitized, and SQL values are parameterized through Kysely. The post-search
   service uses constrained Kysely `sql` expressions for numeric comparisons;
   this is not an unparameterized raw-SQL surface.
+- Cloudflare Turnstile guards the Better Auth email endpoints in production.
+  `src/lib/env/defs.ts` rejects a production server env without
+  `TURNSTILE_SECRET` and `TURNSTILE_SITEKEY`, so the captcha cannot be
+  silently disabled.
 - Production response headers are defined in `nitro.config.ts`: CSP, HSTS,
   `nosniff`, frame protection, referrer policy, permissions policy, COOP, and
   CORP.

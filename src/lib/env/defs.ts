@@ -98,7 +98,7 @@ const serverEnvConfig = Config.all({
   VITE_BASE_URL: Config.String("VITE_BASE_URL"),
 });
 
-const serverEnvSchema = (requireOAuth: boolean) =>
+const serverEnvSchema = (isProduction: boolean) =>
   Schema.Struct({
     BETTER_AUTH_SECRET: secret("BETTER_AUTH_SECRET", 32),
     CLOUDFLARE_ACCESS_KEY: secret("CLOUDFLARE_ACCESS_KEY", 1),
@@ -106,26 +106,27 @@ const serverEnvSchema = (requireOAuth: boolean) =>
     CLOUDFLARE_R2: nonEmpty("CLOUDFLARE_R2"),
     CLOUDFLARE_SECRET_KEY: secret("CLOUDFLARE_SECRET_KEY", 1),
     DATABASE_URL: nonEmpty("DATABASE_URL"),
-    GITHUB_CLIENT_ID: requireOAuth
+    GITHUB_CLIENT_ID: isProduction
       ? nonEmpty("GITHUB_CLIENT_ID")
       : Schema.String,
-    GITHUB_CLIENT_SECRET: requireOAuth
+    GITHUB_CLIENT_SECRET: isProduction
       ? secret("GITHUB_CLIENT_SECRET", 1)
       : Schema.RedactedFromValue(Schema.String),
-    GOOGLE_CLIENT_ID: requireOAuth
+    GOOGLE_CLIENT_ID: isProduction
       ? nonEmpty("GOOGLE_CLIENT_ID")
       : Schema.String,
-    GOOGLE_CLIENT_SECRET: requireOAuth
+    GOOGLE_CLIENT_SECRET: isProduction
       ? secret("GOOGLE_CLIENT_SECRET", 1)
       : Schema.RedactedFromValue(Schema.String),
     EMAIL_FROM: Schema.String,
     NODE_ENV: Schema.Literals(["development", "production", "test"]),
     RESEND_API_KEY: Schema.RedactedFromValue(Schema.String),
-    // Optional in every stage: the captcha plugin is only enabled when the
-    // secret is actually configured (see auth/index.ts). Kept as a Redacted
-    // secret so it is never logged.
-    TURNSTILE_SECRET: Schema.RedactedFromValue(Schema.String),
-    TURNSTILE_SITEKEY: Schema.String,
+    TURNSTILE_SECRET: isProduction
+      ? secret("TURNSTILE_SECRET", 1)
+      : Schema.RedactedFromValue(Schema.String),
+    TURNSTILE_SITEKEY: isProduction
+      ? nonEmpty("TURNSTILE_SITEKEY")
+      : Schema.String,
     VITE_BASE_URL: nonEmpty("VITE_BASE_URL"),
     VITE_CLOUDFLARE_R2_PUBLIC_URL: nonEmpty("VITE_CLOUDFLARE_R2_PUBLIC_URL"),
   });
@@ -154,8 +155,8 @@ export const loadServerEnv = (
   source: Readonly<Record<string, string | undefined>> = process.env,
 ): ServerEnv => {
   const raw = parseWith("server", serverEnvConfig, source);
-  // OAuth credentials are required in production, optional (may be empty) in
-  // development/test where local and e2e configs do not set them.
+  // OAuth and Turnstile credentials are required in production, optional (may
+  // be empty) in development/test where local and e2e configs do not set them.
   const schema = serverEnvSchema(raw.NODE_ENV === "production");
   return decodeWith("server", schema, raw);
 };

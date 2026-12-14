@@ -59,7 +59,9 @@ trafic ne déclenche pas de rollback ; les smoke checks restent obligatoires.
 
 La sitekey publique Turnstile est provisionnée par Alchemy et exposée au client
 via `/api/turnstile` au runtime. Elle n'a donc pas besoin d'être copiée dans
-`.env.production`; seul `TURNSTILE_SECRET` reste strictement serveur.
+`.env.production`; seul `TURNSTILE_SECRET` reste strictement serveur. Avec
+`NODE_ENV=production`, le Worker refuse de démarrer si `TURNSTILE_SECRET` ou
+`TURNSTILE_SITEKEY` manque ; un `pnpm run dev:prod` local doit donc les définir.
 
 Le plugin captcha Better Auth n'est actif que si `NODE_ENV=production` et
 `TURNSTILE_SECRET` est défini (`src/lib/auth/index.ts`). `VITE_TURNSTILE_REQUIRED`

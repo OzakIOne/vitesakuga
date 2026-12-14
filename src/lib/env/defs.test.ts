@@ -46,6 +46,38 @@ describe(loadServerEnv, () => {
       loadServerEnv(makeServerEnv({ NODE_ENV: "production" })),
     ).toThrow();
   });
+
+  const productionEnv = makeServerEnv({
+    GITHUB_CLIENT_ID: "github-id",
+    GITHUB_CLIENT_SECRET: "github-secret",
+    GOOGLE_CLIENT_ID: "google-id",
+    GOOGLE_CLIENT_SECRET: "google-secret",
+    NODE_ENV: "production",
+    TURNSTILE_SECRET: "turnstile-secret",
+    TURNSTILE_SITEKEY: "turnstile-sitekey",
+  });
+
+  it("loads a complete production env", () => {
+    expect(loadServerEnv(productionEnv).TURNSTILE_SITEKEY).toBe(
+      "turnstile-sitekey",
+    );
+  });
+
+  it("requires the Turnstile secret in production", () => {
+    expect(() =>
+      loadServerEnv({ ...productionEnv, TURNSTILE_SECRET: "" }),
+    ).toThrow("TURNSTILE_SECRET must not be empty");
+  });
+
+  it("requires the Turnstile sitekey in production", () => {
+    expect(() =>
+      loadServerEnv({ ...productionEnv, TURNSTILE_SITEKEY: undefined }),
+    ).toThrow("TURNSTILE_SITEKEY must not be empty");
+  });
+
+  it("allows omitted Turnstile credentials outside production", () => {
+    expect(loadServerEnv(makeServerEnv()).TURNSTILE_SITEKEY).toBe("");
+  });
 });
 
 describe(loadInfraEnv, () => {

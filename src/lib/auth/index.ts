@@ -276,12 +276,10 @@ export const makeAuth = (input: MakeAuthInput) =>
         sendVerificationOTP: input.sendVerificationOTP,
         storeOTP: "hashed",
       }),
-      // Gated to production WITH a configured secret: Turnstile siteverify can't
-      // pass against a localhost origin, so enabling it in dev would block every
-      // sign-in, and enabling it without a secret would break production auth.
-      // Only activates once TURNSTILE_SECRET is set (provisioned via alchemy).
-      ...(envServer.NODE_ENV === "production" &&
-      Redacted.value(envServer.TURNSTILE_SECRET).length > 0
+      // Production only: Turnstile siteverify cannot pass against a localhost
+      // origin. The production env schema requires TURNSTILE_SECRET, so a
+      // missing secret fails at startup instead of disabling the captcha.
+      ...(envServer.NODE_ENV === "production"
         ? [
             captcha({
               provider: "cloudflare-turnstile",
