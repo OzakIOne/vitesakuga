@@ -32,13 +32,10 @@ pnpm exec varlock load --format json
 pnpm run dev
 ```
 
-The project pins `nitro@3.0.260610-beta` with Vite 8.3.x. The newer
-`nitro@3.0.260903-beta` development runner sends React's CommonJS entry
-through the local Workerd evaluator without the `module` global, causing
-`pnpm run dev` to fail with `ReferenceError: module is not defined`. The pinned
-combination keeps Cloudflare development emulation and the deployable build
-working. Do not update Nitro alone until this upstream incompatibility is
-fixed.
+The project pins `nitro@3.0.261211-rc` with Vite 8.4.x. Nitro builds the
+`cloudflare_module` Worker bundle, but `nitro.config.ts` runs the development
+server on the `node-worker` runner instead of the preset's Miniflare runner,
+so `pnpm run dev` needs no Workerd emulation.
 
 ## Environments
 
@@ -57,26 +54,25 @@ The DB CLI is stage-aware: `STAGE=prod pnpm run db migrate` loads
 
 Every stage-specific script follows `verb:stage`. The unsuffixed script is the
 shortcut for its most common stage. Three independent axes are pinned per
-script: app stage, `APP_ENV` (which env file _nub_ loads), `NODE_ENV` (the
+script: app stage, `APP_ENV` (which env file Varlock loads), `NODE_ENV` (the
 React/bundle runtime), and Vite `--mode` (bakes `import.meta.env.MODE`).
 
-| Script                                   | Runs                                                                                  | Stage                       | `APP_ENV` / `NODE_ENV` / env file                 | Vite `--mode`     |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------- | ----------------- |
-| `dev`                                    | dev server                                                                            | dev                         | `development` / `development` / `.env`            | `development`     |
-| `dev:local`                              | dev server (Docker Postgres + rustfs)                                                 | local                       | `test` / `test` / `.env.test`                     | `test`            |
-| `dev:prod`                               | dev server against prod infra                                                         | prod                        | `production` / `production` / `.env.production`   | `production`      |
-| `build`                                  | production build                                                                      | prod                        | `production` / `production` / `.env.production`   | `production`      |
-| `build:dev`                              | dev-site build (production React runtime + dev-stage `.env`, decoupled via `APP_ENV`) | dev                         | `development` / `production` / `.env`             | `development`     |
-| `start`                                  | run built Node server                                                                 | prod                        | —                                                 | —                 |
-| `server`                                 | preview the existing Vite build output (`vite preview`)                               | build's stage               | —                                                 | —                 |
-| `wrangler:dev` / `wrangler:preview`      | dev / preview through Wrangler Pages                                                  | dev                         | `development` / `.env`                            | `development` / — |
-| `db` / `db:dev` / `db:local` / `db:prod` | drizzle-kit CLI (stage via `STAGE=`)                                                  | dev / local / prod          | `.env` / `.env` / `.env.test` / `.env.production` | —                 |
-| `infra:dev`                              | Alchemy dev                                                                           | dev (alchemy `dev`)         | `.env`                                            | —                 |
-| `infra:deploy`                           | builds (dev) → guard → Alchemy deploy                                                 | dev (alchemy `dev`)         | `.env`                                            | —                 |
-| `infra:deploy:prod`                      | builds (prod) → guard → Alchemy deploy                                                | prod (alchemy `production`) | `.env.production`                                 | —                 |
-| `infra:destroy` / `infra:destroy:prod`   | Alchemy destroy                                                                       | dev / prod                  | `.env` / `.env.production`                        | —                 |
-| `test:deployment`                        | focused deployment monitor and rollback checks                                        | —                           | —                                                 | —                 |
-| `dcu` / `dcd`                            | start / stop local Docker stack (Postgres, rustfs, lightpanda, otelite)               | local                       | `.env.test`                                       | —                 |
+| Script                                   | Runs                                                                                  | Stage                       | `APP_ENV` / `NODE_ENV` / env file                 | Vite `--mode` |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------- | ------------- |
+| `dev`                                    | dev server                                                                            | dev                         | `development` / `development` / `.env`            | `development` |
+| `dev:local`                              | dev server (Docker Postgres + rustfs)                                                 | local                       | `test` / `test` / `.env.test`                     | `test`        |
+| `dev:prod`                               | dev server against prod infra                                                         | prod                        | `production` / `production` / `.env.production`   | `production`  |
+| `build`                                  | production build                                                                      | prod                        | `production` / `production` / `.env.production`   | `production`  |
+| `build:dev`                              | dev-site build (production React runtime + dev-stage `.env`, decoupled via `APP_ENV`) | dev                         | `development` / `production` / `.env`             | `development` |
+| `start`                                  | run built Node server                                                                 | prod                        | —                                                 | —             |
+| `server`                                 | preview the existing Vite build output (`vite preview`)                               | build's stage               | —                                                 | —             |
+| `db` / `db:dev` / `db:local` / `db:prod` | drizzle-kit CLI (stage via `STAGE=`)                                                  | dev / local / prod          | `.env` / `.env` / `.env.test` / `.env.production` | —             |
+| `infra:dev`                              | Alchemy dev                                                                           | dev (alchemy `dev`)         | `.env`                                            | —             |
+| `infra:deploy`                           | builds (dev) → guard → Alchemy deploy                                                 | dev (alchemy `dev`)         | `.env`                                            | —             |
+| `infra:deploy:prod`                      | builds (prod) → guard → Alchemy deploy                                                | prod (alchemy `production`) | `.env.production`                                 | —             |
+| `infra:destroy` / `infra:destroy:prod`   | Alchemy destroy                                                                       | dev / prod                  | `.env` / `.env.production`                        | —             |
+| `test:deployment`                        | focused deployment monitor and rollback checks                                        | —                           | —                                                 | —             |
+| `dcu` / `dcd`                            | start / stop local Docker stack (Postgres, rustfs, lightpanda, otelite)               | local                       | `.env.test`                                       | —             |
 
 Deployment safety logic has a focused check in addition to the full Vitest
 run:

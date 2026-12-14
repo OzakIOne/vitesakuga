@@ -29,20 +29,32 @@ Vitesakuga has not launched and has no production users or production data. Revi
 - build:dev: `APP_ENV=development NODE_ENV=production vite build --mode development` (dev stage; `APP_ENV` picks `.env` for Varlock, `NODE_ENV` keeps React's production runtime)
 - db: drizzle-kit
 - db:dev / db:local / db:prod: drizzle-kit pinned to the stage (`STAGE=dev|local|prod`)
-- dev: `APP_ENV=development NODE_ENV=development vite dev --mode development --host` (dev stage)
-- dev:local: `APP_ENV=test NODE_ENV=test DATABASE_DRIVER=local vite dev --mode test --host` (`.env.test`, Docker Postgres + rustfs)
-- dev:prod: `APP_ENV=production NODE_ENV=production vite dev --mode production` (`.env.production`, prod infra)
+- dev: `APP_ENV=development NODE_ENV=development vite dev --mode development --host` (dev stage; overrides Turnstile with Cloudflare test keys and `VITE_TURNSTILE_REQUIRED=0`)
+- dev:local: `APP_ENV=test NODE_ENV=test DATABASE_DRIVER=local vite dev --mode test --host --port 3200` (`.env.test`, Docker Postgres + rustfs; same Turnstile overrides)
+- dev:prod: `APP_ENV=production NODE_ENV=production vite dev --mode production --port 3300` (`.env.production`, prod infra)
 - dcu / dcd: start / stop the local Docker stack
+- neonctl: Neon CLI
+- infra:dev / infra:destroy: Alchemy dev / destroy for `infra/alchemy.run.ts` (dev stage)
+- infra:deploy / infra:deploy:prod: build, `scripts/check-prod-build.mjs`, then Alchemy deploy (dev / production stage)
+- infra:destroy:prod: Alchemy destroy (production stage)
+- infra:preproduction: `github:preproduction` then `infra:deploy`
+- github:preproduction / github:production: Alchemy deploy of `infra/github-environment.run.ts` (GitHub environment + secrets)
 - format: oxfmt --write .
 - format:check: oxfmt --check .
 - lint: `TSRS_FAST=1 effect-tsgo oxlint . --fix`
 - lint:check: `TSRS_FAST=1 effect-tsgo oxlint . --type-check --type-aware`
+- knip: unused files, dependencies, and exports (`knip.json`; runs in CI)
+- knip:production: `knip --production --include files,dependencies`
 - typecheck: `tsrs --noEmit --fast` (Effect-patched Rust `tsrs` compiler)
 - typecheck:tsc: `effect-tsgo tsc --noEmit` (Effect-patched Go `tsc` fallback)
 - server: preview the existing Vite build output with `vite preview`
 - start: varlock run -- node .output/server/index.mjs
 - test: vitest -w
+- test:deployment: `vitest run scripts/cloudflare-release.test.mjs` (deployment monitor/rollback)
+- test:sigil: `vitest run --environment happy-dom src/app/sigil.test.ts`
 - test:ee: playwright test --config=e2e/playwright.config.ts
+- test:ee:ui: Playwright UI mode
+- test:ee:lightpanda: Playwright e2e over the Lightpanda CDP endpoint (`e2e/setup-cdp.mjs`, `e2e/playwright.lightpanda.config.ts`)
 
 ### Type checking
 

@@ -7,11 +7,11 @@ Use `pnpm` for all project commands:
 ```sh
 pnpm exec vitest run                 # all unit/integration tests
 pnpm exec vitest run path/to/test.ts # one test file
-pnpm run test:effect-ui              # Effect UI Story/HtmlScene/HtmlPlay/SSR tests
+pnpm run test:sigil                  # Sigil app tests (happy-dom)
 pnpm run test:deployment             # deployment monitor/rollback decisions
 pnpm run test                        # Vitest watch mode
-pnpm run test:browser                # Browser Mode component tests
 pnpm run test:ee                     # Playwright e2e suite
+pnpm run test:ee:lightpanda          # Playwright e2e over Lightpanda CDP
 ```
 
 Vitest is configured with a maximum of four workers in `vitest.config.ts`. The
@@ -36,27 +36,17 @@ React has attached its props to that element. Older specs still wait for
 
 ## Last recorded verification
 
-On **2026-09-15**, `nub exec vitest run --maxWorkers=1` passed **611 tests in
-62 files**. Browser Mode passed **88 tests in 14 files** with
-`nub run test:browser` (**699 Vitest tests total**). The latest recorded full
-Playwright run was **2026-11-02**, with **60/60 tests** passing via
-`nub run test:ee` with retries disabled. These are point-in-time results; rerun the commands after
-code or dependency changes.
+On **2026-09-15**, `vitest run --maxWorkers=1` passed **611 tests in 62
+files**. The latest recorded full Playwright run was **2026-11-02**, with
+**60/60 tests** passing via `test:ee` with retries disabled. Both runs predate
+the pnpm and Sigil migrations. These are point-in-time results; rerun the
+commands after code or dependency changes.
 
 The deployment monitor and rollback command construction are covered by the
 focused `test:deployment` check. Its pure decision helpers run without
 Cloudflare or Wrangler credentials.
 
-## Browser Mode
-
-Component tests that exercise the real browser DOM use Vitest Browser Mode with
-Chromium and `vitest-browser-react`. They use the `*.browser.test.tsx` suffix
-and run separately with `pnpm run test:browser`; the regular Vitest command
-continues to cover Node, service, and hook tests.
-
-Browser Mode is intended for component behavior and browser APIs, not as a
-replacement for the Playwright end-to-end suite. Tests that only need React
-hook state or server behavior should remain in the Node project.
+## E2e coverage
 
 The recorded e2e coverage includes authentication, comments, conversion,
 account deletion, accessibility regressions, hydration, mentions, passkeys,
