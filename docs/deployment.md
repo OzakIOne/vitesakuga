@@ -61,6 +61,21 @@ La sitekey publique Turnstile est provisionnée par Alchemy et exposée au clien
 via `/api/turnstile` au runtime. Elle n'a donc pas besoin d'être copiée dans
 `.env.production`; seul `TURNSTILE_SECRET` reste strictement serveur.
 
+Le plugin captcha Better Auth n'est actif que si `NODE_ENV=production` et
+`TURNSTILE_SECRET` est défini (`src/lib/auth/index.ts`). `VITE_TURNSTILE_REQUIRED`
+vaut `1` dans les builds déployés : sans token, le formulaire affiche une erreur
+au lieu de soumettre. Les scripts locaux `dev` / `dev:local` le mettent à `0`
+(pas de widget, `execute()` résout `null`) et remplacent la sitekey et le secret
+par les clés de test Cloudflare « always passes » (`2x00000000000000000000AB` /
+`1x0000000000000000000000000000000AA`), car les vraies sitekeys n'autorisent pas
+`localhost` (erreur `110200`). Autres clés de test :
+<https://developers.cloudflare.com/turnstile/troubleshooting/testing/>.
+
+L'upload vidéo est un `PUT` présigné direct-to-R2 : le CORS du bucket (défini
+dans `infra/alchemy.run.ts`) doit autoriser `PUT` et `content-type` pour les
+origines utilisées. Après une recréation du bucket par Alchemy, vérifier que
+cette règle CORS est bien appliquée au bucket réel.
+
 ## Configuration GitHub
 
 Créer un environnement GitHub nommé `production`. Ajouter ces secrets :
