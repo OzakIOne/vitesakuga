@@ -1,5 +1,5 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
-import { UpdateObject } from "kysely";
+import { sql, UpdateObject } from "kysely";
 
 import {
   authorizeOwnData,
@@ -649,15 +649,22 @@ export class PlaylistsService extends Context.Service<
             });
           }
 
-          for (const item of data.items) {
-            yield* trx.execute(
-              trx
-                .updateTable("playlist_posts")
-                .set({ position: item.position })
-                .where("playlist_id", "=", data.playlistId)
-                .where("post_id", "=", item.postId),
-            );
-          }
+          if (data.items.length === 0) return;
+
+          const positionCases = sql.join(
+            data.items.map(
+              (item) => sql`WHEN ${item.postId} THEN ${item.position}::integer`,
+            ),
+            sql` `,
+          );
+          yield* trx.execute(
+            trx
+              .updateTable("playlist_posts")
+              .set({
+                position: sql<number>`CASE ${sql.ref("post_id")} ${positionCases} END`,
+              })
+              .where("playlist_id", "=", data.playlistId),
+          );
         }),
       );
 
