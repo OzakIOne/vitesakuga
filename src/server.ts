@@ -47,7 +47,19 @@ const AppRoutes = PageRoutes.pipe(
   Layer.provideMerge(EventLog.layer()),
 );
 
-const webHandler = HttpRouter.toWebHandler(AppRoutes, { disableLogger: true });
+const createWebHandler = () =>
+  HttpRouter.toWebHandler(AppRoutes, {
+    disableLogger: true,
+  });
+
+let cachedWebHandler: ReturnType<typeof createWebHandler> | undefined;
+
+const getWebHandler = () => {
+  if (cachedWebHandler === undefined) {
+    cachedWebHandler = createWebHandler();
+  }
+  return cachedWebHandler;
+};
 
 export default {
   fetch: async (request: Request): Promise<Response> => {
@@ -77,7 +89,7 @@ export default {
     }
 
     return runWithRequestHeaders(request.headers, () =>
-      webHandler.handler(request),
+      getWebHandler().handler(request),
     );
   },
 };

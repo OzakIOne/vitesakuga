@@ -95,6 +95,24 @@ const clientScopedYumcssPlugin = (): Plugin => {
   };
 };
 
+const SIGIL_LIVE_PATTERN = /sigil\/src\/live\/live\.ts$/;
+const SIGIL_ORIGIN_PATTERN =
+  /export const origin(?::\s*string)?\s*=\s*SecureRandom\.uuidV4Unsafe\(\)/;
+
+const sigilWorkerCompatPlugin = (): Plugin => ({
+  enforce: "pre",
+  name: "vitesakuga-sigil-worker-compat",
+  transform(code, id) {
+    if (this.environment?.name === "client" || !SIGIL_LIVE_PATTERN.test(id)) {
+      return null;
+    }
+    return code.replace(
+      SIGIL_ORIGIN_PATTERN,
+      'export const origin: string = "sigil-server"',
+    );
+  },
+});
+
 export default defineConfig({
   oxc: {
     jsx: {
@@ -105,6 +123,7 @@ export default defineConfig({
   plugins: [
     copyFilePlugin(),
     sigilTemplatePlugin(),
+    sigilWorkerCompatPlugin(),
     clientScopedYumcssPlugin(),
     nitro(),
   ],
