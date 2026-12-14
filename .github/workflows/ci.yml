@@ -63,6 +63,9 @@ jobs:
       - name: Check lint and type-aware rules
         run: pnpm run lint:check
 
+      - name: Check unused files, dependencies and exports
+        run: pnpm run knip --no-progress
+
       - name: Check TypeScript and Effect diagnostics
         run: pnpm run typecheck
 
