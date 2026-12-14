@@ -14,6 +14,7 @@ import { css } from "src/styles/css";
 import { Button } from "src/ui/button";
 import { IconInfo } from "src/ui/icons";
 import { DialogModal } from "src/ui/overlay";
+import { isEditableTarget } from "src/utils/keyboard-target";
 
 const controllerClass = css.class({
   backgroundColor: "$black",
@@ -116,8 +117,20 @@ const detailsSummaryClass = css.class({
   },
 });
 
-const INTERACTIVE_SELECTOR =
-  "button, a, input, textarea, select, [role='button'], [role='link'], [contenteditable='true']";
+const ACTIVATABLE_SELECTOR = "button, a, [role='button'], [role='link']";
+
+const MIN_VISIBLE_FRACTION = 0.5;
+
+const isMostlyInViewport = (element: Element): boolean => {
+  const rect = element.getBoundingClientRect();
+  if (rect.height === 0) {
+    return false;
+  }
+  const visibleHeight =
+    Math.min(rect.bottom, globalThis.window.innerHeight) -
+    Math.max(rect.top, 0);
+  return visibleHeight / rect.height >= MIN_VISIBLE_FRACTION;
+};
 
 const STUDY_RATES = [0.25, 0.5, 0.75, 1] as const;
 
@@ -165,9 +178,9 @@ export const useSakugaVideoPlayer = (props: {
         }
         const target = event.target;
         if (
-          target instanceof HTMLElement &&
-          (target.closest(INTERACTIVE_SELECTOR) !== null ||
-            target.isContentEditable)
+          isEditableTarget(target) ||
+          (target instanceof Element &&
+            target.closest(ACTIVATABLE_SELECTOR) !== null)
         ) {
           return;
         }
@@ -176,7 +189,20 @@ export const useSakugaVideoPlayer = (props: {
         }
 
         if (event.key === " " || event.code === "Space") {
-          if (globalThis.document.activeElement === videoEl) {
+          const activeElement = globalThis.document.activeElement;
+          if (activeElement === videoEl) {
+            return;
+          }
+          const player = videoEl.closest("media-controller") ?? videoEl;
+          const focusInPlayer =
+            activeElement !== null && player.contains(activeElement);
+          const pageHasNoFocus =
+            activeElement === null ||
+            activeElement === globalThis.document.body;
+          if (
+            !focusInPlayer &&
+            !(pageHasNoFocus && isMostlyInViewport(player))
+          ) {
             return;
           }
           event.preventDefault();

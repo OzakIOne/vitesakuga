@@ -5,6 +5,7 @@ import { Router } from "sigil/router";
 import { css } from "src/styles/css";
 import { IconButton } from "src/ui/button";
 import { DialogModal } from "src/ui/overlay";
+import { isEditableTarget } from "src/utils/keyboard-target";
 
 import { postsRoute, usersRoute } from "./route-defs";
 
@@ -170,18 +171,6 @@ const getShortcuts = (modKey: string): ReadonlyArray<ShortcutDef> => [
     separator: "+",
   },
 ];
-
-const isEditableTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  return (
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT" ||
-    target.isContentEditable
-  );
-};
 
 const focusSearchInput = (): boolean => {
   if (globalThis.document === undefined) {
