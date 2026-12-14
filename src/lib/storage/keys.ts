@@ -11,7 +11,7 @@
 export const PENDING_VIDEOS_PREFIX = "videos/_pending/";
 
 /** Per-user staging scope; confirms must reject keys outside of it. */
-export const pendingVideoPrefix = (userId: string): string =>
+const pendingVideoPrefix = (userId: string): string =>
   `${PENDING_VIDEOS_PREFIX}${userId}/`;
 
 /**

@@ -3,7 +3,7 @@ import { ServerFn } from "sigil/fn";
 
 import { AppServerError } from "./error";
 
-export const VideoRevisionSchema = Schema.Struct({
+const VideoRevisionSchema = Schema.Struct({
   createdAt: Schema.String,
   id: Schema.Number,
   postId: Schema.Number,

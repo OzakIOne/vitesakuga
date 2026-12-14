@@ -9,7 +9,7 @@ import {
 } from "../saved-searches/saved-searches.schema";
 import { AppServerError } from "./error";
 
-export const SavedSearchSchema = Schema.Struct({
+const SavedSearchSchema = Schema.Struct({
   created_at: Schema.String,
   date_range: savedSearchDateRangeSchema,
   id: Schema.Number,
@@ -21,7 +21,7 @@ export const SavedSearchSchema = Schema.Struct({
 
 export const SavedSearchListSchema = Schema.Array(SavedSearchSchema);
 
-export const DeleteSavedSearchResultSchema = Schema.Struct({
+const DeleteSavedSearchResultSchema = Schema.Struct({
   success: Schema.Boolean,
 });
 

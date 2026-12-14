@@ -40,7 +40,7 @@ type ModerationReportRow = {
 };
 
 /** A pending edit suggestion with its live approval count. */
-export type ModerationPendingEditRow = {
+type ModerationPendingEditRow = {
   readonly approvals: number;
   /** ISO timestamp string — `Date` instances do not survive the JSON server-function transport. */
   readonly createdAt: string;

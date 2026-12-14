@@ -93,7 +93,7 @@ export const rootRoute = Route.root({
   meta: () => ({ title: "ViteSakuga" }),
 });
 
-export const HomeDataSchema = Schema.Struct({
+const HomeDataSchema = Schema.Struct({
   allTags: TagListSchema,
   popularTags: PopularTagListSchema,
   savedSearches: SavedSearchListSchema,
@@ -176,7 +176,7 @@ export const postDetailRoute = Route.make(rootRoute, {
   schema: PostDetailResultSchema,
 });
 
-export const TagPostsDataSchema = Schema.Struct({
+const TagPostsDataSchema = Schema.Struct({
   followState: TagFollowStateSchema,
   results: PostsSearchResultSchema,
 });
@@ -288,7 +288,7 @@ export const accountRoute = Route.make(rootRoute, {
   schema: AccountSecuritySchema,
 });
 
-export const AccountPlaylistsDataSchema = Schema.Struct({
+const AccountPlaylistsDataSchema = Schema.Struct({
   liked: LikedPostsResultSchema,
   playlists: UserPlaylistsResultSchema,
 });
@@ -533,7 +533,7 @@ export const wikiIndexRoute = Route.make(rootRoute, {
   path: "wiki",
 });
 
-export const EditorialDocSchema = Schema.Struct({
+const EditorialDocSchema = Schema.Struct({
   body: Schema.String,
   date: Schema.optional(Schema.String),
   summary: Schema.String,

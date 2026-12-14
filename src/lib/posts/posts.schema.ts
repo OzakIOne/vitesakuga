@@ -57,8 +57,6 @@ const PostTagsSchema = Schema.Array(TagSchema).pipe(
   ),
 );
 
-export type Tag = Schema.Schema.Type<typeof TagSchema>;
-
 // Tags attached automatically to every post: videos get "video", image posts
 // get "image". The server strips them from user-supplied tag lists (upload
 // and edit) before re-appending the correct one, so users can neither see
@@ -383,10 +381,6 @@ export const searchPostsBaseSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
 });
-
-export type PostsSearchParams = Schema.Schema.Type<
-  typeof searchPostsBaseSchema
->;
 
 export const searchPostsRequestSchema = Schema.Struct({
   includePopularTags: Schema.Boolean,

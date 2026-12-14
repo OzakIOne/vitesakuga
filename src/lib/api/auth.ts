@@ -4,9 +4,9 @@ import { ServerFn } from "sigil/fn";
 import { PERMISSION_CATALOG } from "../auth/capabilities";
 import { AppServerError } from "./error";
 
-export const PermissionSchema = Schema.Literals(PERMISSION_CATALOG);
+const PermissionSchema = Schema.Literals(PERMISSION_CATALOG);
 
-export const UserCapabilitiesSchema = Schema.Struct({
+const UserCapabilitiesSchema = Schema.Struct({
   actorId: Schema.NullOr(Schema.String),
   hasMutationActor: Schema.Boolean,
   permissions: Schema.Array(PermissionSchema),
@@ -14,7 +14,7 @@ export const UserCapabilitiesSchema = Schema.Struct({
   suspensionReason: Schema.NullOr(Schema.String),
 });
 
-export const AuthenticatedUserSchema = Schema.Struct({
+const AuthenticatedUserSchema = Schema.Struct({
   createdAt: Schema.DateFromString,
   email: Schema.String,
   emailVerified: Schema.Boolean,
@@ -38,7 +38,7 @@ export const AccountSecuritySchema = Schema.Struct({
   hasPassword: Schema.Boolean,
 });
 
-export const DeleteAccountResultSchema = Schema.Struct({
+const DeleteAccountResultSchema = Schema.Struct({
   deletedUserId: Schema.String,
 });
 

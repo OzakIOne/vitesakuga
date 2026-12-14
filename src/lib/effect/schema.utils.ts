@@ -33,7 +33,7 @@ export const safeParseStrict =
   };
 
 /** A single schema failure located at a property path. */
-export type SchemaFieldIssue = {
+type SchemaFieldIssue = {
   path: ReadonlyArray<string>;
   message: string;
 };

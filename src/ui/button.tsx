@@ -153,8 +153,8 @@ const spinnerInlineClass = css.class({
   display: "inline-flex",
 });
 
-export type ButtonVariant = keyof typeof buttonVariants;
-export type ButtonSize = keyof typeof buttonSizes;
+type ButtonVariant = keyof typeof buttonVariants;
+type ButtonSize = keyof typeof buttonSizes;
 
 export type ButtonProps = {
   readonly "aria-current"?:

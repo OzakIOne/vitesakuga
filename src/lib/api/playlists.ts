@@ -15,7 +15,7 @@ import {
 } from "../playlists/playlists.schema";
 import { AppServerError } from "./error";
 
-export const PaginationMetaSchema = Schema.Struct({
+const PaginationMetaSchema = Schema.Struct({
   currentPage: Schema.Number,
   hasMore: Schema.Boolean,
   hasPrevious: Schema.Boolean,
@@ -25,7 +25,7 @@ export const PaginationMetaSchema = Schema.Struct({
   totalPages: Schema.Number,
 });
 
-export const PlaylistRowSchema = Schema.Struct({
+const PlaylistRowSchema = Schema.Struct({
   created_at: Schema.String,
   description: Schema.NullOr(Schema.String),
   id: Schema.Number,
@@ -35,13 +35,13 @@ export const PlaylistRowSchema = Schema.Struct({
   user_id: Schema.String,
 });
 
-export const PlaylistWithMetaSchema = Schema.Struct({
+const PlaylistWithMetaSchema = Schema.Struct({
   ...PlaylistRowSchema.fields,
   post_count: Schema.Number,
   thumbnail_key: Schema.NullOr(Schema.String),
 });
 
-export const PublicPlaylistRowSchema = Schema.Struct({
+const PublicPlaylistRowSchema = Schema.Struct({
   ...PlaylistWithMetaSchema.fields,
   user_image: Schema.NullOr(Schema.String),
   user_name: Schema.String,
@@ -54,12 +54,12 @@ export const PublicPlaylistsResultSchema = Schema.Struct({
   }),
 });
 
-export const PlaylistForPostCheckSchema = Schema.Struct({
+const PlaylistForPostCheckSchema = Schema.Struct({
   ...PlaylistRowSchema.fields,
   contains_post: Schema.Boolean,
 });
 
-export const PlaylistPostRowSchema = Schema.Struct({
+const PlaylistPostRowSchema = Schema.Struct({
   added_at: Schema.String,
   created_at: Schema.NullOr(Schema.String),
   description: Schema.NullOr(Schema.String),
@@ -73,7 +73,7 @@ export const PlaylistPostRowSchema = Schema.Struct({
   video_key: Schema.NullOr(Schema.String),
 });
 
-export const PostOrphanSchema = Schema.Struct({
+const PostOrphanSchema = Schema.Struct({
   added_at: Schema.String,
   orphan: Schema.Literal(true),
   position: Schema.Number,
@@ -93,24 +93,24 @@ export const PlaylistDetailResultSchema = Schema.Struct({
   playlist: PlaylistWithMetaSchema,
 });
 
-export const PlaylistSuccessResultSchema = Schema.Struct({
+const PlaylistSuccessResultSchema = Schema.Struct({
   success: Schema.Boolean,
 });
 
-export const AddPostToPlaylistResultSchema = Schema.Struct({
+const AddPostToPlaylistResultSchema = Schema.Struct({
   playlist_id: Schema.Number,
   position: Schema.Number,
   post_id: Schema.Number,
 });
 
-export const BulkAddPostsResultSchema = Schema.Struct({
+const BulkAddPostsResultSchema = Schema.Struct({
   added: Schema.Number,
   already_added: Schema.Number,
   not_found: Schema.Number,
   playlist_id: Schema.Number,
 });
 
-export const BulkRemovePostsResultSchema = Schema.Struct({
+const BulkRemovePostsResultSchema = Schema.Struct({
   playlist_id: Schema.Number,
   removed: Schema.Number,
 });

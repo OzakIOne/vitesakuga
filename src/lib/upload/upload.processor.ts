@@ -1,8 +1,4 @@
-import type { MediaInfo, MediaInfoResult, ReadChunkFunc } from "mediainfo.js";
-
-import { parse } from "../effect/schema.utils";
-import { VideoMetadataSchema } from "../posts/posts.schema";
-import type { VideoMetadata } from "../posts/posts.schema";
+import type { ReadChunkFunc } from "mediainfo.js";
 
 export type GeneratedThumbnail = {
   url: string;
@@ -74,23 +70,6 @@ export function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-export async function analyzeVideo(
-  file: File,
-  mediaInfo: MediaInfo<"JSON">,
-  signal?: AbortSignal,
-): Promise<VideoMetadata> {
-  throwIfAborted(signal);
-  const makeReadChunkFn = makeReadChunk(file);
-  const readChunk = async (chunkSize: number, offset: number) => {
-    throwIfAborted(signal);
-    return makeReadChunkFn(chunkSize, offset);
-  };
-  const rawResult = await mediaInfo.analyzeData(file.size, readChunk);
-  const parsed: MediaInfoResult = JSON.parse(rawResult);
-  const videoTrack = parsed.media?.track.find((el) => el["@type"] === "Video");
-  return parse(VideoMetadataSchema)(videoTrack);
-}
-
 export async function generateThumbnails(
   videoFile: File,
   timestamps: number[],
@@ -153,38 +132,4 @@ export async function generateThumbnails(
   }
 
   return results;
-}
-
-export async function generateAutoThumbnails(
-  videoFile: File,
-  signal?: AbortSignal,
-): Promise<GeneratedThumbnail[]> {
-  throwIfAborted(signal);
-  const { Input, ALL_FORMATS, BlobSource } = await import("mediabunny");
-  const input = new Input({
-    formats: ALL_FORMATS,
-    source: new BlobSource(videoFile),
-  });
-
-  const videoTrack = await input.getPrimaryVideoTrack();
-  if (!videoTrack) {
-    throw new Error("No video track found");
-  }
-
-  const decodable = await videoTrack.canDecode();
-  if (!decodable) {
-    throw new Error(
-      "Your browser does not support decoding this video's codec. Thumbnails cannot be generated.",
-    );
-  }
-
-  const [startTimestamp, endTimestamp] = await Promise.all([
-    videoTrack.getFirstTimestamp(),
-    videoTrack.computeDuration(),
-  ]);
-  const timestamps = [0.1, 0.3, 0.5, 0.7, 0.9].map(
-    (t) => startTimestamp + t * (endTimestamp - startTimestamp),
-  );
-
-  return generateThumbnails(videoFile, timestamps, signal);
 }

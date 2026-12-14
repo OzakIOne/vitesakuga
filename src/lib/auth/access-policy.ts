@@ -7,7 +7,7 @@ import { ForbiddenError } from "../errors";
  * Raised as a defect: its result was produced without an authorization
  * decision.
  */
-export class PolicyNotEvaluated extends Data.TaggedError("PolicyNotEvaluated")<{
+class PolicyNotEvaluated extends Data.TaggedError("PolicyNotEvaluated")<{
   readonly operation: string;
 }> {
   override get message() {

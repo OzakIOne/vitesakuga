@@ -190,12 +190,6 @@ export const IconBookmarkPlus = (props: IconProps) => (
   </SvgIcon>
 );
 
-export const IconPlay = (props: IconProps) => (
-  <SvgIcon {...props}>
-    <polygon points="6 3 20 12 6 21 6 3" />
-  </SvgIcon>
-);
-
 export const IconThumbsUp = (props: IconProps) => (
   <SvgIcon {...props}>
     <path d="M7 10v12" />
@@ -245,13 +239,6 @@ export const IconCopy = (props: IconProps) => (
   </SvgIcon>
 );
 
-export const IconAtSign = (props: IconProps) => (
-  <SvgIcon {...props}>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
-  </SvgIcon>
-);
-
 export const IconUser = (props: IconProps) => (
   <SvgIcon {...props}>
     <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
@@ -264,24 +251,6 @@ export const IconImage = (props: IconProps) => (
     <rect height="18" rx="2" ry="2" width="18" x="3" y="3" />
     <circle cx="9" cy="9" r="2" />
     <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-  </SvgIcon>
-);
-
-export const IconUpload = (props: IconProps) => (
-  <SvgIcon {...props}>
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="17 8 12 3 7 8" />
-    <line x1="12" x2="12" y1="3" y2="15" />
-  </SvgIcon>
-);
-
-export const IconScissors = (props: IconProps) => (
-  <SvgIcon {...props}>
-    <circle cx="6" cy="6" r="3" />
-    <path d="M8.12 8.12 12 12" />
-    <path d="M20 4 8.12 15.88" />
-    <circle cx="6" cy="18" r="3" />
-    <path d="M14.8 14.8 20 20" />
   </SvgIcon>
 );
 

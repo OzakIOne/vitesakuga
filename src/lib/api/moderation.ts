@@ -4,7 +4,7 @@ import { ServerFn } from "sigil/fn";
 import { RoleSchema } from "../auth/roles";
 import { AppServerError } from "./error";
 
-export const ModerationReportRowSchema = Schema.Struct({
+const ModerationReportRowSchema = Schema.Struct({
   createdAt: Schema.String,
   postId: Schema.Number,
   postTitle: Schema.String,
@@ -26,13 +26,13 @@ export const ModerationOverviewSchema = Schema.Struct({
   reports: Schema.Array(ModerationReportRowSchema),
 });
 
-export const ModerationEventKindSchema = Schema.Literals([
+const ModerationEventKindSchema = Schema.Literals([
   "role-changed",
   "suspended",
   "unsuspended",
 ]);
 
-export const AccountModerationEventSchema = Schema.Struct({
+const AccountModerationEventSchema = Schema.Struct({
   actorName: Schema.NullOr(Schema.String),
   actorUserId: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
@@ -49,7 +49,7 @@ export const AccountModerationEventsSchema = Schema.Array(
   AccountModerationEventSchema,
 );
 
-export const ModerationUserActionResultSchema = Schema.Struct({
+const ModerationUserActionResultSchema = Schema.Struct({
   userId: Schema.String,
 });
 

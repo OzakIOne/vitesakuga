@@ -1,11 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { Actor, valueMachine } from "sigil/machine";
 
-export const ColorModePreferenceSchema = Schema.Literals([
-  "system",
-  "light",
-  "dark",
-]);
+const ColorModePreferenceSchema = Schema.Literals(["system", "light", "dark"]);
 
 export type ColorModePreference = typeof ColorModePreferenceSchema.Type;
 export type ResolvedColorMode = "light" | "dark";

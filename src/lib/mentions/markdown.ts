@@ -7,7 +7,7 @@ import { replaceMentionTokens, splitContentByMentions } from "./mentions";
  * default URL policy intentionally removes unknown protocols such as the
  * stored `user:` token protocol.
  */
-export const mentionHref = (userId: string): string =>
+const mentionHref = (userId: string): string =>
   `/users/${encodeURIComponent(userId)}`;
 
 const escapeMarkdownLinkLabel = (label: string): string =>

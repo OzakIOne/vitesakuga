@@ -87,8 +87,6 @@ export const editIdSchema = Schema.Struct({
   operationKey: Schema.String,
 });
 
-export type PostEditOperationInput = Schema.Schema.Type<typeof editIdSchema>;
-
 export const fetchPostEditsSchema = Schema.Struct({
   postId: PostId,
 });

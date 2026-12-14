@@ -14,8 +14,6 @@ export const userPublicSchema = Schema.Struct({
   name: Schema.String,
 });
 
-export type UserPublic = Schema.Schema.Type<typeof userPublicSchema>;
-
 const contributorProfileBadgeSchema = Schema.Struct({
   color: Schema.Literals(["blue", "gray", "green", "orange", "red"]),
   id: Schema.Literals(["admin", "curator", "editor", "moderator", "uploader"]),
@@ -109,8 +107,6 @@ export const fetchUserInputSchema = Schema.Struct({
   ),
   userId: Schema.String,
 });
-
-export type FetchUserInput = Schema.Schema.Type<typeof fetchUserInputSchema>;
 
 export const fetchContributorProfileInputSchema = Schema.Struct({
   userId: Schema.String,

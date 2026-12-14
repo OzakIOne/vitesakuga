@@ -24,7 +24,7 @@ export type SeriesArchivePost = SeriesMetadataPost & {
   readonly id: number;
 };
 
-export type SeriesArchiveGroup<T extends SeriesArchivePost = PostWithVotes> = {
+type SeriesArchiveGroup<T extends SeriesArchivePost = PostWithVotes> = {
   readonly key: string;
   readonly label: string;
   readonly posts: readonly T[];
@@ -229,27 +229,6 @@ export function buildSeriesArchive<T extends SeriesArchivePost>(
       compareCreatedAtDesc(left.post, right.post),
     ),
   };
-}
-
-export function formatSeriesPosition(
-  post: Pick<
-    PostWithVotes,
-    "chapterNumber" | "episodeNumber" | "seasonNumber" | "volumeNumber"
-  >,
-): string | null {
-  if (post.seasonNumber !== null && post.episodeNumber !== null) {
-    return `S${post.seasonNumber} E${post.episodeNumber}`;
-  }
-  if (post.chapterNumber !== null && post.volumeNumber !== null) {
-    return `Vol. ${post.volumeNumber} · Ch. ${post.chapterNumber}`;
-  }
-  if (post.chapterNumber !== null) {
-    return `Ch. ${post.chapterNumber}`;
-  }
-  if (post.volumeNumber !== null) {
-    return `Vol. ${post.volumeNumber}`;
-  }
-  return null;
 }
 
 export function getSeriesNavigation<T extends SeriesArchivePost>(

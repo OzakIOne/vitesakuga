@@ -69,8 +69,6 @@ export const deleteSavedSearchInputSchema = Schema.Struct({
   id: Schema.Number.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 
-export type SaveSearchInput = Schema.Schema.Type<typeof saveSearchInputSchema>;
-
 export type SavedSearch = {
   created_at: string;
   date_range: SavedSearchDateRange;

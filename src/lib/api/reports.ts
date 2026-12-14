@@ -5,7 +5,7 @@ import { PostId } from "../ids";
 import { submitPostReportSchema } from "../reports/reports.schema";
 import { AppServerError } from "./error";
 
-export const PostReportResultSchema = Schema.Struct({
+const PostReportResultSchema = Schema.Struct({
   postId: PostId,
   reported: Schema.Literal(true),
 });

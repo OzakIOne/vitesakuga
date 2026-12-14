@@ -224,7 +224,7 @@ const isSqlError = (
   error: unknown,
 ): error is SqlError => Schema.is(SqlError)(error);
 
-export type TransactionRetryPolicy = {
+type TransactionRetryPolicy = {
   readonly maxRetries: number;
   readonly backoff?: Duration.Input;
 };
@@ -283,12 +283,12 @@ export const requireTransaction = <A, E, R>(
  * The effect a transaction returns: the wrapped one, which may also fail with
  * `SqlError`, and no longer requires a `Transaction` (a savepoint still does).
  */
-export type Transacted<F, Requires = never> =
+type Transacted<F, Requires = never> =
   F extends Effect.Effect<infer A, infer E, infer R>
     ? Effect.Effect<A, E | SqlError, Exclude<R, Transaction> | Requires>
     : never;
 
-export type InTransaction<DB, Requires = never> = <
+type InTransaction<DB, Requires = never> = <
   X extends
     | Effect.Effect<unknown, unknown, unknown>
     | ((trx: EffectKysely<DB>) => Effect.Effect<unknown, unknown, unknown>),

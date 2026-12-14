@@ -16,19 +16,3 @@ export const RoleSchema = Schema.Literals([
 ]);
 
 export type Role = typeof RoleSchema.Type;
-
-/**
- * Client-safe rank decoder for loosely-typed user objects (session payloads
- * cross the wire without plugin field typings). Anything missing or
- * unrecognized falls back to `"novice"` for display only; authorization
- * refuses such accounts instead (`SessionService.requireActor`).
- */
-export const roleOf = (
-  user: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
-): Role => {
-  // SAFETY: every session user carries a `role` key at runtime through the
-  // Better Auth additionalFields config (`src/lib/auth/index.ts`); this cast
-  // only restates that invariant so the value can be schema-checked below.
-  const candidate: unknown = (user as { readonly role?: unknown } | null)?.role;
-  return Schema.is(RoleSchema)(candidate) ? candidate : "novice";
-};

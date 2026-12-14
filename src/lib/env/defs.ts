@@ -236,14 +236,14 @@ export const loadClientEnv = (source: ClientEnvSource) => {
 
 // ---- Infrastructure environment ----
 
-export const databaseDriverSchema = Schema.Literals([
+const databaseDriverSchema = Schema.Literals([
   "neon",
   "local",
   "e2e",
   "pglite",
 ]);
 
-export type DatabaseDriver = Schema.Schema.Type<typeof databaseDriverSchema>;
+type DatabaseDriver = Schema.Schema.Type<typeof databaseDriverSchema>;
 
 const infraEnvSchema = Schema.Struct({
   DATABASE_DRIVER: Schema.optionalKey(

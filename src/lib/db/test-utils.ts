@@ -311,7 +311,7 @@ type StorageKeyTracker = {
   readonly cleanup: () => Promise<void>;
 };
 
-export type SeedObjectInput = {
+type SeedObjectInput = {
   readonly key: string;
   readonly body: string;
   readonly contentType: string;

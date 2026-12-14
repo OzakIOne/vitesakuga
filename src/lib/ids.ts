@@ -9,7 +9,7 @@ import { Schema, SchemaGetter } from "effect";
  * what makes swapped-ID arguments a compile error instead of silent damage.
  */
 
-export const PositiveInteger = Schema.Number.pipe(
+const PositiveInteger = Schema.Number.pipe(
   Schema.check(Schema.isInt()),
   Schema.check(Schema.isGreaterThanOrEqualTo(1)),
 );

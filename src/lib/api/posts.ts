@@ -53,7 +53,7 @@ export const PaginationMetaSchema = Schema.Struct({
   totalPages: Schema.Number,
 });
 
-export const PostEncodedSchema = Schema.Struct({
+const PostEncodedSchema = Schema.Struct({
   animeTitle: Schema.NullOr(Schema.String),
   chapterNumber: Schema.NullOr(Schema.Number),
   createdAt: EncodedTimestampSchema,
@@ -79,7 +79,7 @@ export const PostWithVotesSchema = Schema.Struct({
   likes: Schema.Number,
 });
 
-export const PostSelectSchema = Schema.Struct({
+const PostSelectSchema = Schema.Struct({
   animeTitle: Schema.NullOr(Schema.String),
   chapterNumber: Schema.NullOr(Schema.Number),
   createdAt: Schema.DateFromString,
@@ -107,7 +107,7 @@ export const PostsSearchResultSchema = Schema.Struct({
   }),
 });
 
-export const RandomPostIdSchema = Schema.NullOr(PostId);
+const RandomPostIdSchema = Schema.NullOr(PostId);
 
 export const SeriesHubResultSchema = Schema.Struct({
   posts: Schema.Array(PostWithVotesSchema),
@@ -143,7 +143,7 @@ export const PostDetailResultSchema = Schema.Struct({
   }),
 });
 
-export const VideoUploadUrlResultSchema = Schema.Struct({
+const VideoUploadUrlResultSchema = Schema.Struct({
   contentType: Schema.String,
   key: Schema.String,
   requiredHeaders: Schema.Record(Schema.String, Schema.String),

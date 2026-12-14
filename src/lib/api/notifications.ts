@@ -3,7 +3,7 @@ import { ServerFn } from "sigil/fn";
 
 import { AppServerError } from "./error";
 
-export const NotificationTypeSchema = Schema.Literals([
+const NotificationTypeSchema = Schema.Literals([
   "comment-mention",
   "edit-suggestion-applied",
   "edit-suggestion-approved",
@@ -12,7 +12,7 @@ export const NotificationTypeSchema = Schema.Literals([
   "promotion-rejected",
 ]);
 
-export const NotificationRowSchema = Schema.Struct({
+const NotificationRowSchema = Schema.Struct({
   createdAt: Schema.String,
   id: Schema.Number,
   postId: Schema.NullOr(Schema.Number),

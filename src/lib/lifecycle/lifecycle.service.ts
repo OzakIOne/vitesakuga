@@ -39,7 +39,6 @@ import {
   imageObjectKey,
   isDeterministicMediaKey,
   thumbnailObjectKey,
-  type DeterministicMediaKind,
 } from "../storage/keys";
 import { StorageError, StorageModule } from "../storage/storage.module";
 import {
@@ -137,7 +136,7 @@ type CopyVideoInput = ReserveObjectInput & {
   readonly sourceKey: string;
 };
 
-export type OperationHandle<Result extends MediaOperationResult> = {
+type OperationHandle<Result extends MediaOperationResult> = {
   readonly fence: number;
   readonly finish: (
     trx: LifecycleTransaction,
@@ -161,12 +160,12 @@ export type RunOperationInput<Kind extends MediaOperationKind, A, E, R> = {
   readonly userId: string;
 };
 
-export type UploadedMediaFile = {
+type UploadedMediaFile = {
   readonly file: File;
   readonly fingerprint: string;
 };
 
-export type CommittedPostMedia = {
+type CommittedPostMedia = {
   readonly imageKeys: ReadonlyArray<string>;
   readonly thumbnailKey: string;
   readonly videoKey: string | null;
@@ -303,7 +302,7 @@ export class OperationReplayError extends Schema.TaggedError<OperationReplayErro
   },
 ) {}
 
-export class OperationFenceError extends Schema.TaggedError<OperationFenceError>()(
+class OperationFenceError extends Schema.TaggedError<OperationFenceError>()(
   "OperationFenceError",
   {
     message: Schema.String,
@@ -311,7 +310,7 @@ export class OperationFenceError extends Schema.TaggedError<OperationFenceError>
   },
 ) {}
 
-export class LifecycleStateError extends Schema.TaggedError<LifecycleStateError>()(
+class LifecycleStateError extends Schema.TaggedError<LifecycleStateError>()(
   "LifecycleStateError",
   {
     message: Schema.String,
@@ -319,7 +318,7 @@ export class LifecycleStateError extends Schema.TaggedError<LifecycleStateError>
   },
 ) {}
 
-export class ObjectNotFoundError extends Schema.TaggedError<ObjectNotFoundError>()(
+class ObjectNotFoundError extends Schema.TaggedError<ObjectNotFoundError>()(
   "ObjectNotFoundError",
   {
     key: Schema.String,
@@ -327,12 +326,12 @@ export class ObjectNotFoundError extends Schema.TaggedError<ObjectNotFoundError>
   },
 ) {}
 
-export class ObjectConflictError extends Schema.TaggedError<ObjectConflictError>()(
+class ObjectConflictError extends Schema.TaggedError<ObjectConflictError>()(
   "ObjectConflictError",
   { message: Schema.String },
 ) {}
 
-export class ObjectNotAdoptableError extends Schema.TaggedError<ObjectNotAdoptableError>()(
+class ObjectNotAdoptableError extends Schema.TaggedError<ObjectNotAdoptableError>()(
   "ObjectNotAdoptableError",
   {
     key: Schema.String,
@@ -348,7 +347,7 @@ export class ObjectProtectedError extends Schema.TaggedError<ObjectProtectedErro
   },
 ) {}
 
-export class OperationNotReadyError extends Schema.TaggedError<OperationNotReadyError>()(
+class OperationNotReadyError extends Schema.TaggedError<OperationNotReadyError>()(
   "OperationNotReadyError",
   {
     message: Schema.String,
@@ -374,7 +373,7 @@ export type LifecycleError =
   | StorageError;
 
 /** The transaction shape accepted by the integration helpers below. */
-export type LifecycleTransaction = EffectKysely<DB>;
+type LifecycleTransaction = EffectKysely<DB>;
 
 const isTerminalStatus = (status: MediaOperationStatus): boolean =>
   status === "completed" || status === "conflict" || status === "failed";
@@ -1831,5 +1830,3 @@ export const LifecycleServiceLive = Layer.effect(
   LifecycleService,
   LifecycleService.make,
 );
-
-export type { DeterministicMediaKind, StagedVideo };

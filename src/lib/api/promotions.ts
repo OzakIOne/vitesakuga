@@ -3,13 +3,13 @@ import { ServerFn } from "sigil/fn";
 
 import { AppServerError } from "./error";
 
-export const PromotionActivitySchema = Schema.Struct({
+const PromotionActivitySchema = Schema.Struct({
   comments: Schema.Number,
   likesReceived: Schema.Number,
   uploads: Schema.Number,
 });
 
-export const PromotionCandidateSchema = Schema.Struct({
+const PromotionCandidateSchema = Schema.Struct({
   activity: PromotionActivitySchema,
   name: Schema.String,
   totalPoints: Schema.Number,
@@ -18,7 +18,7 @@ export const PromotionCandidateSchema = Schema.Struct({
 
 export const PromotionQueueSchema = Schema.Array(PromotionCandidateSchema);
 
-export const PromotionActionResultSchema = Schema.Struct({
+const PromotionActionResultSchema = Schema.Struct({
   userId: Schema.String,
 });
 

@@ -10,13 +10,13 @@ import {
 } from "../post-edits/post-edits.schema";
 import { AppServerError } from "./error";
 
-export const PostEditStatusSchema = Schema.Literals([
+const PostEditStatusSchema = Schema.Literals([
   "approved",
   "pending",
   "rejected",
 ]);
 
-export const PostEditHistoryEntrySchema = Schema.Struct({
+const PostEditHistoryEntrySchema = Schema.Struct({
   approvals: Schema.Array(Schema.String),
   createdAt: Schema.String,
   id: Schema.Number,
@@ -33,15 +33,15 @@ export const PostEditHistoryEntrySchema = Schema.Struct({
 
 export const PostEditsResultSchema = Schema.Array(PostEditHistoryEntrySchema);
 
-export const ProposeEditResultSchema = Schema.Struct({
+const ProposeEditResultSchema = Schema.Struct({
   editId: Schema.Number,
 });
 
-export const ApproveEditResultSchema = Schema.Struct({
+const ApproveEditResultSchema = Schema.Struct({
   applied: Schema.Boolean,
 });
 
-export const RejectEditResultSchema = Schema.Struct({
+const RejectEditResultSchema = Schema.Struct({
   rejected: Schema.Boolean,
 });
 

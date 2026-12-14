@@ -1,16 +1,16 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { Actor, valueMachine } from "sigil/machine";
 
-export const ToastKindSchema = Schema.Literals([
+const ToastKindSchema = Schema.Literals([
   "info",
   "success",
   "warning",
   "error",
 ]);
 
-export type ToastKind = typeof ToastKindSchema.Type;
+type ToastKind = typeof ToastKindSchema.Type;
 
-export const ToastItemSchema = Schema.Struct({
+const ToastItemSchema = Schema.Struct({
   description: Schema.optional(Schema.String),
   id: Schema.String,
   kind: ToastKindSchema,

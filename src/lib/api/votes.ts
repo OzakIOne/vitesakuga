@@ -16,7 +16,7 @@ export const PostVotesSummarySchema = Schema.Struct({
   userVote: Schema.NullOr(postVoteSchema),
 });
 
-export const LikedPostRowSchema = Schema.Struct({
+const LikedPostRowSchema = Schema.Struct({
   added_at: Schema.String,
   created_at: Schema.String,
   description: Schema.String,
@@ -30,7 +30,7 @@ export const LikedPostRowSchema = Schema.Struct({
   video_key: Schema.NullOr(Schema.String),
 });
 
-export const LikedPlaylistMetaSchema = Schema.Struct({
+const LikedPlaylistMetaSchema = Schema.Struct({
   description: Schema.NullOr(Schema.String),
   is_public: Schema.Boolean,
   post_count: Schema.Number,

@@ -19,12 +19,12 @@ const commentContent = Schema.String.pipe(
   ),
 );
 
-export const CommentMentionSchema = Schema.Struct({
+const CommentMentionSchema = Schema.Struct({
   userId: Schema.String,
   username: Schema.String,
 });
 
-export const CommentWithUserSchema = Schema.Struct({
+const CommentWithUserSchema = Schema.Struct({
   content: Schema.String,
   createdAt: Schema.String,
   id: Schema.Number,
@@ -37,7 +37,7 @@ export const CommentWithUserSchema = Schema.Struct({
 
 export const CommentsListSchema = Schema.Array(CommentWithUserSchema);
 
-export const AddedCommentSchema = Schema.Struct({
+const AddedCommentSchema = Schema.Struct({
   content: Schema.String,
   createdAt: Schema.Union([Schema.String, Schema.DateFromString]),
   id: Schema.Number,
@@ -45,7 +45,7 @@ export const AddedCommentSchema = Schema.Struct({
   userId: Schema.String,
 });
 
-export const CommentMutationResultSchema = Schema.Struct({
+const CommentMutationResultSchema = Schema.Struct({
   success: Schema.Boolean,
 });
 
