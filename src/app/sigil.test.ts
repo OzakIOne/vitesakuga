@@ -178,7 +178,7 @@ describe("ViteSakuga Sigil app", () => {
     "server-renders /wiki, /news, /help, and /posts with status 200",
     () =>
       Effect.gen(function* () {
-        for (const href of ["/wiki", "/news", "/help", "/posts"]) {
+        for (const href of ["/", "/wiki", "/news", "/help", "/posts"]) {
           const result = yield* Scene.renderPage(
             href,
             { pages, root: rootRoute },

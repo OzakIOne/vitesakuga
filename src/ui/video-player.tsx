@@ -209,7 +209,10 @@ export const useSakugaVideoPlayer = (props: {
     }
 
     const bindVideo = (el: HTMLElement) => {
-      if (el instanceof HTMLVideoElement) {
+      if (
+        globalThis.HTMLVideoElement !== undefined &&
+        el instanceof HTMLVideoElement
+      ) {
         videoEl = el;
       }
     };

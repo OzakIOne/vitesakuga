@@ -293,7 +293,10 @@ export const useMentionTextarea = (props: {
             ? { placeholder: props.placeholder }
             : {})}
           ref={(el) => {
-            if (el instanceof HTMLTextAreaElement) {
+            if (
+              globalThis.HTMLTextAreaElement !== undefined &&
+              el instanceof HTMLTextAreaElement
+            ) {
               textareaEl = el;
             }
           }}

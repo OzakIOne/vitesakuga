@@ -90,7 +90,10 @@ export const DialogModal = (props: {
   readonly title: string;
 }) => {
   const bindDialog = (element: HTMLElement) => {
-    if (!(element instanceof HTMLDialogElement)) {
+    if (
+      globalThis.HTMLDialogElement === undefined ||
+      !(element instanceof HTMLDialogElement)
+    ) {
       return;
     }
     watch(() => {

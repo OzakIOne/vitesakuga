@@ -247,7 +247,10 @@ export const usePostImageGallery = (props: {
     }
 
     const bindDialog = (el: HTMLElement) => {
-      if (!(el instanceof HTMLDialogElement)) {
+      if (
+        globalThis.HTMLDialogElement === undefined ||
+        !(el instanceof HTMLDialogElement)
+      ) {
         return;
       }
       dialogEl = el;
