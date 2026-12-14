@@ -462,12 +462,23 @@ export const RootLayout = (match: {
 
     const handleSignOut = () => {
       menu.send.Close();
-      void authClient.signOut().then(() => {
+      const showSignOutError = () => {
+        toaster.push({
+          description: "Please try again.",
+          kind: "error",
+          title: "Could not sign out",
+        });
+      };
+      void authClient.signOut().then((result) => {
+        if (result.error !== null) {
+          showSignOutError();
+          return;
+        }
         toaster.push({ kind: "info", title: "Signed out" });
         if (globalThis.window !== undefined) {
           globalThis.window.location.assign("/");
         }
-      });
+      }, showSignOutError);
     };
 
     const handleSkipClick = () => {
