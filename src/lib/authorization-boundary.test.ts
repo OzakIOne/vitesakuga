@@ -6,18 +6,17 @@ import { describe, expect, it } from "vitest";
 const REPOSITORY_ROOT = join(import.meta.dirname, "..", "..");
 const SOURCE_ROOT = join(REPOSITORY_ROOT, "src", "lib");
 const UI_SOURCE_ROOTS = [
-  join(REPOSITORY_ROOT, "src", "routes"),
-  join(REPOSITORY_ROOT, "src", "components"),
-  join(REPOSITORY_ROOT, "src", "features"),
+  join(REPOSITORY_ROOT, "src", "pages"),
+  join(REPOSITORY_ROOT, "src", "app"),
+  join(REPOSITORY_ROOT, "src", "ui"),
 ];
 const POLICY_MODULE = join(SOURCE_ROOT, "auth", "policy.ts");
 const GUARD_MODULE = join(SOURCE_ROOT, "authorization-boundary.test.ts");
 const CONTRIBUTOR_PROFILE = join(
   REPOSITORY_ROOT,
   "src",
-  "components",
-  "users",
-  "ContributorProfile.tsx",
+  "pages",
+  "UserLayoutPage.tsx",
 );
 const SERVICE_FILE = /\.service\.ts$/;
 const SOURCE_FILE = /\.tsx?$/;

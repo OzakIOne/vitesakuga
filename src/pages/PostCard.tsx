@@ -2,7 +2,11 @@
 import type { Schema } from "effect";
 import { For, Show } from "sigil/render";
 import { Link } from "sigil/router";
-import { postDetailRoute, postsTagRoute, seriesRoute } from "src/app/route-defs";
+import {
+  postDetailRoute,
+  postsTagRoute,
+  seriesRoute,
+} from "src/app/route-defs";
 import type { PostWithVotesSchema } from "src/lib/api/posts";
 import type { TagItemSchema } from "src/lib/api/tags";
 import { assetUrl } from "src/lib/assets/url";

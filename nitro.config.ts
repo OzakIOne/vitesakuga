@@ -122,6 +122,7 @@ const imageSources = [
 const contentSecurityPolicy = `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src ${imageSources}; media-src 'self' blob: ${mediaSources}; connect-src ${connectSources}; font-src 'self' data:; object-src 'none'; frame-src ${frameSources}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 
 export default defineConfig({
+  serverEntry: "./src/server.ts",
   devServer: { runner: "node-worker" },
   cloudflare: {
     deployConfig: true,

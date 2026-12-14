@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import {
@@ -18,7 +17,6 @@ import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
 import type { ModerationEventKind } from "../db/schema/sakuga.schema";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
@@ -28,8 +26,6 @@ import {
   UserNotFoundError,
   ValidationError,
 } from "../errors";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 
 const MOD_QUEUE_LIMIT = 50;
 
@@ -428,85 +424,3 @@ export const ModerationServiceLive = Layer.effect(
   ModerationService,
   ModerationService.make,
 );
-
-export const fetchModerationOverview = createServerFn().handler(
-  createEndpointHandler({
-    service: ModerationService,
-    operation: "overview",
-    access: "policy",
-    layer: ModerationServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const fetchAccountModerationEvents = createServerFn()
-  .validator(
-    parseStrict(
-      Schema.Struct({ targetUserId: Schema.optional(Schema.String) }),
-    ),
-  )
-  .handler(
-    createEndpointHandler({
-      service: ModerationService,
-      operation: "listRecentAccountModerationEvents",
-      access: "policy",
-      layer: ModerationServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const suspendUser = createServerFn({ method: "POST" })
-  .validator(
-    parseStrict(
-      Schema.Struct({
-        reason: Schema.String.pipe(
-          Schema.check(Schema.isMinLength(3)),
-          Schema.check(Schema.isMaxLength(500)),
-        ),
-        userId: Schema.String,
-      }),
-    ),
-  )
-  .handler(
-    createEndpointHandler({
-      service: ModerationService,
-      operation: "suspendUser",
-      access: "policy",
-      layer: ModerationServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const unsuspendUser = createServerFn({ method: "POST" })
-  .validator(parseStrict(Schema.Struct({ userId: Schema.String })))
-  .handler(
-    createEndpointHandler({
-      service: ModerationService,
-      operation: "unsuspendUser",
-      access: "policy",
-      layer: ModerationServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const assignUserRole = createServerFn({ method: "POST" })
-  .validator(
-    parseStrict(
-      Schema.Struct({
-        reason: Schema.optional(
-          Schema.String.pipe(Schema.check(Schema.isMaxLength(500))),
-        ),
-        role: Schema.String,
-        userId: Schema.String,
-      }),
-    ),
-  )
-  .handler(
-    createEndpointHandler({
-      service: ModerationService,
-      operation: "setUserRole",
-      access: "policy",
-      layer: ModerationServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

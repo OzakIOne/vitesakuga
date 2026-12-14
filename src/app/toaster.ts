@@ -25,13 +25,15 @@ export type ToastInput = {
   readonly title: string;
 };
 
+const initialToasts: ReadonlyArray<ToastItem> = [];
+
 const toastMachine = valueMachine({
   events: {
     Clear: {},
     Dismiss: { id: Schema.String },
     Push: { toast: ToastItemSchema },
   },
-  initial: [] as ReadonlyArray<ToastItem>,
+  initial: initialToasts,
   name: "toaster",
   on: {
     Clear: () => [],
@@ -74,8 +76,8 @@ export const ToasterLive: Layer.Layer<ToasterService> = Layer.effect(
               title: input.title,
             };
       actor.send.Push({ toast });
-      if (typeof window !== "undefined") {
-        window.setTimeout(() => {
+      if (globalThis.window !== undefined) {
+        globalThis.window.setTimeout(() => {
           actor.send.Dismiss({ id });
         }, 5000);
       }

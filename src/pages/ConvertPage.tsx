@@ -15,7 +15,7 @@ import {
   getVideoQualityRange,
   isPassthroughCompatible,
   SUPPORTED_OUTPUTS,
-} from "src/features/convert/convert-machine";
+} from "src/lib/convert/convert-machine";
 import { css } from "src/styles/css";
 import { Button } from "src/ui/button";
 import { Alert, Badge } from "src/ui/feedback";

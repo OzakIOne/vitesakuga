@@ -1,19 +1,15 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
 import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
-import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
   UnauthorizedError,
   ValidationError,
 } from "../errors";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import { setTagFollowedSchema, tagFollowStateSchema } from "./tags.schema";
 import { mapPopularTags } from "./tags.utils";
 
@@ -137,50 +133,3 @@ export class TagsService extends Context.Service<
 }) {}
 
 export const TagsServiceLive = Layer.effect(TagsService, TagsService.make);
-
-export const getAllTags = createServerFn().handler(
-  createEndpointHandler({
-    service: TagsService,
-    operation: "all",
-    access: "public",
-    layer: TagsServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const getAllPopularTags = createServerFn().handler(
-  createEndpointHandler({
-    service: TagsService,
-    operation: "popular",
-    access: "public",
-    layer: TagsServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const getTagFollowState = createServerFn({ strict: { output: false } })
-  .validator(parseStrict(tagFollowStateSchema))
-  .handler(
-    createEndpointHandler({
-      service: TagsService,
-      operation: "getFollowState",
-      access: "public",
-      layer: TagsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const setTagFollowed = createServerFn({
-  method: "POST",
-  strict: { output: false },
-})
-  .validator(parseStrict(setTagFollowedSchema))
-  .handler(
-    createEndpointHandler({
-      service: TagsService,
-      operation: "setFollowed",
-      access: "policy",
-      layer: TagsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

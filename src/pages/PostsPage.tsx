@@ -330,7 +330,9 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
 
     const hasMore = (): boolean => {
       const override = more.value().hasMore;
-      return override !== null ? override : match.data().meta.pagination.hasMore;
+      return override !== null
+        ? override
+        : match.data().meta.pagination.hasMore;
     };
 
     const hasActiveFilters = () => {
@@ -560,7 +562,9 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
                       onClick={() => match.setSearch({ view: "chronological" })}
                       type="button"
                     >
-                      {() => `View: ${DISCOVERY_VIEW_LABELS[match.search().view]}`}
+                      {() =>
+                        `View: ${DISCOVERY_VIEW_LABELS[match.search().view]}`
+                      }
                       <IconX size={12} />
                     </button>
                   ),

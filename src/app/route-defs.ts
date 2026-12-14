@@ -203,10 +203,7 @@ export const postsTagRoute = Route.make(rootRoute, {
   }),
   meta: ({ params }) => ({ title: `#${params.tag} — ViteSakuga` }),
   path: "posts/tags/:tag",
-  reactivityKeys: ({ params }) => [
-    key("posts"),
-    key("tagFollow", params.tag),
-  ],
+  reactivityKeys: ({ params }) => [key("posts"), key("tagFollow", params.tag)],
   schema: TagPostsDataSchema,
 });
 

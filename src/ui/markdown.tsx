@@ -32,13 +32,18 @@ const sanitizeOptions: sanitizeHtml.IOptions = {
   ],
 };
 
+const isStringAccessor = (
+  value: string | (() => string),
+): value is () => string => typeof value === "function";
+
 export const MarkdownContent = (props: {
   readonly class?: string;
   readonly content: string | (() => string);
 }) => {
   const html = () => {
-    const raw =
-      typeof props.content === "function" ? props.content() : props.content;
+    const raw = isStringAccessor(props.content)
+      ? props.content()
+      : props.content;
     return sanitizeHtml(renderHtml(raw), sanitizeOptions);
   };
   return <div class={cx(proseClass, props.class)} innerHTML={html} />;

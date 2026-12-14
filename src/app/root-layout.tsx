@@ -3,20 +3,14 @@ import { Effect, Schema } from "effect";
 import { useMachine, valueMachine } from "sigil/machine";
 import { Show } from "sigil/render";
 import { Link, Outlet, Router } from "sigil/router";
+import type { UserSessionContextSchema } from "src/lib/api/auth";
 import { hasPermission } from "src/lib/auth/capabilities";
 import authClient from "src/lib/auth/client";
-import type { UserSessionContextSchema } from "src/lib/api/auth";
 import { css } from "src/styles/css";
 import { srOnlyClass } from "src/styles/primitives";
 import { Button, IconButton } from "src/ui/button";
 import { Alert } from "src/ui/feedback";
-import {
-  IconMenu,
-  IconMonitor,
-  IconMoon,
-  IconSun,
-  IconX,
-} from "src/ui/icons";
+import { IconMenu, IconMonitor, IconMoon, IconSun, IconX } from "src/ui/icons";
 import { ToasterView } from "src/ui/toaster-view";
 
 import { ColorModeService } from "./color-mode";
@@ -204,8 +198,8 @@ export const RootLayout = (match: {
     const handleSignOut = () => {
       void authClient.signOut().then(() => {
         toaster.push({ kind: "info", title: "Signed out" });
-        if (typeof window !== "undefined") {
-          window.location.assign("/");
+        if (globalThis.window !== undefined) {
+          globalThis.window.location.assign("/");
         }
       });
     };
@@ -309,11 +303,7 @@ export const RootLayout = (match: {
                       ),
                       when: isStaff,
                     })}
-                    <Button
-                      onClick={handleSignOut}
-                      size="sm"
-                      variant="outline"
-                    >
+                    <Button onClick={handleSignOut} size="sm" variant="outline">
                       Sign Out
                     </Button>
                   </div>

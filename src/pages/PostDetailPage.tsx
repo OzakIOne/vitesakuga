@@ -42,10 +42,7 @@ import {
   setPostVote,
 } from "src/lib/api/votes";
 import { assetUrl } from "src/lib/assets/url";
-import {
-  hasPermission,
-  hasPermissionOnOwned,
-} from "src/lib/auth/capabilities";
+import { hasPermission, hasPermissionOnOwned } from "src/lib/auth/capabilities";
 import {
   type PostReportReason,
   postReportReasonSchema,
@@ -73,6 +70,7 @@ import {
   IconX,
 } from "src/ui/icons";
 import { DialogModal } from "src/ui/overlay";
+import { formatDateUtc } from "src/utils/date-format";
 
 if ("window" in globalThis) {
   void import("media-chrome");
@@ -387,10 +385,7 @@ const parseOptionalInt = (raw: string): number | null => {
   return Number.isFinite(parsed) ? Math.trunc(parsed) : null;
 };
 
-const formatDate = (iso: string): string => {
-  const parsed = new Date(iso);
-  return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString();
-};
+const formatDate = (iso: string): string => formatDateUtc(iso);
 
 const INITIAL_VOTES_SUMMARY: VotesSummary = {
   dislikes: 0,
@@ -2013,7 +2008,9 @@ const PostDetailPage = (match: Route.MatchHandle<typeof postDetailRoute>) =>
                 type="submit"
                 variant="danger"
               >
-                {() => (reportModal.running() ? "Submitting..." : "Submit Report")}
+                {() =>
+                  reportModal.running() ? "Submitting..." : "Submit Report"
+                }
               </Button>
               <Button
                 onClick={() => reportModal.send.Close()}

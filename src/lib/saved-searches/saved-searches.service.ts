@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
 import { authorizeOwnData } from "../auth/policy";
@@ -6,17 +5,13 @@ import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError, SqlNoFirstResult } from "../db/effect-kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
   UnauthorizedError,
   ValidationError,
 } from "../errors";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import {
-  deleteSavedSearchInputSchema,
   saveSearchInputSchema,
   type SavedSearch,
 } from "./saved-searches.schema";
@@ -172,39 +167,3 @@ export const SavedSearchesServiceLive = Layer.effect(
   SavedSearchesService,
   SavedSearchesService.make,
 );
-
-export const saveSearch = createServerFn({ method: "POST" })
-  .validator(parseStrict(saveSearchInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: SavedSearchesService,
-      operation: "save",
-      access: "policy",
-      layer: SavedSearchesServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchSavedSearches = createServerFn({
-  strict: { output: false },
-}).handler(
-  createEndpointHandler({
-    service: SavedSearchesService,
-    operation: "list",
-    access: "policy",
-    layer: SavedSearchesServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const deleteSavedSearch = createServerFn({ method: "POST" })
-  .validator(parseStrict(deleteSavedSearchInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: SavedSearchesService,
-      operation: "delete_",
-      access: "policy",
-      layer: SavedSearchesServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

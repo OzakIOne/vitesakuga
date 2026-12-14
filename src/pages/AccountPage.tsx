@@ -609,11 +609,9 @@ const fetchPasskeysEffect = () =>
       (item) => ({
         aaguid: item.aaguid ?? null,
         createdAt:
-          item.createdAt instanceof Date
-            ? item.createdAt.toISOString()
-            : item.createdAt !== undefined && item.createdAt !== null
-              ? String(item.createdAt)
-              : null,
+          item.createdAt !== undefined && item.createdAt !== null
+            ? formatDateUtc(item.createdAt)
+            : null,
         id: item.id,
         name: item.name ?? null,
       }),

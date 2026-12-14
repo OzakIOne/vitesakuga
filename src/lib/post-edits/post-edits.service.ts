@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import {
@@ -22,7 +21,6 @@ import {
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parseStrict } from "../effect/schema.utils";
 import {
   EditAlreadyResolvedError,
   EditNotFoundError,
@@ -38,14 +36,9 @@ import {
   LifecycleServiceLive,
 } from "../lifecycle/lifecycle.service";
 import { applyPostPatchInTransaction } from "../posts/post-patch";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import { POST_EDIT_REQUIRED_VOTES } from "./post-edits.config";
 import {
   decodePostEditPayload,
-  editIdSchema,
-  fetchPostEditsSchema,
-  proposeEditSchema,
   type PostEditPayload,
   type PostEditPreviousPayload,
   postEditPreviousPayloadSchema,
@@ -607,51 +600,3 @@ export const PostEditsServiceLive = Layer.effect(
   Layer.provideMerge(CommunityActivityServiceLive),
   Layer.provideMerge(LifecycleServiceLive),
 );
-
-export const proposeEdit = createServerFn({ method: "POST" })
-  .validator(parseStrict(proposeEditSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostEditsService,
-      operation: "propose",
-      access: "policy",
-      layer: PostEditsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const approveEdit = createServerFn({ method: "POST" })
-  .validator(parseStrict(editIdSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostEditsService,
-      operation: "approve",
-      access: "policy",
-      layer: PostEditsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const rejectEdit = createServerFn({ method: "POST" })
-  .validator(parseStrict(editIdSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostEditsService,
-      operation: "reject",
-      access: "policy",
-      layer: PostEditsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchPostEdits = createServerFn({ strict: { output: false } })
-  .validator(parseStrict(fetchPostEditsSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostEditsService,
-      operation: "listForPost",
-      access: "public",
-      layer: PostEditsServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );

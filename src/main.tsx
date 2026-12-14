@@ -1,6 +1,5 @@
 /** @jsxImportSource @sigil/jsx */
 import "src/styles/app.css";
-
 import { BrowserRuntime } from "@effect/platform-browser";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";

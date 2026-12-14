@@ -148,8 +148,15 @@ export const IconButton = (
     readonly size?: keyof typeof iconButtonSizes;
   },
 ) => {
-  const { children, class: className, size, title, type, variant, ...rest } =
-    props;
+  const {
+    children,
+    class: className,
+    size,
+    title,
+    type,
+    variant,
+    ...rest
+  } = props;
   return (
     <button
       {...rest}

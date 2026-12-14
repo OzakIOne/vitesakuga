@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 import { UpdateObject } from "kysely";
 
@@ -16,7 +15,6 @@ import {
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parse, parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
@@ -31,8 +29,6 @@ import {
   computePagination,
   type PaginationMeta,
 } from "../pagination/pagination";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import { fetchPlaylistSummaryMeta } from "./playlist-summary";
 import {
   addPostToPlaylistInputSchema,
@@ -964,155 +960,3 @@ export const PlaylistsServiceLive = Layer.effect(
   PlaylistsService,
   PlaylistsService.make,
 );
-
-export const createPlaylist = createServerFn({ method: "POST" })
-  .validator(parseStrict(createPlaylistInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "create",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const updatePlaylist = createServerFn({ method: "POST" })
-  .validator(parseStrict(updatePlaylistInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "update",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const deletePlaylist = createServerFn({ method: "POST" })
-  .validator(parse(Schema.Struct({ playlistId: PlaylistId })))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "delete_",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const addPostToPlaylist = createServerFn({ method: "POST" })
-  .validator(parseStrict(addPostToPlaylistInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "addPost",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const removePostFromPlaylist = createServerFn({ method: "POST" })
-  .validator(parseStrict(removePostFromPlaylistInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "removePost",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const bulkAddPostsToPlaylist = createServerFn({ method: "POST" })
-  .validator(parseStrict(bulkAddPostsToPlaylistInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "bulkAddPosts",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const bulkRemovePostsFromPlaylist = createServerFn({ method: "POST" })
-  .validator(parseStrict(bulkRemovePostsFromPlaylistInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "bulkRemovePosts",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const reorderPlaylistPosts = createServerFn({ method: "POST" })
-  .validator(parseStrict(reorderPlaylistPostsInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "reorder",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchUserPlaylists = createServerFn({
-  strict: { output: false },
-})
-  .validator(parse(Schema.String))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "fetchUserPlaylists",
-      access: "public",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchPublicPlaylists = createServerFn({
-  strict: { output: false },
-})
-  .validator(parseStrict(fetchPublicPlaylistsSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "fetchPublicPlaylists",
-      access: "public",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const fetchPlaylistDetail = createServerFn({
-  strict: { output: false },
-})
-  .validator(parseStrict(fetchPlaylistDetailSchema))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "fetchDetail",
-      access: "public",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchPlaylistsForPost = createServerFn({
-  strict: { output: false },
-})
-  .validator(parse(Schema.Number))
-  .handler(
-    createEndpointHandler({
-      service: PlaylistsService,
-      operation: "fetchForPost",
-      access: "policy",
-      layer: PlaylistsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

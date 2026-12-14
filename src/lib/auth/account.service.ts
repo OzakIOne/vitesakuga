@@ -1,18 +1,14 @@
-import { createServerFn } from "@tanstack/react-start";
 import { verifyPassword } from "better-auth/crypto";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { KyselyDB } from "../db/context";
 import type { SqlError } from "../db/effect-kysely";
-import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
   LastAdminError,
   UnauthorizedError,
 } from "../errors";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import { anonymizeUserInTransaction } from "./account-governance";
 import { authorizeOwnData } from "./policy";
 import { SessionFetchError, SessionService } from "./session.effect";
@@ -134,27 +130,3 @@ export const AccountServiceLive = Layer.effect(
   AccountService,
   AccountService.make,
 );
-
-export const getAccountSecurity = createServerFn().handler(
-  createEndpointHandler({
-    service: AccountService,
-    operation: "getHasPassword",
-    access: "policy",
-    layer: AccountServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-// POST so the destructive endpoint is never reachable via a cross-site GET
-// navigation (SameSite=Lax cookies ride along on top-level GETs).
-export const deleteAccount = createServerFn({ method: "POST" })
-  .validator(parseStrict(deleteAccountInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: AccountService,
-      operation: "deleteAccount",
-      access: "policy",
-      layer: AccountServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

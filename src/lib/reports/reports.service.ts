@@ -1,11 +1,9 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option } from "effect";
 
 import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
-import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
@@ -13,12 +11,7 @@ import {
   UnauthorizedError,
 } from "../errors";
 import { PostId } from "../ids";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
-import {
-  submitPostReportSchema,
-  type SubmitPostReportInput,
-} from "./reports.schema";
+import { type SubmitPostReportInput } from "./reports.schema";
 
 export type PostReportResult = {
   postId: PostId;
@@ -104,15 +97,3 @@ export const PostReportsServiceLive = Layer.effect(
   PostReportsService,
   PostReportsService.make,
 );
-
-export const submitPostReport = createServerFn({ method: "POST" })
-  .validator(parseStrict(submitPostReportSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostReportsService,
-      operation: "submit",
-      access: "policy",
-      layer: PostReportsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

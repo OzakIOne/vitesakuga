@@ -42,8 +42,6 @@ export default defineConfig({
       "dist/**",
       ".agents/**",
       ".references/**",
-      "src/**/*.browser.test.tsx",
-      "src/features/effect-ui/**/*.test.ts",
     ],
     globals: false, // We are using explicit imports
   },

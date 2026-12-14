@@ -1,5 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import {
   CommunityActivityService,
@@ -11,7 +10,6 @@ import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
 import type { PostVote } from "../db/schema";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parse, parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
@@ -23,12 +21,7 @@ import {
   computePagination,
   type PaginationMeta,
 } from "../pagination/pagination";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import {
-  fetchLikedPostsSchema,
-  removePostVoteSchema,
-  setPostVoteSchema,
   type FetchLikedPostsInput,
   type RemovePostVoteInput,
   type SetPostVoteInput,
@@ -336,54 +329,3 @@ export const PostVotesServiceLive = Layer.effect(
   PostVotesService,
   PostVotesService.make,
 ).pipe(Layer.provideMerge(CommunityActivityServiceLive));
-
-export const fetchPostVotes = createServerFn({ strict: { output: false } })
-  // Scalar payloads stay unbranded on the wire; the service brands the id on entry.
-  .validator(parse(Schema.Number))
-  .handler(
-    createEndpointHandler({
-      service: PostVotesService,
-      operation: "get",
-      access: "public",
-      layer: PostVotesServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const setPostVote = createServerFn({ method: "POST" })
-  .validator(parseStrict(setPostVoteSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostVotesService,
-      operation: "set",
-      access: "policy",
-      layer: PostVotesServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const removePostVote = createServerFn({ method: "POST" })
-  .validator(parseStrict(removePostVoteSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostVotesService,
-      operation: "remove",
-      access: "policy",
-      layer: PostVotesServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchLikedPosts = createServerFn({
-  strict: { output: false },
-})
-  .validator(parseStrict(fetchLikedPostsSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostVotesService,
-      operation: "fetchLikedPosts",
-      access: "policy",
-      layer: PostVotesServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

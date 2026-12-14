@@ -17,8 +17,8 @@ const resolveMode = (preference: ColorModePreference): ResolvedColorMode => {
     return preference;
   }
   if (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches
+    globalThis.window !== undefined &&
+    globalThis.window.matchMedia("(prefers-color-scheme: dark)").matches
   ) {
     return "dark";
   }
@@ -26,22 +26,22 @@ const resolveMode = (preference: ColorModePreference): ResolvedColorMode => {
 };
 
 const applyModeToDocument = (preference: ColorModePreference): void => {
-  if (typeof document === "undefined") {
+  if (globalThis.document === undefined) {
     return;
   }
   const resolved = resolveMode(preference);
-  const root = document.documentElement;
+  const root = globalThis.document.documentElement;
   root.classList.remove("light", "dark");
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
 };
 
 const readStoredPreference = (): ColorModePreference => {
-  if (typeof window === "undefined") {
+  if (globalThis.window === undefined) {
     return "system";
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = globalThis.window.localStorage.getItem(STORAGE_KEY);
     if (raw === "light" || raw === "dark" || raw === "system") {
       return raw;
     }
@@ -51,11 +51,13 @@ const readStoredPreference = (): ColorModePreference => {
   return "system";
 };
 
+const initialPreference: ColorModePreference = "system";
+
 const colorModeMachine = valueMachine({
   events: {
     Set: { preference: ColorModePreferenceSchema },
   },
-  initial: "system" as ColorModePreference,
+  initial: initialPreference,
   name: "color-mode",
   on: {
     Set: (_, { preference }) => preference,
@@ -85,9 +87,9 @@ export const ColorModeLive: Layer.Layer<ColorModeService> = Layer.effect(
 
     const setPreference = (preference: ColorModePreference): void => {
       actor.send.Set({ preference });
-      if (typeof window !== "undefined") {
+      if (globalThis.window !== undefined) {
         try {
-          window.localStorage.setItem(STORAGE_KEY, preference);
+          globalThis.window.localStorage.setItem(STORAGE_KEY, preference);
         } catch {
           // ignore storage failures in private mode
         }

@@ -1,5 +1,4 @@
-import { createServerFn } from "@tanstack/react-start";
-import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Option } from "effect";
 
 import {
   CommunityActivityService,
@@ -19,15 +18,12 @@ import {
   type EffectKysely,
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
-import { parseStrict } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   LastAdminError,
   PromotionAlreadyReviewedError,
   PromotionNotEligibleError,
 } from "../errors";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import { PROMOTION_RULES } from "./promotions.config";
 
 /** Account age floor in wall-clock milliseconds. */
@@ -469,37 +465,3 @@ export const PromotionsServiceLive = Layer.effect(
   PromotionsService,
   PromotionsService.make,
 ).pipe(Layer.provideMerge(CommunityActivityServiceLive));
-
-export const fetchPromotionQueue = createServerFn().handler(
-  createEndpointHandler({
-    service: PromotionsService,
-    operation: "queue",
-    access: "policy",
-    layer: PromotionsServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const approvePromotion = createServerFn({ method: "POST" })
-  .validator(parseStrict(Schema.Struct({ userId: Schema.String })))
-  .handler(
-    createEndpointHandler({
-      service: PromotionsService,
-      operation: "approve",
-      access: "policy",
-      layer: PromotionsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const rejectPromotion = createServerFn({ method: "POST" })
-  .validator(parseStrict(Schema.Struct({ userId: Schema.String })))
-  .handler(
-    createEndpointHandler({
-      service: PromotionsService,
-      operation: "reject",
-      access: "policy",
-      layer: PromotionsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

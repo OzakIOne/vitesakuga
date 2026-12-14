@@ -302,7 +302,9 @@ const TagFollowButton = (props: {
       ),
     fallback: (
       <Link
-        search={{ redirect: `/posts/tags/${encodeURIComponent(props.tagName)}` }}
+        search={{
+          redirect: `/posts/tags/${encodeURIComponent(props.tagName)}`,
+        }}
         to={loginRoute}
       >
         <Button size="sm" variant="outline">

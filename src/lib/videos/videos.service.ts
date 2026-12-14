@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Clock, Context, Effect, Layer, Option } from "effect";
 
 import { authorize, requireRecentSignIn } from "../auth/policy";
@@ -23,8 +22,6 @@ import {
   type LifecycleError,
 } from "../lifecycle/lifecycle.service";
 import { VideoMetadataSchema } from "../posts/posts.schema";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import {
   isDeterministicMediaKey,
   PENDING_VIDEOS_PREFIX,
@@ -536,23 +533,3 @@ export const VideosServiceLive = Layer.effect(
   VideosService,
   VideosService.make,
 ).pipe(Layer.provideMerge(LifecycleServiceLive));
-
-export const previewGc = createServerFn().handler(
-  createEndpointHandler({
-    service: VideosService,
-    operation: "gcPreview",
-    access: "policy",
-    layer: VideosServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const runGc = createServerFn({ method: "POST" }).handler(
-  createEndpointHandler({
-    service: VideosService,
-    operation: "gcRun",
-    access: "policy",
-    layer: VideosServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);

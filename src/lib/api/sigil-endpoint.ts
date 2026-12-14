@@ -76,7 +76,7 @@ type OperationFailure<
  */
 export const createSigilEndpoint = <
   Identifier,
-  Methods extends Record<string, (...args: never[]) => unknown>,
+  Methods extends object,
   Operation extends OperationKey<Methods, ServiceOut | BaseOut>,
   BaseOut,
   ServiceOut = never,

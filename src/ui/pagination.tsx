@@ -34,7 +34,9 @@ export const Pagination = (props: {
       Previous
     </Button>
     <span class={pageLabelClass}>
-      {() => `Page ${props.currentPage()} of ${Math.max(1, props.totalPages())}`}
+      {() =>
+        `Page ${props.currentPage()} of ${Math.max(1, props.totalPages())}`
+      }
     </span>
     <Button
       disabled={() => props.currentPage() >= props.totalPages()}

@@ -4,11 +4,7 @@ import { Reactivity } from "effect/reactivity";
 import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
 import { Link, Router, type Route } from "sigil/router";
-import {
-  indexRoute,
-  postsRoute,
-  postsTagRoute,
-} from "src/app/route-defs";
+import { indexRoute, postsRoute, postsTagRoute } from "src/app/route-defs";
 import { ToasterService } from "src/app/toaster";
 import { key } from "src/lib/api/keys";
 import { deleteSavedSearch, saveSearch } from "src/lib/api/saved-searches";
@@ -461,9 +457,7 @@ const HomePage = (match: Route.MatchHandle<typeof indexRoute>) =>
                             ? tagPillActiveClass
                             : tagPillClass
                         }
-                        onClick={() =>
-                          search.send.ToggleTag({ tag: tag.name })
-                        }
+                        onClick={() => search.send.ToggleTag({ tag: tag.name })}
                         type="button"
                       >
                         #{tag.name}

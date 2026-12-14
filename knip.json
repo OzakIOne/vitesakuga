@@ -1,6 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
+    "src/main.tsx!",
+    "src/server.ts!",
     "src/lib/db/schema/seed.ts",
     "src/lib/rate-limit/rate-limit.middleware.ts!"
   ],

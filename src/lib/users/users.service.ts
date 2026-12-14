@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import type { PostWithVotes } from "src/lib/db/schema";
 
@@ -6,7 +5,7 @@ import type { Role } from "../auth/roles";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parse, parseStrict } from "../effect/schema.utils";
+import { parse } from "../effect/schema.utils";
 import { RowParseError, UserNotFoundError } from "../errors";
 import { fetchPublicPlaylistSummaries as fetchUserPublicPlaylistSummaries } from "../playlists/playlist-summary";
 import {
@@ -16,8 +15,6 @@ import {
   type PostScope,
 } from "../posts/post-page-query";
 import { escapeLikePattern } from "../posts/search-pattern";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import type { mapPopularTags } from "../tags/tags.utils";
 import {
   contributorProfileSchema,
@@ -353,51 +350,3 @@ export class UsersService extends Context.Service<
 }) {}
 
 export const UsersServiceLive = Layer.effect(UsersService, UsersService.make);
-
-export const fetchUsers = createServerFn().handler(
-  createEndpointHandler({
-    service: UsersService,
-    operation: "all",
-    access: "public",
-    layer: UsersServiceLive,
-    base: baseLayerFactories.db,
-  }),
-);
-
-export const fetchMentionableUsers = createServerFn({
-  strict: { output: false },
-})
-  .validator(parseStrict(mentionSearchInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: UsersService,
-      operation: "searchMentionable",
-      access: "public",
-      layer: UsersServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const fetchUserPosts = createServerFn()
-  .validator(parseStrict(fetchUserInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: UsersService,
-      operation: "userPosts",
-      access: "public",
-      layer: UsersServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const fetchContributorProfile = createServerFn()
-  .validator(parseStrict(fetchContributorProfileInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: UsersService,
-      operation: "contributorProfile",
-      access: "public",
-      layer: UsersServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );

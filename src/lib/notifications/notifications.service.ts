@@ -1,19 +1,15 @@
-import { createServerFn } from "@tanstack/react-start";
-import { Context, DateTime, Effect, Layer, Schema } from "effect";
+import { Context, DateTime, Effect, Layer } from "effect";
 
 import { authorizeOwnData } from "../auth/policy";
 import { SessionFetchError, SessionService } from "../auth/session.effect";
 import { KyselyDB } from "../db/context";
 import { SqlError } from "../db/effect-kysely";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parse } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
   UnauthorizedError,
 } from "../errors";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 
 export type NotificationType =
   | "comment-mention"
@@ -162,39 +158,3 @@ export const NotificationsServiceLive = Layer.effect(
   NotificationsService,
   NotificationsService.make,
 );
-
-export const fetchNotifications = createServerFn({
-  strict: { output: false },
-}).handler(
-  createEndpointHandler({
-    service: NotificationsService,
-    operation: "list",
-    access: "policy",
-    layer: NotificationsServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const markAllNotificationsRead = createServerFn({
-  method: "POST",
-}).handler(
-  createEndpointHandler({
-    service: NotificationsService,
-    operation: "markAllRead",
-    access: "policy",
-    layer: NotificationsServiceLive,
-    base: baseLayerFactories.auth,
-  }),
-);
-
-export const markNotificationRead = createServerFn({ method: "POST" })
-  .validator(parse(Schema.Number))
-  .handler(
-    createEndpointHandler({
-      service: NotificationsService,
-      operation: "markRead",
-      access: "policy",
-      layer: NotificationsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

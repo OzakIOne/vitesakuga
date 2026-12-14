@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import {
@@ -15,7 +14,6 @@ import {
   commentsSelectSchema,
 } from "../db/schema";
 import { toIsoTimestamp } from "../db/schema/timestamp";
-import { parse } from "../effect/schema.utils";
 import {
   CommentNotFoundError,
   AccountSuspendedError,
@@ -23,8 +21,6 @@ import {
   UnauthorizedError,
 } from "../errors";
 import { asPostId } from "../ids";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 
 export type CommentWithUser = {
   content: string;
@@ -322,56 +318,3 @@ export const CommentsServiceLive = Layer.effect(
   CommentsService,
   CommentsService.make,
 ).pipe(Layer.provideMerge(CommunityActivityServiceLive));
-
-export const fetchComments = createServerFn({ strict: { output: false } })
-  // Scalar server-fn payloads stay unbranded on the wire (TanStack's ServerFnCtx
-  // cannot round-trip branded primitives); the service brands the id on entry.
-  .validator(parse(Schema.Number))
-  .handler(
-    createEndpointHandler({
-      service: CommentsService,
-      operation: "fetch",
-      access: "public",
-      layer: CommentsServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const addComment = createServerFn({
-  method: "POST",
-  strict: { output: false },
-})
-  .validator(parse(commentInsertSchema))
-  .handler(
-    createEndpointHandler({
-      service: CommentsService,
-      operation: "add",
-      access: "policy",
-      layer: CommentsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const deleteComment = createServerFn({ method: "POST" })
-  .validator(parse(Schema.Struct({ commentId: Schema.Number })))
-  .handler(
-    createEndpointHandler({
-      service: CommentsService,
-      operation: "delete_",
-      access: "policy",
-      layer: CommentsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const updateComment = createServerFn({ method: "POST" })
-  .validator(parse(commentUpdateSchema))
-  .handler(
-    createEndpointHandler({
-      service: CommentsService,
-      operation: "update",
-      access: "policy",
-      layer: CommentsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );

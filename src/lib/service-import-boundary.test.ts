@@ -7,8 +7,6 @@ const REPOSITORY_ROOT = join(import.meta.dirname, "..", "..");
 const SOURCE_ROOT = join(REPOSITORY_ROOT, "src");
 
 const SOURCE_FILE = /\.tsx?$/;
-const SERVER_FNS_CONTEXT_FILE = /^lib\/server-fns\.context\.tsx$/;
-const QUERIES_FILE = /\.queries\.tsx?$/;
 const IMPORT_STATEMENT =
   /import\s+(type\s+)?([^;]*?)\s+from\s+["']([^"']+\.service)["']/g;
 
@@ -25,10 +23,11 @@ const collectSourceFiles = (directory: string): string[] =>
 const isGuarded = (file: string): boolean => {
   const name = relative(SOURCE_ROOT, file);
   return (
-    SERVER_FNS_CONTEXT_FILE.test(name) ||
-    QUERIES_FILE.test(name) ||
-    name.startsWith("components/") ||
-    name.startsWith("features/") ||
+    name.startsWith("pages/") ||
+    name.startsWith("app/") ||
+    name.startsWith("ui/") ||
+    (name.startsWith("lib/api/") &&
+      name !== "lib/api/implementations.server.ts") ||
     name.startsWith("lib/upload/")
   );
 };

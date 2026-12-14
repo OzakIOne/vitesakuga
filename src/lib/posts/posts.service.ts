@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import type { Selectable } from "kysely";
 import { postsSelectSchema } from "src/lib/db/schema";
@@ -16,7 +15,7 @@ import {
   type EffectKysely,
 } from "../db/effect-kysely";
 import type { DB } from "../db/kysely";
-import { parse, parseStrict } from "../effect/schema.utils";
+import { parse } from "../effect/schema.utils";
 import {
   AccountSuspendedError,
   ForbiddenError,
@@ -32,8 +31,6 @@ import {
   LifecycleServiceLive,
   type LifecycleError,
 } from "../lifecycle/lifecycle.service";
-import { createEndpointHandler } from "../server-endpoint";
-import { baseLayerFactories } from "../server-fn.handler";
 import { videoContentType } from "../storage/content-type";
 import { pendingVideoObjectKey } from "../storage/keys";
 import { StorageError, StorageModule } from "../storage/storage.module";
@@ -42,14 +39,10 @@ import {
   assertThumbnailIsJpeg,
 } from "./file-validation";
 import { applyPostPatchInTransaction } from "./post-patch";
-import { PostsReadService, PostsReadServiceLive } from "./posts-read.service";
 import {
   createVideoUploadUrlSchema,
   FormFileUploadSchema,
-  randomPostSchema,
   RESERVED_TAG_NAMES,
-  searchPostsRequestSchema,
-  seriesHubSchema,
   type SeriesSourceType,
   updatePostInputSchema,
 } from "./posts.schema";
@@ -656,127 +649,3 @@ export const PostsServiceLive = Layer.effect(
   Layer.provideMerge(CommunityActivityServiceLive),
   Layer.provideMerge(LifecycleServiceLive),
 );
-
-export const searchPosts = createServerFn({ strict: { output: false } })
-  .validator(parseStrict(searchPostsRequestSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostsReadService,
-      operation: "search",
-      access: "public",
-      layer: PostsReadServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const fetchRandomPostId = createServerFn({ strict: { output: false } })
-  .validator(parseStrict(randomPostSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostsReadService,
-      operation: "fetchRandomPost",
-      access: "public",
-      layer: PostsReadServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const fetchSeriesHub = createServerFn({ strict: { output: false } })
-  .validator(parseStrict(seriesHubSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostsReadService,
-      operation: "fetchSeriesHub",
-      access: "public",
-      layer: PostsReadServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const fetchPostDetailVersion = createServerFn({
-  strict: { output: false },
-})
-  .validator(parse(Schema.Number))
-  .handler(
-    createEndpointHandler({
-      service: PostsReadService,
-      operation: "fetchDetailVersion",
-      access: "public",
-      layer: PostsReadServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const fetchPostDetail = createServerFn({ strict: { output: false } })
-  .validator(parse(Schema.Number))
-  .handler(
-    createEndpointHandler({
-      service: PostsReadService,
-      operation: "fetchDetail",
-      access: "public",
-      layer: PostsReadServiceLive,
-      base: baseLayerFactories.db,
-    }),
-  );
-
-export const uploadPost = createServerFn({ method: "POST" })
-  .validator((data: FormData) => {
-    const raw = Object.fromEntries(data.entries());
-    // SAFETY: raw["tags"] is a JSON string field in the multipart form; the
-    // schema re-validates the parsed value against FormFileUploadSchema.
-    const tags = raw["tags"] ? JSON.parse(raw["tags"] as string) : [];
-    // SAFETY: raw["videoMetadata"] is a JSON string field in the multipart form;
-    // the schema re-validates the parsed value against FormFileUploadSchema.
-    const videoMetadata = raw["videoMetadata"]
-      ? JSON.parse(raw["videoMetadata"] as string)
-      : undefined;
-    // SAFETY: FormData scalar entries are strings; this field is JSON encoded
-    // by buildFormData and parsed immediately before schema validation.
-    const imageDimensions = raw["imageDimensions"]
-      ? JSON.parse(raw["imageDimensions"] as string)
-      : undefined;
-    const imageFiles = data
-      .getAll("images")
-      .filter((entry): entry is File => entry instanceof File);
-    const normalized = {
-      ...raw,
-      imageDimensions,
-      tags,
-      videoMetadata,
-      ...(imageFiles.length > 0 && { images: imageFiles }),
-    };
-    return parseStrict(FormFileUploadSchema)(normalized);
-  })
-  .handler(
-    createEndpointHandler({
-      service: PostsService,
-      operation: "upload",
-      access: "policy",
-      layer: PostsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const createVideoUploadUrl = createServerFn({ method: "POST" })
-  .validator(parseStrict(createVideoUploadUrlSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostsService,
-      operation: "createVideoUploadUrl",
-      access: "policy",
-      layer: PostsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
-
-export const updatePost = createServerFn({ method: "POST" })
-  .validator(parseStrict(updatePostInputSchema))
-  .handler(
-    createEndpointHandler({
-      service: PostsService,
-      operation: "update",
-      access: "policy",
-      layer: PostsServiceLive,
-      base: baseLayerFactories.auth,
-    }),
-  );
