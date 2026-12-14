@@ -84,7 +84,10 @@ export default {
 
     if (pathname === "/api/upload" && request.method === "POST") {
       return runWithRequestHeaders(request.headers, () =>
-        handleMultipartUpload(request),
+        handleMultipartUpload({
+          allowedOrigin: envServer.VITE_BASE_URL,
+          request,
+        }),
       );
     }
 

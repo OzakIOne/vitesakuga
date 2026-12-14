@@ -1,6 +1,7 @@
 import {
   Array as EffectArray,
   Effect,
+  Option,
   Record as EffectRecord,
   Schema,
 } from "effect";
@@ -127,6 +128,7 @@ import {
   getTagFollowState,
   setTagFollowed,
 } from "./tags";
+import { findUploadRequestRejection } from "./upload-request-guard";
 import {
   fetchContributorProfile,
   fetchMentionableUsers,
@@ -844,9 +846,35 @@ const parseJsonFormField = (
   );
 };
 
-export const handleMultipartUpload = (request: Request): Promise<Response> =>
+export const handleMultipartUpload = (input: {
+  readonly allowedOrigin: string;
+  readonly request: Request;
+}): Promise<Response> =>
   Effect.runPromise(
     Effect.gen(function* () {
+      const request = input.request;
+      const sessionLayer = yield* Effect.promise(() =>
+        resolveMiddlewareLayer(),
+      );
+      const rejection = yield* findUploadRequestRejection(input).pipe(
+        Effect.provide(sessionLayer),
+        Effect.mapError((error) => ({
+          message: error.message,
+          tag: error._tag,
+        })),
+      );
+      if (Option.isSome(rejection)) {
+        return Response.json(
+          {
+            error: {
+              message: rejection.value.message,
+              tag: rejection.value.tag,
+            },
+          },
+          { status: rejection.value.status },
+        );
+      }
+
       const formData = yield* Effect.tryPromise({
         catch: () => ({
           message: "Failed to parse multipart form data",
