@@ -557,18 +557,17 @@ export class PlaylistsService extends Context.Service<
           ).length;
 
           if (toAdd.length > 0) {
-            let position = yield* nextPosition(trx, data.playlistId);
+            const firstPosition = yield* nextPosition(trx, data.playlistId);
 
-            for (const postId of toAdd) {
-              yield* trx.execute(
-                trx.insertInto("playlist_posts").values({
+            yield* trx.execute(
+              trx.insertInto("playlist_posts").values(
+                toAdd.map((postId, index) => ({
                   playlist_id: data.playlistId,
-                  position,
+                  position: firstPosition + index,
                   post_id: postId,
-                }),
-              );
-              position++;
-            }
+                })),
+              ),
+            );
           }
 
           return {
