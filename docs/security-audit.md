@@ -39,6 +39,10 @@ against the current code before relying on them.
   `src/lib/env/defs.ts` rejects a production server env without
   `TURNSTILE_SECRET` and `TURNSTILE_SITEKEY`, so the captcha cannot be
   silently disabled.
+- Better Auth `rateLimit.customRules` in `src/lib/auth/index.ts` cap sign-in,
+  password change, email OTP verification, and every two-factor verification
+  endpoint at 5–10 requests per 60 s. Keys match paths exactly, so
+  `src/lib/auth/rate-limit-rules.test.ts` fails when a key names no endpoint.
 - Production response headers are defined in `nitro.config.ts`: CSP, HSTS,
   `nosniff`, frame protection, referrer policy, permissions policy, COOP, and
   CORP.

@@ -253,11 +253,15 @@ export const makeAuth = (input: MakeAuthInput) =>
       customRules: {
         // Brute-force / credential-stuffing guards on the auth entry points.
         "/sign-in/email": { window: 60, max: 10 },
+        "/sign-in/username": { window: 60, max: 10 },
         "/sign-up/email": { window: 3600, max: 10 },
+        "/change-password": { window: 60, max: 5 },
         "/request-password-reset": { window: 3600, max: 5 },
-        "/forget-password": { window: 3600, max: 5 },
         "/email-otp/send-verification-otp": { window: 60, max: 5 },
-        "/two-factor/verify": { window: 60, max: 5 },
+        "/email-otp/verify-email": { window: 60, max: 5 },
+        "/two-factor/verify-totp": { window: 60, max: 5 },
+        "/two-factor/verify-otp": { window: 60, max: 5 },
+        "/two-factor/verify-backup-code": { window: 60, max: 5 },
       },
     },
 
