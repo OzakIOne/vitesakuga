@@ -60,13 +60,13 @@ jobs:
       - name: Check formatting
         run: pnpm run format:check
 
-      - name: Check lint and type-aware rules
+      - name: Check lint, type-aware rules, and Effect diagnostics
         run: pnpm run lint:check
 
       - name: Check unused files, dependencies and exports
         run: pnpm run knip --no-progress
 
-      - name: Check TypeScript and Effect diagnostics
+      - name: Check TypeScript (full project including tests)
         run: pnpm run typecheck
 
       - name: Run unit and integration tests
