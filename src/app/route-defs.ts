@@ -51,6 +51,7 @@ import { fetchLikedPosts, LikedPostsResultSchema } from "src/lib/api/votes";
 import { hasPermission } from "src/lib/auth/capabilities";
 import { PlaylistId } from "src/lib/ids";
 import { newsPosts } from "src/lib/news/news";
+import { PageNumberSchema } from "src/lib/pagination/pagination.schema";
 import { findWikiArticle } from "src/lib/wiki/wiki";
 
 const DateRangeSchema = Schema.Literals(["all", "today", "week", "month"]);
@@ -76,6 +77,11 @@ const postSearchParams = {
 
 const pageSearchParams = {
   page: Route.withDefault(Schema.Int, 1),
+};
+
+const postsSearchParams = {
+  ...postSearchParams,
+  page: Route.withDefault(PageNumberSchema, 0),
 };
 
 const parseTagList = (raw: string): ReadonlyArray<string> =>
@@ -125,13 +131,21 @@ export const indexRoute = Route.make(rootRoute, {
 });
 
 export const postsRoute = Route.make(rootRoute, {
-  search: postSearchParams,
-  loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => {
+  search: postsSearchParams,
+  loaderDeps: ({ search }) => ({
+    dateRange: search.dateRange,
+    q: search.q,
+    randomSeed: search.randomSeed,
+    seriesTitle: search.seriesTitle,
+    sortBy: search.sortBy,
+    tags: search.tags,
+    view: search.view,
+  }),
+  loader: ({ deps, search }) => {
     const trimmedSeries = deps.seriesTitle.trim();
     const baseParams = {
       dateRange: deps.dateRange,
-      page: 0,
+      page: search.page ?? 0,
       q: deps.q,
       randomSeed: deps.randomSeed,
       sortBy: deps.sortBy,

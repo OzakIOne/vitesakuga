@@ -1,13 +1,13 @@
 /** @jsxImportSource @sigil/jsx */
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- the named virtualized scroll region must be keyboard focusable */
 import { Effect, Schema } from "effect";
 import { useMachine, valueMachine } from "sigil/machine";
 import { For, Show } from "sigil/render";
 import { Link, type Route, Router } from "sigil/router";
-import { watch } from "sigil/signal";
+import { computed, watch } from "sigil/signal";
 import { copyPostLink } from "src/app/copy-post-link";
 import { loginRoute, postsRoute } from "src/app/route-defs";
 import { ToasterService } from "src/app/toaster";
-import { PostWithVotesSchema, searchPosts } from "src/lib/api/posts";
 import {
   deleteSavedSearch,
   fetchSavedSearches,
@@ -16,6 +16,30 @@ import {
 } from "src/lib/api/saved-searches";
 import { getAllTags, TagListSchema } from "src/lib/api/tags";
 import { hasPermission } from "src/lib/auth/capabilities";
+import {
+  computeAnchorRowIndex,
+  computeFeedLayout,
+  computeFirstVisibleFeedPage,
+  computePrependScrollDelta,
+  computeVisibleFeedRange,
+  FEED_OVERSCAN_ROWS,
+  shouldLoadNextFeedPage,
+  shouldLoadPreviousFeedPage,
+} from "src/lib/posts/feed-virtualizer";
+import {
+  FeedDateRangeSchema,
+  FeedDiscoveryViewSchema,
+  type FeedQuery,
+  FeedSortBySchema,
+  feedAnchorPostIndex,
+  feedHasNextPage,
+  feedHasPreviousPage,
+  feedPageSummaries,
+  feedQueryKey,
+  feedQueueStatus,
+  postsFeedMachine,
+  sortedFeedPages,
+} from "src/lib/posts/posts-feed.machine";
 import type { DiscoveryView } from "src/lib/posts/posts.schema";
 import { css } from "src/styles/css";
 import { Button, IconButton } from "src/ui/button";
@@ -40,9 +64,6 @@ import {
 } from "src/ui/search-controls";
 
 import { PostCard, type PostCardActions } from "./PostCard";
-
-type DateRange = "all" | "month" | "today" | "week";
-type SortBy = "newest" | "oldest";
 
 const pageClass = css.class({
   display: "flex",
@@ -205,10 +226,71 @@ const gridClass = css.class({
   },
 });
 
-const loadMoreWrapClass = css.class({
+const feedViewportClass = css.class({
+  height: "calc(100dvh - 8rem)",
+  overflowY: "auto",
+  overscrollBehavior: "contain",
+  position: "relative",
+  width: "full",
+  _focusVisible: {
+    outlineColor: "$accent-500/50",
+    outlineOffset: "2px",
+    outlineStyle: "solid",
+    outlineWidth: "2px",
+  },
+});
+
+const feedCanvasClass = css.class({
+  position: "relative",
+  width: "full",
+});
+
+const feedRowClass = css.class({
+  left: 0,
+  paddingBottom: 4,
+  position: "absolute",
+  top: 0,
+  width: "full",
+});
+
+const feedViewportWrapClass = css.class({
+  position: "relative",
+  width: "full",
+});
+
+const feedPreviousStatusClass = css.class({
+  alignItems: "center",
   display: "flex",
   justifyContent: "center",
-  paddingTop: 2,
+  left: 0,
+  paddingBlock: 2,
+  pointerEvents: "none",
+  position: "absolute",
+  right: 0,
+  top: 0,
+  zIndex: "10",
+});
+
+const feedNextStatusClass = css.class({
+  alignItems: "center",
+  bottom: 0,
+  display: "flex",
+  justifyContent: "center",
+  left: 0,
+  paddingBlock: 2,
+  pointerEvents: "none",
+  position: "absolute",
+  right: 0,
+  zIndex: "10",
+});
+
+const feedLoadingStateClass = css.class({
+  alignItems: "center",
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  justifyContent: "center",
+  paddingBlock: 12,
 });
 
 const savedRowClass = css.class({
@@ -264,16 +346,8 @@ const modalActionsClass = css.class({
   justifyContent: "flex-end",
 });
 
-const DateRangeSchema = Schema.Literals(["all", "today", "week", "month"]);
-const SortBySchema = Schema.Literals(["newest", "oldest"]);
-const DiscoveryViewSchema = Schema.Literals([
-  "chronological",
-  "trending",
-  "most-liked",
-  "followed-tags",
-  "under-seen",
-  "random-study",
-]);
+type DateRange = typeof FeedDateRangeSchema.Type;
+type SortBy = typeof FeedSortBySchema.Type;
 
 const parseTagList = (raw: string): ReadonlyArray<string> =>
   raw
@@ -282,32 +356,129 @@ const parseTagList = (raw: string): ReadonlyArray<string> =>
     .filter((item) => item.length > 0);
 
 const FilterDraftSchema = Schema.Struct({
-  dateRange: DateRangeSchema,
+  dateRange: FeedDateRangeSchema,
   q: Schema.String,
   randomSeed: Schema.Int,
   seriesTitle: Schema.String,
-  sortBy: SortBySchema,
+  sortBy: FeedSortBySchema,
   tagFilter: Schema.String,
   tags: Schema.Array(Schema.String),
-  view: DiscoveryViewSchema,
+  view: FeedDiscoveryViewSchema,
 });
 
 type FilterDraft = typeof FilterDraftSchema.Type;
 
-const ExtraPagesStateSchema = Schema.Struct({
-  error: Schema.NullOr(Schema.String),
-  hasMore: Schema.Boolean,
-  items: Schema.Array(PostWithVotesSchema),
-  lastPage: Schema.Number,
-});
+type PostsSearch = ReturnType<Route.MatchHandle<typeof postsRoute>["search"]>;
 
-type ExtraPagesState = typeof ExtraPagesStateSchema.Type;
+const feedQueryFromSearch = (search: PostsSearch): FeedQuery => ({
+  dateRange: search.dateRange ?? "all",
+  q: search.q ?? "",
+  randomSeed: search.randomSeed ?? 0,
+  seriesTitle: (search.seriesTitle ?? "").trim(),
+  sortBy: search.sortBy ?? "newest",
+  tags: parseTagList(search.tags ?? ""),
+  view: search.view ?? "chronological",
+});
 
 const isDateRange = (value: string): value is DateRange =>
   value === "all" || value === "today" || value === "week" || value === "month";
 
 const isSortBy = (value: string): value is SortBy =>
   value === "newest" || value === "oldest";
+
+const VirtualizerValueSchema = Schema.Struct({
+  anchoredScrollKey: Schema.Number,
+  columns: Schema.Number,
+  containerWidth: Schema.Number,
+  measuredHeights: Schema.Record(Schema.String, Schema.Number),
+  scrollTop: Schema.Number,
+  viewportHeight: Schema.Number,
+});
+
+type VirtualizerValue = typeof VirtualizerValueSchema.Type;
+
+const readResponsiveColumns = (): number => {
+  if (globalThis.window === undefined) {
+    return 1;
+  }
+  if (globalThis.window.matchMedia("(min-width: 1280px)").matches) {
+    return 3;
+  }
+  if (globalThis.window.matchMedia("(min-width: 640px)").matches) {
+    return 2;
+  }
+  return 1;
+};
+
+const virtualizerMachine = valueMachine({
+  events: {
+    MeasureRow: { height: Schema.Number, key: Schema.String },
+    Scroll: { scrollTop: Schema.Number },
+    SetAnchor: {
+      scrollKey: Schema.Number,
+      scrollTop: Schema.Number,
+    },
+    SetViewport: {
+      columns: Schema.Number,
+      height: Schema.Number,
+      width: Schema.Number,
+    },
+  },
+  initial: (input: VirtualizerValue): VirtualizerValue => input,
+  name: "posts-feed-virtualizer",
+  on: {
+    MeasureRow: (state, { height, key }) => {
+      if (height <= 0) {
+        return state;
+      }
+      const previous = state.measuredHeights[key];
+      if (previous !== undefined && Math.abs(previous - height) < 0.5) {
+        return state;
+      }
+      return {
+        ...state,
+        measuredHeights: { ...state.measuredHeights, [key]: height },
+      };
+    },
+    Scroll: (state, { scrollTop }) =>
+      state.scrollTop === scrollTop ? state : { ...state, scrollTop },
+    SetAnchor: (state, { scrollKey, scrollTop }) =>
+      state.anchoredScrollKey === scrollKey && state.scrollTop === scrollTop
+        ? state
+        : { ...state, anchoredScrollKey: scrollKey, scrollTop },
+    SetViewport: (state, { columns, height, width }) => {
+      const nextColumns = Math.max(1, Math.floor(columns));
+      const nextHeight = height > 0 ? height : state.viewportHeight;
+      if (
+        state.columns === nextColumns &&
+        state.containerWidth === width &&
+        state.viewportHeight === nextHeight
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        columns: nextColumns,
+        containerWidth: width,
+        measuredHeights:
+          state.columns === nextColumns && state.containerWidth === width
+            ? state.measuredHeights
+            : {},
+        viewportHeight: nextHeight,
+      };
+    },
+  },
+  schema: VirtualizerValueSchema,
+});
+
+const initialVirtualizerValue = (): VirtualizerValue => ({
+  anchoredScrollKey: -1,
+  columns: 1,
+  containerWidth: -1,
+  measuredHeights: {},
+  scrollTop: 0,
+  viewportHeight: 800,
+});
 
 const INITIAL_ALL_TAGS: ReadonlyArray<{
   readonly id: number;
@@ -354,13 +525,13 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
           ClearSeries: {},
           RemoveTag: { tag: Schema.String },
           Reset: {},
-          SetDateRange: { dateRange: DateRangeSchema },
+          SetDateRange: { dateRange: FeedDateRangeSchema },
           SetQuery: { q: Schema.String },
-          SetSortBy: { sortBy: SortBySchema },
+          SetSortBy: { sortBy: FeedSortBySchema },
           SetTagFilter: { tagFilter: Schema.String },
           SetView: {
             randomSeed: Schema.NullOr(Schema.Int),
-            view: DiscoveryViewSchema,
+            view: FeedDiscoveryViewSchema,
           },
           Sync: { draft: FilterDraftSchema },
         },
@@ -541,103 +712,333 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
       }),
     );
 
-    const extraPages = yield* useMachine(
-      valueMachine({
-        events: {
-          Append: {
-            hasMore: Schema.Boolean,
-            items: Schema.Array(PostWithVotesSchema),
-            page: Schema.Number,
-          },
-          Reset: { hasMore: Schema.Boolean },
-          SetError: { error: Schema.NullOr(Schema.String) },
+    const initialSearch = match.search();
+    const initialSearchPage = initialSearch.page ?? 0;
+    const initialFeedQuery = feedQueryFromSearch(initialSearch);
+    const initialFeedData = match.data();
+
+    const feed = yield* useMachine(postsFeedMachine, {
+      input: {
+        anchorPage: initialSearchPage,
+        query: initialFeedQuery,
+        seed: {
+          data: initialFeedData.data,
+          pagination: initialFeedData.meta.pagination,
         },
-        initial: (hasMore: boolean): ExtraPagesState => ({
-          error: null,
-          hasMore,
-          items: [],
-          lastPage: 0,
-        }),
-        name: "posts-extra-pages",
-        on: {
-          Append: (state, { hasMore, items, page }) => ({
-            error: null,
-            hasMore,
-            items: [...state.items, ...items],
-            lastPage: page,
-          }),
-          Reset: (_, { hasMore }) => ({
-            error: null,
-            hasMore,
-            items: [],
-            lastPage: 0,
-          }),
-          SetError: (state, { error }) => ({ ...state, error }),
-        },
-        schema: ExtraPagesStateSchema,
-        task: {
-          run: ({ value }) =>
-            Effect.gen(function* () {
-              const s = match.search();
-              const nextPage = value.lastPage + 1;
-              const trimmedSeries = (s.seriesTitle ?? "").trim();
-              const baseParams = {
-                dateRange: s.dateRange ?? "all",
-                page: nextPage,
-                q: s.q ?? "",
-                randomSeed: s.randomSeed ?? 0,
-                sortBy: s.sortBy ?? "newest",
-                tags: parseTagList(s.tags ?? ""),
-                view: s.view ?? "chronological",
-              };
-              const result = yield* searchPosts({
-                includePopularTags: false,
-                params:
-                  trimmedSeries.length > 0
-                    ? { ...baseParams, seriesTitle: trimmedSeries }
-                    : baseParams,
-              }).pipe(
-                Effect.tap((res) =>
-                  Effect.sync(() => {
-                    extraPages.send.Append({
-                      hasMore: res.meta.pagination.hasMore,
-                      items: res.data,
-                      page: nextPage,
-                    });
-                  }),
-                ),
-                Effect.catch((error) =>
-                  Effect.sync(() => {
-                    extraPages.send.SetError({ error: error.message });
-                  }),
-                ),
-              );
-              return result;
-            }),
-        },
-      }),
-      { input: match.data().meta.pagination.hasMore },
+      },
+    });
+    const virtualizer = yield* useMachine(virtualizerMachine, {
+      input: initialVirtualizerValue(),
+    });
+
+    const feedPages = feed.select((state) => state.pages);
+    const feedQueue = feed.select((state) => state.queue);
+    const feedError = feed.select((state) => state.error);
+    const feedAnchorPage = feed.select((state) => state.anchorPage);
+    const feedAnchorScrollKey = feed.select((state) => state.anchorScrollKey);
+    const virtualColumns = virtualizer.select((value) => value.columns);
+    const virtualContainerWidth = virtualizer.select(
+      (value) => value.containerWidth,
+    );
+    const virtualMeasuredHeights = virtualizer.select(
+      (value) => value.measuredHeights,
+    );
+    const virtualScrollTop = virtualizer.select((value) => value.scrollTop);
+    const virtualViewportHeight = virtualizer.select(
+      (value) => value.viewportHeight,
+    );
+    const virtualAnchoredScrollKey = virtualizer.select(
+      (value) => value.anchoredScrollKey,
     );
 
+    const feedContent = computed(() => {
+      const pages = sortedFeedPages(feedPages());
+      return {
+        pages,
+        posts: pages.flatMap((page) => page.items),
+      };
+    });
+
+    const layout = computed(() =>
+      computeFeedLayout({
+        columns: virtualColumns(),
+        containerWidth: virtualContainerWidth(),
+        measuredHeights: virtualMeasuredHeights(),
+        posts: feedContent().posts,
+      }),
+    );
+
+    const rowStarts = computed(
+      () =>
+        new Map(
+          layout().positions.map(
+            (position) => [position.key, position.start] as const,
+          ),
+        ),
+    );
+
+    const visibleRange = computed(() =>
+      computeVisibleFeedRange({
+        overscan: FEED_OVERSCAN_ROWS,
+        positions: layout().positions,
+        scrollTop: virtualScrollTop(),
+        viewportHeight: virtualViewportHeight(),
+      }),
+    );
+
+    const anchorPostIndex = computed(() =>
+      feedAnchorPostIndex({
+        anchorPage: feedAnchorPage(),
+        pages: feedPages(),
+      }),
+    );
+
+    const isAnchored = computed(
+      () => virtualAnchoredScrollKey() === feedAnchorScrollKey(),
+    );
+
+    const queueStatus = computed(() =>
+      feedQueueStatus({ pages: feedPages(), queue: feedQueue() }),
+    );
+
+    const hasNextPage = computed(() => feedHasNextPage(feedPages()));
+    const hasPreviousPage = computed(() => feedHasPreviousPage(feedPages()));
+
+    let disposed = false;
+    let viewportElement: HTMLElement | undefined;
+    let resizeObserver: ResizeObserver | undefined;
+    let pendingCompensation: number | null = null;
+
+    const updateViewport = () => {
+      if (viewportElement === undefined) {
+        return;
+      }
+      virtualizer.send.SetViewport({
+        columns: readResponsiveColumns(),
+        height: viewportElement.clientHeight,
+        width: viewportElement.clientWidth,
+      });
+    };
+
     if (globalThis.window !== undefined) {
+      const handleWindowResize = () => {
+        updateViewport();
+      };
+      globalThis.window.addEventListener("resize", handleWindowResize);
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          disposed = true;
+          viewportElement = undefined;
+          globalThis.window?.removeEventListener("resize", handleWindowResize);
+          resizeObserver?.disconnect();
+        }),
+      );
+    }
+
+    let lastFeedQueryKey = feedQueryKey(initialFeedQuery);
+    let lastWrittenPage = initialSearchPage;
+
+    const seedForPage = (page: number) => {
+      const data = match.data();
+      const limit = data.meta.pagination.limit;
+      const dataPage = limit > 0 ? data.meta.pagination.offset / limit : -1;
+      return dataPage === page
+        ? { data: data.data, pagination: data.meta.pagination }
+        : null;
+    };
+
+    watch(() => {
+      const search = match.search();
+      const nextQuery = feedQueryFromSearch(search);
+      const nextQueryKey = feedQueryKey(nextQuery);
+      const nextPage = search.page ?? 0;
+      if (nextQueryKey !== lastFeedQueryKey) {
+        lastFeedQueryKey = nextQueryKey;
+        lastWrittenPage = nextPage;
+        filters.send.Sync({ draft: makeDraftFromSearch() });
+        feed.send.Reset({
+          anchorPage: nextPage,
+          query: nextQuery,
+          seed: seedForPage(nextPage),
+        });
+        return;
+      }
+      if (nextPage !== lastWrittenPage) {
+        lastWrittenPage = nextPage;
+        feed.send.Reset({
+          anchorPage: nextPage,
+          query: nextQuery,
+          seed: null,
+        });
+      }
+    });
+
+    let trackedScrollKey = -1;
+    let previousFirstRowKey: string | null = null;
+    let previousFirstRowStart = 0;
+
+    watch(() => {
+      const currentAnchorScrollKey = feedAnchorScrollKey();
+      const layoutValue = layout();
+      const positions = layoutValue.positions;
+      const currentFirstRowKey = layoutValue.rows[0]?.key ?? null;
+      const currentFirstRowStart = positions[0]?.start ?? 0;
+      const anchoredKey = virtualAnchoredScrollKey();
+      const anchorIndex = anchorPostIndex();
+      const wasAnchored = isAnchored();
+      const scrollTopSnapshot = virtualScrollTop();
+      const viewportHeight = virtualViewportHeight();
+      const nextPageAvailable = hasNextPage();
+      const previousPageAvailable = hasPreviousPage();
+      const columns = virtualColumns();
+      const pages = feedPages();
+
+      const anchorChanged = currentAnchorScrollKey !== trackedScrollKey;
+      if (anchorChanged) {
+        trackedScrollKey = currentAnchorScrollKey;
+        previousFirstRowKey = currentFirstRowKey;
+        previousFirstRowStart = currentFirstRowStart;
+        pendingCompensation = null;
+      }
+
+      let nextScrollTop = anchorChanged ? 0 : scrollTopSnapshot;
+      let updateDomScroll = anchorChanged && viewportElement !== undefined;
+      let deferredScrollTop: number | null = null;
+      let markAnchored = false;
+
+      if (anchoredKey !== currentAnchorScrollKey) {
+        if (viewportElement !== undefined && anchorIndex !== null) {
+          if (positions.length === 0) {
+            markAnchored = true;
+          } else {
+            const rowIndex = computeAnchorRowIndex({
+              anchorPostIndex: anchorIndex,
+              columns,
+              rowCount: positions.length,
+            });
+            if (rowIndex !== null) {
+              const target = positions[rowIndex]?.start ?? 0;
+              nextScrollTop = target;
+              updateDomScroll = true;
+              markAnchored = true;
+            }
+          }
+        }
+      } else if (
+        wasAnchored &&
+        previousFirstRowKey !== null &&
+        currentFirstRowKey !== null &&
+        currentFirstRowKey !== previousFirstRowKey &&
+        viewportElement !== undefined
+      ) {
+        const delta = computePrependScrollDelta({
+          positions,
+          previousFirstKey: previousFirstRowKey,
+          previousFirstStart: previousFirstRowStart,
+        });
+        if (delta !== 0) {
+          const baseScrollTop =
+            pendingCompensation ?? viewportElement.scrollTop;
+          nextScrollTop = baseScrollTop + delta;
+          pendingCompensation = nextScrollTop;
+          deferredScrollTop = nextScrollTop;
+          updateDomScroll = false;
+        }
+      }
+      previousFirstRowKey = currentFirstRowKey;
+      previousFirstRowStart = currentFirstRowStart;
+
+      const anchoredAfter =
+        anchoredKey === currentAnchorScrollKey || markAnchored;
+      const nextVisiblePage =
+        anchoredAfter && positions.length > 0
+          ? computeFirstVisibleFeedPage({
+              columns,
+              pages: feedPageSummaries(pages),
+              positions,
+              scrollTop: nextScrollTop,
+            })
+          : null;
+      const shouldWriteUrl =
+        anchoredAfter &&
+        nextVisiblePage !== null &&
+        nextVisiblePage !== lastWrittenPage;
+      const loadNext =
+        anchoredAfter &&
+        positions.length > 0 &&
+        nextPageAvailable &&
+        shouldLoadNextFeedPage({
+          positions,
+          scrollTop: nextScrollTop,
+          viewportHeight,
+        });
+      const loadPrevious =
+        anchoredAfter &&
+        positions.length > 0 &&
+        previousPageAvailable &&
+        shouldLoadPreviousFeedPage({
+          positions,
+          scrollTop: nextScrollTop,
+        });
+
+      const shouldUpdateDom = updateDomScroll || deferredScrollTop !== null;
+      const hasWork =
+        shouldUpdateDom ||
+        nextScrollTop !== scrollTopSnapshot ||
+        markAnchored ||
+        shouldWriteUrl ||
+        loadNext ||
+        loadPrevious;
+      if (!hasWork) {
+        return;
+      }
+      globalThis.queueMicrotask(() => {
+        if (disposed) {
+          return;
+        }
+        let appliedScrollTop = nextScrollTop;
+        if (viewportElement !== undefined && shouldUpdateDom) {
+          viewportElement.scrollTop = nextScrollTop;
+          appliedScrollTop = viewportElement.scrollTop;
+        }
+        if (deferredScrollTop !== null) {
+          pendingCompensation = null;
+        }
+        if (markAnchored) {
+          virtualizer.send.SetAnchor({
+            scrollKey: currentAnchorScrollKey,
+            scrollTop: appliedScrollTop,
+          });
+        } else if (appliedScrollTop !== scrollTopSnapshot) {
+          virtualizer.send.Scroll({ scrollTop: appliedScrollTop });
+        }
+        if (shouldWriteUrl && nextVisiblePage !== null) {
+          lastWrittenPage = nextVisiblePage;
+          match.setSearch(
+            { page: nextVisiblePage },
+            { replace: true, resetScroll: false },
+          );
+        }
+        if (loadNext) {
+          feed.send.LoadNext();
+        }
+        if (loadPrevious) {
+          feed.send.LoadPrevious();
+        }
+      });
+    });
+
+    if (globalThis.window !== undefined) {
+      globalThis.queueMicrotask(() => {
+        if (!disposed) {
+          feed.send.Start();
+        }
+      });
       allTagsMachine.run();
       if (match.context().user !== null) {
         savedSearchesMachine.run();
       }
     }
-
-    let lastSearchSignature = "";
-    watch(() => {
-      const s = match.search();
-      const sig = JSON.stringify(s);
-      if (sig !== lastSearchSignature) {
-        lastSearchSignature = sig;
-        filters.send.Sync({ draft: makeDraftFromSearch() });
-        extraPages.send.Reset({
-          hasMore: match.data().meta.pagination.hasMore,
-        });
-      }
-    });
 
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
     const clearDebounce = () => {
@@ -670,9 +1071,13 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
     const currentView = (): DiscoveryView =>
       match.search().view ?? "chronological";
 
-    const allPosts = () => [...match.data().data, ...extraPages.value().items];
-    const hasMore = () => extraPages.value().hasMore;
-    const loadError = () => extraPages.value().error;
+    const handleFeedScroll = (event: Event) => {
+      if (event.currentTarget instanceof HTMLElement) {
+        virtualizer.send.Scroll({
+          scrollTop: event.currentTarget.scrollTop,
+        });
+      }
+    };
 
     const activeFilterCount = () => {
       const s = match.search();
@@ -953,12 +1358,12 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
             <DiscoverySummary currentView={currentView} />
 
             {Show({
-              children: (err) => (
-                <Alert status="error" title="Could not load more posts">
-                  <p>{err}</p>
+              children: (error) => (
+                <Alert status="error" title="Could not load posts">
+                  <p>{() => error().message}</p>
                   <div class={savedRowClass}>
                     <Button
-                      onClick={() => extraPages.run()}
+                      onClick={() => feed.send.Retry()}
                       size="xs"
                       variant="outline"
                     >
@@ -977,67 +1382,145 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
                   </div>
                 </Alert>
               ),
-              when: loadError,
+              when: () => feedError(),
             })}
 
             {Show({
               children: () => (
-                <>
-                  <div class={gridClass}>
-                    {For({
-                      children: (post) => (
-                        <PostCard actions={cardActions()} post={post} />
-                      ),
-                      each: allPosts,
-                      key: (post) => post.id,
-                    })}
-                  </div>
-
-                  {Show({
-                    children: () => (
-                      <div class={loadMoreWrapClass}>
-                        <Button
-                          disabled={extraPages.running}
-                          onClick={() => extraPages.run()}
-                          size="md"
-                          variant="outline"
-                        >
-                          {() =>
-                            extraPages.running() ? (
-                              <>
-                                <Spinner size={14} />
-                                Loading...
-                              </>
-                            ) : (
-                              "Load More"
-                            )
-                          }
-                        </Button>
-                      </div>
-                    ),
-                    when: hasMore,
-                  })}
-                </>
+                <div class={feedLoadingStateClass}>
+                  <Spinner label="Loading posts" size={20} />
+                  <span class={countTextClass}>Loading posts...</span>
+                </div>
               ),
               fallback: (
-                <EmptyState
-                  action={
-                    <Button
-                      onClick={() => {
-                        filters.send.Reset();
-                        filters.run({});
-                      }}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Clear filters
-                    </Button>
+                <Show
+                  children={() => (
+                    <div class={feedViewportWrapClass}>
+                      <section
+                        aria-label="Posts"
+                        class={feedViewportClass}
+                        onScroll={handleFeedScroll}
+                        ref={(element) => {
+                          if (
+                            globalThis.HTMLElement === undefined ||
+                            !(element instanceof globalThis.HTMLElement)
+                          ) {
+                            return;
+                          }
+                          viewportElement = element;
+                          globalThis.queueMicrotask(() => {
+                            if (!disposed && viewportElement === element) {
+                              updateViewport();
+                            }
+                          });
+                          resizeObserver?.disconnect();
+                          if (globalThis.ResizeObserver !== undefined) {
+                            resizeObserver = new globalThis.ResizeObserver(
+                              () => {
+                                updateViewport();
+                              },
+                            );
+                            resizeObserver.observe(element);
+                          }
+                        }}
+                        tabIndex={0}
+                      >
+                        <div
+                          class={feedCanvasClass}
+                          style={() => ({
+                            height: `${layout().totalHeight}px`,
+                          })}
+                        >
+                          {For({
+                            children: (row) => (
+                              <div
+                                class={feedRowClass}
+                                ref={(element) => {
+                                  if (
+                                    globalThis.HTMLElement === undefined ||
+                                    !(element instanceof globalThis.HTMLElement)
+                                  ) {
+                                    return;
+                                  }
+                                  const height =
+                                    element.getBoundingClientRect().height;
+                                  if (height > 0) {
+                                    virtualizer.send.MeasureRow({
+                                      height,
+                                      key: row.key,
+                                    });
+                                  }
+                                }}
+                                style={() => ({
+                                  transform: `translateY(${rowStarts().get(row.key) ?? row.start}px)`,
+                                })}
+                              >
+                                <div class={gridClass}>
+                                  {For({
+                                    children: (post) => (
+                                      <PostCard
+                                        actions={cardActions()}
+                                        post={post}
+                                      />
+                                    ),
+                                    each: () => row.items,
+                                    key: (post) => post.id,
+                                  })}
+                                </div>
+                              </div>
+                            ),
+                            each: () => visibleRange().virtualRows,
+                            key: (row) => row.key,
+                          })}
+                        </div>
+                      </section>
+
+                      {Show({
+                        children: () => (
+                          <div class={feedPreviousStatusClass}>
+                            <Spinner label="Loading previous posts" size={16} />
+                          </div>
+                        ),
+                        when: () => queueStatus().loadingPrevious,
+                      })}
+
+                      {Show({
+                        children: () => (
+                          <div class={feedNextStatusClass}>
+                            <Spinner label="Loading next posts" size={16} />
+                          </div>
+                        ),
+                        when: () => queueStatus().loadingNext,
+                      })}
+                    </div>
+                  )}
+                  fallback={
+                    <Show
+                      children={() => (
+                        <EmptyState
+                          action={
+                            <Button
+                              onClick={() => {
+                                filters.send.Reset();
+                                filters.run({});
+                              }}
+                              size="sm"
+                              variant="outline"
+                            >
+                              Clear filters
+                            </Button>
+                          }
+                          description="Try adjusting your search query, tags, or discovery view."
+                          title="No posts match these filters"
+                        />
+                      )}
+                      when={() => feedError() === null}
+                    />
                   }
-                  description="Try adjusting your search query, tags, or discovery view."
-                  title="No posts match these filters"
+                  when={() => feedContent().posts.length > 0}
                 />
               ),
-              when: () => allPosts().length > 0,
+              when: () => queueStatus().loadingAnchor,
             })}
           </section>
         </div>
