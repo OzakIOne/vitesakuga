@@ -1,5 +1,5 @@
 import type { RateLimit } from "@cloudflare/workers-types";
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { defineMiddleware } from "nitro";
 import type { H3Event } from "nitro";
 
@@ -54,6 +54,13 @@ export const setRateLimiterForTests = (
 
 const MUTATION_WINDOW_MS = 60_000;
 const MUTATION_LIMIT = 60;
+const SERVER_FN_PATH = "/_sigil/fn";
+const READ_ONLY_SERVER_FN = /^(fetch|get|search)[A-Z]/;
+
+const RpcRequestSchema = Schema.Struct({
+  _tag: Schema.Literal("Request"),
+  tag: Schema.String,
+});
 
 const ipFromEvent = (
   event: Parameters<Parameters<typeof defineMiddleware>[0]>[0],
@@ -88,6 +95,21 @@ const middleware: NitroMiddleware = defineMiddleware(async (event) => {
   // Only guard state-changing requests.
   if (event.req.method !== "POST") {
     return;
+  }
+  if (event.url.pathname === SERVER_FN_PATH) {
+    const readOnly = await event.req
+      .clone()
+      .json()
+      .then((body) => {
+        const request = Schema.decodeUnknownOption(RpcRequestSchema)(body);
+        return (
+          Option.isSome(request) && READ_ONLY_SERVER_FN.test(request.value.tag)
+        );
+      })
+      .catch(() => false);
+    if (readOnly) {
+      return;
+    }
   }
   const ip = ipFromEvent(event);
 

@@ -23,19 +23,29 @@ type CloudflareRateLimitStub = {
 };
 
 const makeEvent = (args: {
+  body?: string;
   headers?: Array<[string, string]>;
   method?: string;
   rateLimit?: CloudflareRateLimitStub;
-}): MiddlewareEvent =>
-  ({
+  url?: string;
+}): MiddlewareEvent => {
+  const url = args.url ?? "http://localhost/";
+  return {
     req: {
+      clone: () =>
+        new Request(url, {
+          body: args.body ?? null,
+          method: args.method ?? "POST",
+        }),
       headers: new Headers(args.headers ?? []),
       method: args.method ?? "POST",
       ...(args.rateLimit
         ? { runtime: { cloudflare: { env: { RATE_LIMIT: args.rateLimit } } } }
         : {}),
     },
-  }) as unknown as MiddlewareEvent;
+    url: new URL(url),
+  } as unknown as MiddlewareEvent;
+};
 
 // Unique IPs per test: the module-scoped in-memory limiter shares state
 // across the whole file, so budgets never bleed between cases. Windows are
@@ -61,6 +71,48 @@ describe("rate-limit middleware", () => {
     await expect(
       handler(makeEvent({ method: "PUT" })),
     ).resolves.toBeUndefined();
+  });
+
+  it("lets read-only server function RPCs through without consuming the mutation budget", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const response = await handler(
+      makeEvent({
+        body: JSON.stringify({
+          _tag: "Request",
+          id: 0,
+          payload: {},
+          tag: "searchPosts",
+        }),
+        headers: [["cf-connecting-ip", nextIp()]],
+        rateLimit: { limit },
+        url: "http://localhost/_sigil/fn",
+      }),
+    );
+
+    expect(response).toBeUndefined();
+    expect(limit).not.toHaveBeenCalled();
+  });
+
+  it("still rate-limits mutation server function RPCs", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const ip = nextIp();
+    const response = await handler(
+      makeEvent({
+        body: JSON.stringify({
+          _tag: "Request",
+          id: 0,
+          payload: {},
+          tag: "updatePost",
+        }),
+        headers: [["cf-connecting-ip", ip]],
+        rateLimit: { limit },
+        url: "http://localhost/_sigil/fn",
+      }),
+    );
+
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: `mut:${ip}` });
+    expect(response).toBeInstanceOf(Response);
+    expect(response?.status).toBe(429);
   });
 
   it("uses the Cloudflare edge binding when present, keyed per client IP", async () => {
