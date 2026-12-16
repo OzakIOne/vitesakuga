@@ -777,14 +777,13 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
         ),
     );
 
-    const visibleRange = computed(() =>
+    const visibleRange = () =>
       computeVisibleFeedRange({
         overscan: FEED_OVERSCAN_ROWS,
         positions: layout().positions,
         scrollTop: virtualScrollTop(),
         viewportHeight: virtualViewportHeight(),
-      }),
-    );
+      });
 
     const anchorPostIndex = computed(() =>
       feedAnchorPostIndex({
@@ -1423,7 +1422,7 @@ const PostsPage = (match: Route.MatchHandle<typeof postsRoute>) =>
                             resizeObserver.observe(element);
                           }
                         }}
-                        tabIndex={0}
+                        tabindex={0}
                       >
                         <div
                           class={feedCanvasClass}
