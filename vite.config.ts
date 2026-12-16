@@ -94,6 +94,8 @@ const sigilTemplatePlugin = (): Plugin => {
   };
 };
 
+const YUMCSS_VIRTUAL_STYLESHEET_ID = "\0yumcss:css.css";
+
 const clientScopedYumcssPlugin = (): Plugin => {
   const base = yumcssExtractVite(css);
   const baseGenerateBundle = base.generateBundle;
@@ -110,8 +112,37 @@ const clientScopedYumcssPlugin = (): Plugin => {
         return baseGenerateBundle.handler.call(this, options, bundle);
       }
     },
+    load(id) {
+      const stylesheetId = id.startsWith(`${YUMCSS_VIRTUAL_STYLESHEET_ID}?`)
+        ? YUMCSS_VIRTUAL_STYLESHEET_ID
+        : id;
+      return base.load.call(this, stylesheetId);
+    },
   };
 };
+
+const devStylesheetLinksPlugin = (): Plugin => ({
+  apply: "serve",
+  name: "vitesakuga-dev-stylesheet-links",
+  transformIndexHtml: {
+    order: "post",
+    handler: () => [
+      {
+        tag: "link",
+        attrs: { rel: "stylesheet", href: "/src/styles/app.css" },
+        injectTo: "head",
+      },
+      {
+        tag: "link",
+        attrs: {
+          rel: "stylesheet",
+          href: "/@id/__x00__yumcss:css.css",
+        },
+        injectTo: "head",
+      },
+    ],
+  },
+});
 
 const SIGIL_LIVE_PATTERN = /sigil\/src\/live\/live\.ts$/;
 const SIGIL_ORIGIN_PATTERN =
@@ -143,6 +174,7 @@ export default defineConfig({
     sigilTemplatePlugin(),
     sigilWorkerCompatPlugin(),
     clientScopedYumcssPlugin(),
+    devStylesheetLinksPlugin(),
     nitro(),
   ],
   resolve: {
