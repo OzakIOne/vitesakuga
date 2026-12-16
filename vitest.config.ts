@@ -42,6 +42,7 @@ export default defineConfig({
       "e2e/node_modules/**",
       "node_modules/**",
       "dist/**",
+      "vendor/**",
       ".agents/**",
       ".references/**",
     ],

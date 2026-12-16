@@ -9,6 +9,7 @@
     "routeTree.gen.ts",
     "drizzle/",
     ".agents/",
+    "vendor/sigil/",
     "tools/oxlint/anti-slop/",
     ".wrangler/",
     "docs/security-audit.md",

@@ -33,7 +33,8 @@
     ".pi/**",
     ".roo/**",
     ".windsurf/**",
-    "tools/oxlint/anti-slop/**"
+    "tools/oxlint/anti-slop/**",
+    "vendor/sigil/**"
   ],
   // The effecttsgo rules are meant for server/Effect code (`.service.ts`, `db/`, `effect/`,
   // env/server.ts, etc.). Frontend files — .tsx components/routes, React hooks and query

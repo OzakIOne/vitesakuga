@@ -39,5 +39,6 @@
     ]
   },
   "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["vendor/sigil/**", "node_modules", "dist", ".output"],
   "$schema": "./node_modules/@effect/tsgo/schema.json"
 }
