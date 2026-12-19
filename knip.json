@@ -1,13 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": [
-    "@typescript-eslint/utils",
-    "oxlint"
-  ],
+  "ignoreDependencies": ["@typescript-eslint/utils", "oxlint"],
   "treatConfigHintsAsErrors": true,
-  "ignoreWorkspaces": [
-    "vendor/sigil/*"
-  ],
+  "ignoreWorkspaces": ["vendor/sigil/*"],
   "workspaces": {
     ".": {
       "entry": [

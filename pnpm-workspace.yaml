@@ -5,8 +5,8 @@ allowBuilds:
   esbuild: true
   workerd: true
 minimumReleaseAgeExclude:
-  - neonctl@8.19.0 || 9.5.0
-  - neon@8.19.0 || 9.5.0
+  - neonctl@8.19.0 || 9.5.0 || 9.22.0
+  - neon@8.19.0 || 9.5.0 || 9.22.0
   - vitest@5.0.0
   - '@vitest/mocker@5.0.0'
   - '@vitest/spy@5.0.0'
@@ -47,8 +47,8 @@ minimumReleaseAgeExclude:
   - '@better-auth/mongo-adapter@1.7.17'
   - '@better-auth/prisma-adapter@1.7.17'
   - '@better-auth/telemetry@1.7.17'
-  - '@aws-sdk/client-s3@3.1162.0 || 3.1169.0 || 3.1188.0'
-  - '@aws-sdk/s3-request-presigner@3.1162.0 || 3.1169.0 || 3.1188.0'
+  - '@aws-sdk/client-s3@3.1162.0 || 3.1169.0 || 3.1188.0 || 3.1194.0'
+  - '@aws-sdk/s3-request-presigner@3.1162.0 || 3.1169.0 || 3.1188.0 || 3.1194.0'
   - '@better-auth/passkey@1.7.17'
   - '@tanstack/react-query@5.106.0'
   - '@aws-sdk/checksums@3.1002.2 || 3.1002.9'
@@ -65,13 +65,13 @@ minimumReleaseAgeExclude:
   - '@aws-sdk/credential-provider-login@3.972.88 || 3.972.96'
   - '@aws-sdk/nested-clients@3.998.0 || 3.998.7'
   - '@aws-sdk/token-providers@3.1162.0 || 3.1188.0'
-  - '@cloudflare/workers-types@5.20261104.1 || 5.20261114.1 || 5.20261208.1'
+  - '@cloudflare/workers-types@5.20261104.1 || 5.20261114.1 || 5.20261208.1 || 5.20261217.1'
   - '@tanstack/eslint-plugin-query@5.106.0'
   - '@tanstack/react-query-devtools@5.106.0'
   - '@tanstack/query-devtools@5.106.0'
-  - '@neon/config@1.10.3'
-  - '@neon/config-runtime@1.11.3'
-  - '@neon/sdk@7.8.1'
+  - '@neon/config@1.10.3 || 1.18.1'
+  - '@neon/config-runtime@1.11.3 || 1.17.1'
+  - '@neon/sdk@7.8.1 || 8.0.0'
   - '@eslint/config-array@0.23.6'
   - '@neondatabase/serverless@1.2.1'
   - '@playwright/test@1.65.1'
@@ -86,5 +86,5 @@ minimumReleaseAgeExclude:
   - '@varlock/native-helper-darwin@1.24.1'
   - knip@6.55.0
   - varlock@1.26.0
-  - ws@8.23.2
+  - ws@8.23.2 || 8.23.4
   - yumcss@0.2.1
