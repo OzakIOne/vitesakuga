@@ -13,6 +13,7 @@ import type { DiscoveryView } from "src/lib/posts/posts.schema";
 import { css } from "src/styles/css";
 import { Badge } from "src/ui/feedback";
 import { IconX } from "src/ui/icons";
+import { isImeComposing } from "src/ui/ime-composition";
 
 const comboboxWrapClass = css.class({
   display: "flex",
@@ -203,6 +204,9 @@ export const TagCombobox = (props: {
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
+            if (isImeComposing(event)) {
+              return;
+            }
             const first = filtered()[0];
             if (first !== undefined) {
               event.preventDefault();

@@ -13,6 +13,7 @@ import {
 } from "src/lib/mentions/markdown";
 import { css } from "src/styles/css";
 import { Textarea } from "src/ui/field";
+import { isImeComposing } from "src/ui/ime-composition";
 import { sanitizeCommentHtml } from "src/ui/markdown-sanitize";
 
 const commentProseClass = css.class({
@@ -236,6 +237,9 @@ export const useMentionTextarea = (props: {
         event.preventDefault();
         mentionState.send.Move({ delta: -1, total: list.length });
       } else if (event.key === "Enter" || event.key === "Tab") {
+        if (isImeComposing(event)) {
+          return;
+        }
         const chosen = list[mentionState.value().activeIndex];
         if (chosen !== undefined) {
           event.preventDefault();
